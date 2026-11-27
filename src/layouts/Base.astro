@@ -44,12 +44,90 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:locale" content="zh-CN" />
   </head>
   <body>
+    <div id="pbar" aria-hidden="true"></div>
     <Header current={nav} />
     <main class="wrap">
       <slot />
     </main>
     <Footer />
+    <button id="to-top" type="button" title="回顶部 · 摸鱼重来" aria-label="回到顶部">🚀</button>
     <script>
+      // ── 动效基础设施：无 JS / 减弱动效时全部优雅退化 ──
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.body.classList.add('fx');
+
+      // 入场动画：自动给常见块元素打 .rv，进入视口加 .rv-in（按序小阶梯）
+      const RV_SEL = '.card, .widget, .fact, .post-card, .hot-card, .cat-nav > a, .calc-panel, .detail-hero, .daily, .toy-out';
+      const rvs = Array.from(document.querySelectorAll(RV_SEL));
+      if (reduced) {
+        // 减弱动效：不加类，内容直接可见（CSS 已兜底）
+      } else {
+        rvs.forEach((el) => el.classList.add('rv'));
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (e.isIntersecting) {
+                (e.target as HTMLElement).classList.add('rv-in');
+                io.unobserve(e.target);
+              }
+            }
+          },
+          { threshold: 0.06, rootMargin: '0px 0px -36px 0px' }
+        );
+        rvs.forEach((el, i) => {
+          (el as HTMLElement).style.transitionDelay = `${(i % 4) * 70}ms`;
+          io.observe(el);
+        });
+      }
+
+      // 滚动进度条 + 回顶按钮显隐
+      const pbar = document.getElementById('pbar');
+      const toTop = document.getElementById('to-top');
+      let ticking = false;
+      function onScroll() {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          const doc = document.documentElement;
+          const max = doc.scrollHeight - doc.clientHeight;
+          const pct = max > 0 ? (doc.scrollTop / max) * 100 : 0;
+          if (pbar) pbar.style.width = pct + '%';
+          if (toTop) toTop.classList.toggle('show', doc.scrollTop > 560);
+          ticking = false;
+        });
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+      toTop?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }));
+
+      // 卡片 3D 倾斜（桌面 + 允许动效才启用）
+      const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+      if (!reduced && fine) {
+        const MAX = 5; // 最大倾角（度）
+        document.querySelectorAll('.card, .post-card').forEach((el) => {
+          const card = el as HTMLElement;
+          card.classList.add('tiltable');
+          let raf = 0;
+          card.addEventListener('mousemove', (ev) => {
+            if (raf) return;
+            raf = requestAnimationFrame(() => {
+              const r = card.getBoundingClientRect();
+              const px = (ev.clientX - r.left) / r.width - 0.5;
+              const py = (ev.clientY - r.top) / r.height - 0.5;
+              card.style.transition = 'transform .06s linear';
+              card.style.transform = `perspective(720px) rotateX(${(-py * MAX).toFixed(2)}deg) rotateY(${(px * MAX).toFixed(2)}deg) translateY(-2px)`;
+              raf = 0;
+            });
+          });
+          card.addEventListener('mouseleave', () => {
+            if (raf) { cancelAnimationFrame(raf); raf = 0; }
+            card.style.transition = 'transform .35s cubic-bezier(.2,.7,.3,1)';
+            card.style.transform = '';
+            setTimeout(() => { card.style.transition = ''; card.style.transform = ''; }, 380);
+          });
+        });
+      }
+
       // 夜间模式切换
       const tBtn = document.getElementById('theme-toggle');
       function themeIcon() {

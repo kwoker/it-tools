@@ -18,6 +18,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 
 <Base title={`${SITE.name} · IT 工具导航与实测 | 每个工具，选得清`} nav="home">
   <section class="hero v2">
+    <canvas id="hero-rain" aria-hidden="true"></canvas>
     <span class="hero-float" style="left:4%;top:64px;animation-delay:0s">&lt;/&gt;</span>
     <span class="hero-float" style="left:12%;bottom:52px;animation-delay:1.4s">;</span>
     <span class="hero-float" style="right:6%;top:76px;animation-delay:.7s">{ }</span>
@@ -36,11 +37,15 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     </div>
 
     <div class="stats">
-      <div class="st"><b>{TOOLS.length}</b><span>收录资源</span></div>
-      <div class="st"><b>{CATEGORIES.length}</b><span>分类专题</span></div>
-      <div class="st"><b>{posts.length}</b><span>实测文章</span></div>
-      <div class="st"><b>5</b><span>摸鱼玩具</span></div>
+      <div class="st"><b class="cnt">{TOOLS.length}</b><span>收录资源</span></div>
+      <div class="st"><b class="cnt">{CATEGORIES.length}</b><span>分类专题</span></div>
+      <div class="st"><b class="cnt">{posts.length}</b><span>实测文章</span></div>
+      <div class="st"><b class="cnt">5</b><span>摸鱼玩具</span></div>
     </div>
+    <p style="margin:20px 0 0">
+      <a class="visit-btn" id="lucky" href="#">🎲 手气不错 · 随机去一个工具</a>
+    </p>
+    <script type="application/json" id="all-slugs" set:html={JSON.stringify(TOOLS.map((t) => t.slug))} />
   </section>
 
   <div class="home-grid">
@@ -179,6 +184,90 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 </Base>
 
 <script>
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ── 手气不错：随机跳一个收录详情页 ──
+  const lucky = document.getElementById('lucky');
+  const slugsEl = document.getElementById('all-slugs');
+  if (lucky && slugsEl) {
+    const slugs = JSON.parse(slugsEl.textContent || '[]');
+    lucky.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!slugs.length) return;
+      const s = slugs[Math.floor(Math.random() * slugs.length)];
+      lucky.textContent = `🎰 抽中了 ${s}，正在传送…`;
+      setTimeout(() => { location.href = `/tool/${s}/`; }, 420);
+    });
+  }
+
+  // ── 首屏数字滚动（无 JS / 减弱动效时直接显示最终值，HTML 里已是终值） ──
+  if (!reduced) {
+    document.querySelectorAll<HTMLElement>('.stats .cnt').forEach((el) => {
+      const target = parseInt(el.textContent || '0', 10);
+      if (!target) return;
+      const t0 = performance.now();
+      const DUR = 900;
+      (function step(t: number) {
+        const p = Math.min(1, (t - t0) / DUR);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = String(Math.round(target * eased));
+        if (p < 1) requestAnimationFrame(step);
+      })(t0);
+    });
+  }
+
+  // ── Hero 矩阵雨：低调代码雨，只点亮终端感 ──
+  const canvas = document.getElementById('hero-rain') as HTMLCanvasElement | null;
+  const hero = document.querySelector('.hero.v2') as HTMLElement | null;
+  if (canvas && hero && !reduced && matchMedia('(min-width: 820px)').matches) {
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const GLYPHS = '01{}<>/;$#*+=-λ→码得清'.split('');
+      const FONT = 13;
+      let cols = 0;
+      let drops: number[] = [];
+      let lastStep = 0;
+      let running = true;
+
+      function size() {
+        const dpr = Math.min(1.5, devicePixelRatio || 1);
+        canvas!.width = hero!.offsetWidth * dpr;
+        canvas!.height = hero!.offsetHeight * dpr;
+        canvas!.style.width = hero!.offsetWidth + 'px';
+        canvas!.style.height = hero!.offsetHeight + 'px';
+        ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cols = Math.ceil(hero!.offsetWidth / 18);
+        drops = Array.from({ length: cols }, () => Math.floor(Math.random() * -40));
+        ctx!.font = `${FONT}px ui-monospace, Consolas, monospace`;
+      }
+      size();
+      window.addEventListener('resize', size);
+
+      document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) requestAnimationFrame(frame); });
+
+      function frame(t: number) {
+        if (!running) return;
+        requestAnimationFrame(frame);
+        if (t - lastStep < 90) return;
+        lastStep = t;
+        const w = hero!.offsetWidth, h = hero!.offsetHeight;
+        // 擦除式淡出：把已有像素擦掉一截而不是盖深色，保住 Hero 底层光晕
+        ctx!.globalCompositeOperation = 'destination-out';
+        ctx!.fillStyle = 'rgba(0, 0, 0, .14)';
+        ctx!.fillRect(0, 0, w, h);
+        ctx!.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < cols; i++) {
+          const g = GLYPHS[Math.floor(Math.random() * GLYPHS.length)]!;
+          ctx!.fillStyle = Math.random() < 0.08 ? 'rgba(245,166,35,.9)' : 'rgba(126,226,168,.75)';
+          ctx!.fillText(g, i * 18, drops[i]! * 16);
+          if (drops[i]! * 16 > h && Math.random() > 0.975) drops[i] = Math.floor(Math.random() * -30);
+          drops[i]!++;
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+  }
+
   // ── 今日好站：按日期轮换 ──
   const pool = [
     { name: 'regex101', desc: '正则调试神器：逐符号解释，实时高亮匹配', link: '/tool/regex101/' },

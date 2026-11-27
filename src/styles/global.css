@@ -329,6 +329,48 @@ footer.site .legal img { vertical-align: -3px; margin-right: 4px; }
 /* clip 不产生滚动容器，不会像 hidden 一样废掉后代 position: sticky */
 body { overflow-x: clip; }
 
+/* ── 动效基础设施（JS 加 body.fx 后才启用，无 JS 时页面完整可见） ── */
+/* 入场动画：卡片/小组件进入视口时淡入上移 */
+body.fx .rv { opacity: 0; transform: translateY(16px); transition: opacity .55s ease, transform .55s cubic-bezier(.2,.7,.3,1); }
+body.fx .rv.rv-in { opacity: 1; transform: none; }
+/* 滚动进度条：吸顶导航下缘 */
+#pbar {
+  position: fixed; top: 60px; left: 0; height: 3px; width: 0; z-index: 21;
+  background: linear-gradient(90deg, var(--brand), #3aa87f, var(--accent));
+  transition: width .1s linear; pointer-events: none;
+}
+/* 回到顶部火箭 */
+#to-top {
+  position: fixed; right: 26px; bottom: 30px; z-index: 30;
+  width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--surface); box-shadow: var(--shadow); cursor: pointer;
+  font-size: 20px; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: translateY(16px); pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease, border-color .2s;
+}
+#to-top.show { opacity: 1; transform: none; pointer-events: auto; }
+#to-top:hover { transform: translateY(-3px) !important; border-color: var(--brand); }
+#to-top:active { transform: scale(.92) !important; }
+/* 卡片 3D 倾斜：JS 内联控制 transform，这里只提供透视基线 */
+body.fx .tiltable { will-change: transform; }
+/* 终端扫描线 + 微光 */
+.term { position: relative; }
+.term::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px);
+}
+/* 首页 hero 矩阵雨画布 */
+#hero-rain { position: absolute; inset: 0; z-index: 0; opacity: .5; pointer-events: none; }
+.hero.v2 .term, .hero.v2 h1, .hero.v2 p.lead, .hero.v2 .stats, .hero.v2 .hero-float { position: relative; z-index: 1; }
+/* 系统减弱动效：一切动画退场 */
+@media (prefers-reduced-motion: reduce) {
+  body.fx .rv { opacity: 1; transform: none; transition: none; }
+  #hero-rain { display: none; }
+  .hero-float { animation: none !important; }
+  .term-cursor { animation: none !important; }
+  * { scroll-behavior: auto !important; }
+}
+
 /* ── 热榜页 ── */
 .hot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .hot-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; }

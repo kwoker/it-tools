@@ -1,0 +1,105 @@
+---
+import Base from '../layouts/Base.astro';
+import { TOOLS } from '../data/tools';
+import { CATEGORIES } from '../data/categories';
+import { getCollection } from 'astro:content';
+import { SITE } from '../data/site';
+
+const posts = await getCollection('blog');
+const catName = (slug: string) => CATEGORIES.find((c) => c.slug === slug)?.name ?? slug;
+
+// 构建期生成索引：工具 + 文章，纯前端过滤
+const INDEX = [
+  ...TOOLS.map((t) => ({
+    type: 'tool',
+    title: t.name,
+    url: `/tool/${t.slug}/`,
+    desc: t.desc,
+    tags: [...t.tags, catName(t.category)],
+  })),
+  ...posts.map((p) => ({
+    type: 'post',
+    title: p.data.title,
+    url: `/blog/${p.id}/`,
+    desc: p.data.description,
+    tags: p.data.tags,
+  })),
+];
+---
+
+<Base
+  title={`站内搜索 · 找工具找文章 | ${SITE.name}`}
+  description={`码得清站内搜索：${TOOLS.length} 个收录工具与全部实测文章，输入关键词即时过滤，本地检索零延迟。`}
+  nav="search"
+>
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 搜索</nav>
+    <h1>🔍 站内搜索</h1>
+    <p class="sub">检索 {TOOLS.length} 个收录工具 + 全部文章。纯本地过滤，敲键盘的速度就是搜索的速度。</p>
+  </section>
+
+  <div class="calc-panel" style="padding:14px 18px">
+    <input
+      id="q"
+      type="search"
+      placeholder="试试：截图 / 正则 / 密码 / AI / 摸鱼 …"
+      autocomplete="off"
+      style="width:100%;padding:12px 16px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:var(--bg);color:var(--ink)"
+    />
+  </div>
+
+  <div id="results" style="margin-top:18px">
+    <p class="hot-status">输入关键词开始检索，支持名称、描述、标签。</p>
+  </div>
+
+  <script type="application/json" id="search-index" set:html={JSON.stringify(INDEX)} />
+
+  <script>
+    const INDEX: { type: string; title: string; url: string; desc: string; tags: string[] }[] =
+      JSON.parse((document.getElementById('search-index') as HTMLElement).textContent || '[]');
+    const input = document.getElementById('q') as HTMLInputElement;
+    const box = document.getElementById('results')!;
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+    function render() {
+      const q = input.value.trim().toLowerCase();
+      if (!q) {
+        box.innerHTML = '<p class="hot-status">输入关键词开始检索，支持名称、描述、标签。</p>';
+        return;
+      }
+      const hit = INDEX.filter((it) =>
+        it.title.toLowerCase().includes(q) ||
+        it.desc.toLowerCase().includes(q) ||
+        it.tags.some((t) => t.toLowerCase().includes(q))
+      );
+      if (!hit.length) {
+        box.innerHTML = `<p class="hot-status">「${esc(input.value)}」查无结果——也许该收录了，来 <a href="/about/">关于页</a> 找到我们推荐。</p>`;
+        return;
+      }
+      const items = hit
+        .map(
+          (it) => `<a class="hot-item" href="${it.url}">
+            <div class="hi-title">${it.type === 'post' ? '📝' : '🧰'} ${esc(it.title)}</div>
+            <div class="hi-meta">${esc(it.desc)}</div>
+            <div class="hi-meta">${it.tags.slice(0, 3).map((t) => `<span class="tag plain" style="margin-right:6px">${esc(t)}</span>`)}</div>
+          </a>`
+        )
+        .join('');
+      box.innerHTML = `<p class="hot-status" style="text-align:left;padding:4px 0">命中 ${hit.length} 条：</p>
+        <div class="hot-card" style="padding:6px 18px">${items}</div>`;
+    }
+
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const first = box.querySelector<HTMLAnchorElement>('.hot-item');
+        if (first) location.href = first.href;
+      }
+    });
+
+    // 支持 /search?q=xxx 直达检索
+    const preset = new URLSearchParams(location.search).get('q');
+    if (preset) { input.value = preset; render(); }
+    input.focus();
+  </script>
+</Base>
