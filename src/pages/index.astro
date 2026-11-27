@@ -19,7 +19,16 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 <Base title={`${SITE.name} · IT 工具导航与实测 | 每个工具，选得清`} nav="home">
   <section class="hero">
     <h1><em>&gt;_</em> 码得清</h1>
-    <p class="lead">每个工具，选得清。精选 AI 工具、开发工具与效率软件，每条收录都写清「是什么、解决什么、适不适合你、和同类比怎么选」。</p>
+    <p class="lead">每个工具，选得清。不吹不黑，只收自己用过的——优点缺点摆一起，看完直接选，不用再开 20 个标签页。</p>
+
+    <div class="term" aria-hidden="true">
+      <div class="term-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">madeqing@dev: ~</span>
+      </div>
+      <div class="term-body" id="term-body"></div>
+    </div>
+
     <div class="stats">
       <div class="st"><b>{TOOLS.length}</b><span>收录资源</span></div>
       <div class="st"><b>{CATEGORIES.length}</b><span>分类专题</span></div>
@@ -37,6 +46,30 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
       <a class="visit-btn d-go" id="daily-link" href="#">看看</a>
     </div>
   </section>
+
+  <h2 class="section-label">玩具箱 · 摸鱼的正当理由 <a class="more" href="/toys/">全部玩具 →</a></h2>
+  <div class="grid">
+    <a class="card" href="/toys/namer/">
+      <h3>📛 玄学命名生成器</h3>
+      <p>变量名起不出来？摇一个。正常模式、装 X 模式、摆烂模式任你选。</p>
+      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">程序员苦命名久矣</span></div>
+    </a>
+    <a class="card" href="/toys/commit/">
+      <h3>💀 摆烂 commit 生成器</h3>
+      <p>「fix: 修复了一个不知道为什么就好的 Bug」。摇一条，直接粘贴，跑路。</p>
+      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">git 老中医</span></div>
+    </a>
+    <a class="card" href="/toys/mood/">
+      <h3>🩺 码农精神状态自测</h3>
+      <p>终端式体检：想跑路百分比、想认真干活百分比，附今日运势与建议。</p>
+      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">玄学但准</span></div>
+    </a>
+    <div class="card" style="cursor:default" title="就在本页试试">
+      <h3>🕹️ 隐藏彩蛋</h3>
+      <p>据说在键盘上输入 <span class="kbd">↑↑↓↓←→←→BA</span> 会发生一些好事。魂斗罗玩家的 DNA 动了。</p>
+      <div class="tags"><span class="tag plain">30 条命备忘录</span></div>
+    </div>
+  </div>
 
   <h2 class="section-label">分类导航</h2>
   <nav class="cat-nav">
@@ -61,7 +94,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
       <p>输入每月 token 用量，一键对比各家大模型 API 的月成本，帮你选最省钱的那个。</p>
       <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
     </a>
-    <a class="card" href="/blog/local-llm-vram-guide/" aria-disabled="true">
+    <a class="card" href="/blog/local-llm-vram-guide/">
       <h3>🖥️ 本地大模型配置选择器</h3>
       <p>输入你的显卡型号，直接给出能跑的模型档位。筹备中，先看原理文章。</p>
       <div class="tags"><span class="tag plain">筹备中</span></div>
@@ -110,5 +143,52 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     (document.getElementById('daily-desc') as HTMLElement).textContent = pick.desc;
     (document.getElementById('daily-link') as HTMLAnchorElement).href = pick.link;
     box.style.display = 'flex';
+  }
+
+  // 终端打字机：循环放程序员段子
+  const LINES: { cmd: string; out: string }[] = [
+    { cmd: 'mqdq --whoami', out: '一个帮你把工具选得清的站，顺便治治选择困难症。' },
+    { cmd: '码得清 --态度', out: '不吹不黑，只收用过的。优点缺点摆一起，看完自己选。' },
+    { cmd: 'git log --为什么做这个站', out: 'fix: 修复「收藏 500 个工具，一个都没用过」的顽疾' },
+    { cmd: 'sudo 说服我随便用一个得了', out: '权限不足：请先看完同类对比再回来。' },
+    { cmd: 'ls 玩具箱/', out: '玄学命名器  摆烂commit生成器  精神状态自测  彩蛋(自己找)' },
+    { cmd: 'rm -rf /', out: '拒绝执行：发际线不容许这次操作。' },
+  ];
+  const body = document.getElementById('term-body');
+  if (body) {
+    let idx = 0;
+    let pos = 0;
+    let phase: 'cmd' | 'out' = 'cmd';
+
+    const cursor = () => `<span class="term-cursor"></span>`;
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+    function tick() {
+      if (!body) return;
+      const line = LINES[idx]!;
+      if (phase === 'cmd') {
+        pos++;
+        body.innerHTML = `<span class="cmd">$ ${esc(line.cmd.slice(0, pos))}${cursor()}</span>`;
+        if (pos >= line.cmd.length) {
+          phase = 'out';
+          pos = 0;
+          setTimeout(tick, 300);
+        } else {
+          setTimeout(tick, 45 + Math.random() * 55);
+        }
+      } else {
+        pos++;
+        body.innerHTML = `<span class="cmd">$ ${esc(line.cmd)}</span>\n<span class="out">${esc(line.out.slice(0, pos))}</span>${cursor()}`;
+        if (pos >= line.out.length) {
+          phase = 'cmd';
+          pos = 0;
+          idx = (idx + 1) % LINES.length;
+          setTimeout(tick, 3400);
+        } else {
+          setTimeout(tick, 26);
+        }
+      }
+    }
+    tick();
   }
 </script>

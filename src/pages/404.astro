@@ -2,13 +2,24 @@
 import Base from '../layouts/Base.astro';
 ---
 
-<Base title="404 · 页面不存在 | 码得清" nav="">
-  <section class="hero" style="padding:80px 0">
-    <h1><em>404</em> · 页面不存在</h1>
-    <p class="lead">这个地址没被收录，或者链接过期了。回首页或分类页看看别的。</p>
-    <p style="margin-top:10px">
+<Base title="404 · 页面被产品经理砍了 | 码得清" nav="">
+  <section class="hero" style="padding:60px 0 70px">
+    <div class="term" style="margin-bottom:26px">
+      <div class="term-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">madeqing@dev: ~</span>
+      </div>
+      <div class="term-body"><span class="cmd">$ cd 这个页面</span>
+<span class="out">bash: cd: 这个页面: No such file or directory</span>
+<span class="cmd">$ git log --oneline 它的一生</span>
+<span class="out">(HEAD -> main) 404: 需求评审时被砍了，RIP</span></div>
+    </div>
+    <h1><em>404</em> · 这个地址查无此人</h1>
+    <p class="lead">可能是链接过期了，也可能是它从来没存在过。别慌，工具都还在，选得清的使命还在。</p>
+    <p style="margin-top:12px">
       <a class="visit-btn" href="/">回首页</a>
       <a class="visit-btn" href="/categories/" style="background:var(--surface);color:var(--brand);border:1px solid var(--line)">看分类</a>
+      <a class="visit-btn" href="/toys/" style="background:var(--surface);color:var(--brand);border:1px solid var(--line)">去玩具箱摸鱼</a>
     </p>
   </section>
 </Base>

@@ -1,0 +1,110 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '摆烂 commit message 生成器 · git 老中医开处方 | 码得清玩具箱';
+const description = '不会写 commit message？摇一条：「fix: 修复了一个不知道为什么就好的 Bug」「test: 删掉跑不过的测试，问题解决」。程序员摸鱼特供，本地运行。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 摆烂 commit 生成器</nav>
+    <h1>💀 摆烂 commit 生成器</h1>
+    <p class="sub">git 老中医，专治「提交时大脑一片空白」。摇一条，粘进终端，深藏功与名。</p>
+  </section>
+
+  <div class="calc-panel">
+    <div style="margin-bottom:16px">
+      <button class="btn" id="roll">🎣 再摇一条</button>
+      <button class="btn ghost" id="copy" disabled>复制</button>
+    </div>
+    <div class="term" style="max-width:100%;margin:0">
+      <div class="term-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">git commit -m "…"</span>
+      </div>
+      <div class="term-body" id="out" style="min-height:76px">> 等待处方……</div>
+    </div>
+    <p class="toy-note" id="note"></p>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>老中医叮嘱</h2>
+    <ul>
+      <li>以下处方仅用于本人项目自嘲、团队团建、周年纪念大展。用在公司项目上，后果自负。</li>
+      <li>若 reviewer 追问细节，统一回复：<b>「这个 commit 的设计意图涉及架构演进，建议约个会聊。」</b></li>
+      <li>「WIP」连开三次以上，说明该下班了。</li>
+    </ul>
+  </section>
+</Base>
+
+<script>
+  const RX: { msg: string; note: string }[] = [
+    { msg: 'fix: 修复了一个不知道为什么就好的 Bug', note: '别动它。它自己会好，也会自己坏。' },
+    { msg: 'fix: really fix this time', note: '上一条不算，这条才算。' },
+    { msg: 'fix: final fix', note: '连做三遍，说明你和这个 Bug 已经产生感情了。' },
+    { msg: 'fix: final fix v2 (真的)', note: '「真的」二字暴露了一切。' },
+    { msg: 'feat: 加了个功能，产品没提但我觉得他要', note: '先斩后奏，赌的是他忘了这茬。' },
+    { msg: 'feat: 实现需求的 30%，先让页面能看', note: '「能看」是工程师的浪漫。' },
+    { msg: 'chore: 删掉了没人敢动的那段代码，服务器没炸', note: '恭喜，你已完成一次驱邪仪式。' },
+    { msg: 'chore: update deps', note: '顺便祈祷别出 breaking change。' },
+    { msg: 'docs: 更新了 README，虽然没人看', note: '写文档是给未来的自己上香。' },
+    { msg: 'refactor: 重写成看不懂的样子，但更快了', note: '性能 +3ms，可读性 -3 年寿命。' },
+    { msg: 'perf: 快了 3ms，花了 3 小时', note: '性价比大师，说的就是你。' },
+    { msg: 'test: 删掉跑不过的测试，问题解决', note: '测试红的原因是测试不对，懂？' },
+    { msg: 'style: 统一缩进，diff 大到吓跑 reviewer', note: 'reviewer 已读不回。' },
+    { msg: 'revert: revert revert revert', note: '俄罗斯套娃，套的是你的人生。' },
+    { msg: 'WIP', note: 'Work In Progress，也是 Weekend In Progress。' },
+    { msg: 'WIP2', note: '和第一条隔了 11 天。' },
+    { msg: 'final WIP (这次真的提交了)', note: '老中医看了都摇头。' },
+    { msg: 'merge: 解决冲突的方式是全选「接受当前」', note: '同事的代码：查无此人。' },
+    { msg: 'hotfix: 直接在 master 上改（别学）', note: '写进墓志铭：他改过 master。' },
+    { msg: 'ci: 让 CI 再跑一次，说不定就好了', note: '玄学驱动开发，YDD。' },
+    { msg: 'init: 从 Stack Overflow 复制了整个项目', note: '致敬环节。' },
+    { msg: 'feat: 支持 Dark Mode（改了两个颜色）', note: '宣传的时候记得说「深度适配」。' },
+    { msg: 'fix: 删了 console.log，顺便删了功能', note: '有时候简洁就是功能少。' },
+    { msg: 'chore: 清理代码（Ctrl+A, Delete, 撤销）', note: '至少撤销做得很及时。' },
+    { msg: 'docs: 把「TODO」改成了「后续优化」', note: '措辞的艺术：一样的事，体面了一倍。' },
+    { msg: 'test: skip 了所有测试，全绿了！', note: '绿色就是这么来的。' },
+    { msg: 'build: 改了 webpack 配置，我也不知道为什么好了', note: '构建工程师的日常：上香。' },
+    { msg: 'feat: 复制粘贴了一个 Stack Overflow 高赞回答', note: '别忘了点赞（指 SO，不是这条 commit）。' },
+  ];
+
+  const outEl = document.getElementById('out')!;
+  const noteEl = document.getElementById('note')!;
+  const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+  let last = -1;
+  let current = '';
+
+  function esc(s: string) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  }
+
+  document.getElementById('roll')!.addEventListener('click', () => {
+    let i = Math.floor(Math.random() * RX.length);
+    if (i === last) i = (i + 1) % RX.length;
+    last = i;
+    const r = RX[i]!;
+    current = r.msg;
+    outEl.innerHTML = `<span class="cmd">$ git commit -m "${esc(r.msg)}"</span>`;
+    noteEl.textContent = `💊 处方笺：${r.note}`;
+    copyBtn.disabled = false;
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(current);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = current;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const old = copyBtn.textContent;
+    copyBtn.textContent = '已复制 ✓';
+    setTimeout(() => { copyBtn.textContent = old; }, 1500);
+  });
+</script>

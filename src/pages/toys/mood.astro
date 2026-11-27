@@ -1,0 +1,140 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '码农精神状态自测 · 终端式体检 | 码得清玩具箱';
+const description = '点一下开始检测：想跑路百分比、想吃点好的百分比、想认真干活的百分比，附今日运势和一条实用建议。玄学体检，纯属娱乐，本地运行。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 精神状态自测</nav>
+    <h1>🩺 码农精神状态自测</h1>
+    <p class="sub">终端式体检流程，全程本地运行。检测结果玄学但准，纯属娱乐，概不构成辞职建议。</p>
+  </section>
+
+  <div class="calc-panel">
+    <div style="margin-bottom:16px">
+      <button class="btn" id="start">🩺 开始检测</button>
+      <button class="btn ghost" id="again" style="display:none">再测一次（今天还能救）</button>
+    </div>
+
+    <div class="term" style="max-width:100%;margin:0">
+      <div class="term-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">doctor --mental --mode=coder</span>
+      </div>
+      <div class="term-body" id="log" style="min-height:120px">> 等待体检……点击上方按钮开始。</div>
+    </div>
+
+    <div id="report" style="display:none">
+      <h2 class="section-label" style="margin-top:22px">检测报告</h2>
+      <div id="bars"></div>
+      <div class="fact-grid" style="margin-top:18px">
+        <div class="fact">
+          <h3>🔮 今日运势</h3>
+          <p id="fortune"></p>
+        </div>
+        <div class="fact">
+          <h3>💡 老中医建议</h3>
+          <p id="advice"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>常见问题</h2>
+    <h3>准吗？</h3>
+    <p>和星座运势同一个算法团队，你越信越准。</p>
+    <h3>测出「想跑路 89%」怎么办？</h3>
+    <p>先去 <a href="/toys/namer/">摇个变量名</a>冷静一下，再去 <a href="/toys/commit/">开个 commit 处方</a>，最后认真看看 <a href="/categories/">工具分类</a>——工具选对，加班减半。</p>
+  </section>
+</Base>
+
+<script>
+  const STEPS = [
+    '> 正在扫描工位零食储备……',
+    '> 正在读取最近一次 commit 时间……',
+    '> 正在统计今日摸鱼时长……',
+    '> 正在检索「跑路」搜索记录……（别紧张，本地检索）',
+    '> 正在与内心对话……（已排队，前面还有 3 个需求）',
+    '> 体检完成，生成报告 ↓',
+  ];
+  const FORTUNES = [
+    '大吉 · 适合早点跑路，落袋为安。',
+    '中吉 · 你改的那行代码今天不会炸，稳住别浪。',
+    '小吉 · 摸鱼不会被抓，但午饭要吃快点。',
+    '平 · 平平无奇打工日，适合整理收藏夹。',
+    '小凶 · 今天别碰线上配置，谁劝都没用。',
+    '大凶 · 需求文档会变，记得早点保存备份。',
+  ];
+  const ADVICES = [
+    '把水杯接满，今天少走动，多存体力。',
+    '开会前先假装信号不好，亲测有效。',
+    '收到「在吗」先深呼吸，再决定要不要回。',
+    '下午三点后别做任何重要决定，包括点奶茶。',
+    '把「尽快」翻译成「下周」再回复，人柔一些。',
+    '下班前一小时，谁的需求都别接，谁问都说在编译。',
+  ];
+  const LABELS = [
+    { key: '想跑路 / 想下班', warn: true },
+    { key: '想吃点好的', warn: false },
+    { key: '想认真干活', warn: false },
+    { key: '灵魂已下班', warn: true },
+  ];
+
+  const logEl = document.getElementById('log')!;
+  const startBtn = document.getElementById('start') as HTMLButtonElement;
+  const againBtn = document.getElementById('again') as HTMLButtonElement;
+  const reportEl = document.getElementById('report')!;
+  const barsEl = document.getElementById('bars')!;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function esc(s: string) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  }
+
+  function runTest() {
+    startBtn.disabled = true;
+    againBtn.style.display = 'none';
+    reportEl.style.display = 'none';
+    logEl.innerHTML = '';
+
+    STEPS.forEach((s, i) => {
+      timer = setTimeout(() => {
+        logEl.innerHTML += `<span class="out">${esc(s)}</span>\n`;
+        if (i === STEPS.length - 1) setTimeout(showReport, 600);
+      }, 450 * (i + 1));
+    });
+  }
+
+  function showReport() {
+    let a = 50 + Math.floor(Math.random() * 21);      // 50-70
+    let b = 10 + Math.floor(Math.random() * 16);      // 10-25
+    let c = 1 + Math.floor(Math.random() * 10);       // 1-10
+    let d = 100 - a - b - c;
+    if (d < 0) { a += d; d = 0; }
+    const vals = [a, b, c, d];
+
+    barsEl.innerHTML = LABELS.map((l, i) => {
+      const v = vals[i]!;
+      return `<div class="mood-row">
+        <span class="m-label">${l.key}</span>
+        <span class="m-track"><span class="m-fill ${l.warn ? 'warn' : ''}" style="width:${Math.max(2, v)}%"></span></span>
+        <span class="m-val">${v}%</span>
+      </div>`;
+    }).join('');
+
+    const fi = Math.floor(Math.random() * FORTUNES.length);
+    (document.getElementById('fortune')!).textContent = FORTUNES[fi]!;
+    (document.getElementById('advice')!).textContent = ADVICES[Math.floor(Math.random() * ADVICES.length)]!;
+
+    reportEl.style.display = '';
+    startBtn.disabled = false;
+    againBtn.style.display = '';
+  }
+
+  startBtn.addEventListener('click', runTest);
+  againBtn.addEventListener('click', runTest);
+</script>

@@ -1,0 +1,44 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+---
+
+<Base
+  title={`玩具箱 · 摸鱼的正当理由 | ${SITE.name}`}
+  description="码得清玩具箱：玄学命名生成器、摆烂 commit message 生成器、码农精神状态自测。上班摸鱼的正当理由，全部本地运行，老板看不见。"
+  nav="toys"
+>
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 玩具箱</nav>
+    <h1>🧸 玩具箱</h1>
+    <p class="sub">上班摸鱼的正当理由。全部在你浏览器里本地运行——<b>数据不上传，老板看不见</b>。</p>
+  </section>
+
+  <div class="grid">
+    <a class="card" href="/toys/namer/">
+      <h3>📛 玄学命名生成器</h3>
+      <p>命名是计算机科学两大难题之一，另一个是缓存失效和差一错误。摇一个变量名，正常 / 装 X / 摆烂三种模式。</p>
+      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">code smell 制造机</span></div>
+    </a>
+    <a class="card" href="/toys/commit/">
+      <h3>💀 摆烂 commit 生成器</h3>
+      <p>「fix: 修复了一个不知道为什么就好的 Bug」——git 老中医帮你开处方，摇一条直接提交。</p>
+      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">git 老中医</span></div>
+    </a>
+    <a class="card" href="/toys/mood/">
+      <h3>🩺 码农精神状态自测</h3>
+      <p>终端式体检流程，输出想跑路 / 想吃火锅 / 想认真干活的百分比，附今日运势和一条实用建议。</p>
+      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">玄学但准</span></div>
+    </a>
+  </div>
+
+  <section class="prose" style="margin-top:34px">
+    <h2>隐藏彩蛋</h2>
+    <p>
+      听老程序员说，在任何页面输入 <span class="kbd">↑↑↓↓←→←→BA</span> 会有好事发生。
+      信不信由你，反正 30 条命是够用了。
+    </p>
+    <h2>玩具箱持续上新</h2>
+    <p>玩具的设计方向只有一个：程序员日常的一切痛苦，都可以做成玩具。想看什么新玩具，来主站 <a href="https://kwoker.com/" rel="noreferrer">万域笔记</a> 找到我们提需求。</p>
+  </section>
+</Base>

@@ -1,0 +1,135 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '玄学命名生成器 · 变量名摇一个 | 码得清玩具箱';
+const description = '起变量名卡住了？摇一个。正常模式生成正经命名，装 X 模式生成企业级 Java 风超长类名，摆烂模式生成 aaa/temp/test1。程序员摸鱼特供。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 玄学命名生成器</nav>
+    <h1>📛 玄学命名生成器</h1>
+    <p class="sub">
+      「计算机科学有两大难题：缓存失效、命名，以及差一错误。」——起不出名的时候，摇一个。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field">
+        <label for="mode">模式</label>
+        <select id="mode">
+          <option value="normal">正经模式 · 能过 code review</option>
+          <option value="fancy">装 X 模式 · 企业级 Java 风</option>
+          <option value="lazy">摆烂模式 · 三个月后自己也看不懂</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="case-style">命名风格（正经模式）</label>
+        <select id="case-style">
+          <option value="camel">camelCase</option>
+          <option value="snake">snake_case</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn" id="roll">🎲 摇一个</button>
+      <button class="btn ghost" id="copy" disabled>复制</button>
+    </div>
+    <div class="toy-out" id="out" style="margin-top:16px">> 点击「摇一个」开始生成……</div>
+    <p class="toy-note" id="note"></p>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>免责声明</h2>
+    <ul>
+      <li>摆烂模式生成的名字仅供娱乐与自嘲，请勿提交到生产分支——除非你打算跑路。</li>
+      <li>装 X 模式与任何真实 Java 项目雷同，纯属巧合（但你也分不清是不是巧合）。</li>
+      <li>因使用本生成器导致的 code review 社死，本站概不负责。</li>
+    </ul>
+  </section>
+</Base>
+
+<script>
+  const VERBS = ['get', 'set', 'is', 'has', 'handle', 'process', 'update', 'fetch', 'convert', 'validate', 'calc', 'parse', 'build', 'create', 'init', 'run', 'apply', 'resolve'];
+  const ADJS = ['smart', 'quick', 'super', 'ultimate', 'temp', 'new', 'old', 'real', 'best', 'final', 'magic', 'auto', 'dynamic', 'global', 'hidden', 'legacy'];
+  const NOUNS = ['data', 'user', 'list', 'map', 'item', 'manager', 'helper', 'util', 'service', 'factory', 'builder', 'context', 'handler', 'wrapper', 'engine', 'thing', 'stuff', 'info', 'params', 'config'];
+  const LAZY = ['a', 'aa', 'aaa', 'temp', 'temp2', 'temp3', 'test', 'test1', 'final', 'final2', 'newFolder', 'asdf', 'qwe', 'foo', 'bar', 'data1', 'list2', 'xx', 'xxx', 'aaaa', 'name1', 'str', 'obj', 'res', 'ret', 'flag'];
+  const FANCY_TPL = [
+    (a: string, n: string) => `Abstract${cap(a)}${cap(n)}Factory`,
+    (a: string, n: string) => `Default${cap(a)}${cap(n)}StrategyImpl`,
+    (a: string, n: string) => `${cap(n)}ProxyProviderBean`,
+    (a: string, n: string) => `${cap(a)}${cap(n)}ServiceLocator`,
+    (a: string, n: string) => `Singleton${cap(n)}FactoryBeanAdapter`,
+  ];
+  const NOTES = {
+    normal: [
+      '嗯，能过 code review，reviewer 甚至可能夸你一句。',
+      '中规中矩，半年后回看你依然知道它是干嘛的——这就是胜利。',
+      'AI 看了都说规范。可以提交了。',
+    ],
+    fancy: [
+      'Spring 看了都要反射三连。面试官看了会沉默。',
+      '名字 52 个字符，IDE 自动换行了，但你赢在了架构感。',
+      '企业味过浓，建议配合《设计模式》第 3 版服用。',
+    ],
+    lazy: [
+      '三个月后的你：这是啥？？？现在的你：管它呢，先跑起来。',
+      'code review 的时候记得请假。',
+      '用吧，反正项目下个月就要重构（并不会）。',
+    ],
+  } as const;
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)]!;
+
+  const modeEl = document.getElementById('mode') as HTMLSelectElement;
+  const caseEl = document.getElementById('case-style') as HTMLSelectElement;
+  const outEl = document.getElementById('out')!;
+  const noteEl = document.getElementById('note')!;
+  const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+  let current = '';
+
+  function genNormal(): string {
+    const style = caseEl.value;
+    const a = pick(ADJS), n = pick(NOUNS), v = pick(VERBS);
+    const forms = [
+      () => style === 'snake' ? `${v}_${n}` : `${v}${cap(n)}`,
+      () => style === 'snake' ? `${a}_${n}` : `${a}${cap(n)}`,
+      () => style === 'snake' ? `${v}_${a}_${n}` : `${v}${cap(a)}${cap(n)}`,
+    ];
+    return pick(forms)();
+  }
+  function genFancy(): string {
+    return pick(FANCY_TPL)(pick(ADJS), pick(NOUNS));
+  }
+
+  function roll() {
+    const mode = modeEl.value;
+    current = mode === 'fancy' ? genFancy() : mode === 'lazy' ? pick(LAZY) : genNormal();
+    outEl.textContent = current;
+    const notes = NOTES[mode as keyof typeof NOTES];
+    noteEl.textContent = pick(notes);
+    copyBtn.disabled = false;
+  }
+
+  copyBtn.addEventListener('click', async () => {
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(current);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = current;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const old = copyBtn.textContent;
+    copyBtn.textContent = '已复制 ✓';
+    setTimeout(() => { copyBtn.textContent = old; }, 1500);
+  });
+
+  document.getElementById('roll')!.addEventListener('click', roll);
+  roll();
+</script>
