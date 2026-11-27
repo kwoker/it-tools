@@ -24,6 +24,7 @@ const links = [
       {links.map((l) => (
         <a href={l.href} class={current === l.key ? 'on' : ''}>{l.label}</a>
       ))}
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换夜间模式">🌙</button>
     </nav>
   </div>
 </header>

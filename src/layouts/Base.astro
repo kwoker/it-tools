@@ -21,6 +21,16 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
+    <script is:inline>
+      // 夜间模式：早于渲染执行，避免闪白（localStorage 优先，其次跟随系统）
+      (function () {
+        try {
+          var t = localStorage.getItem('mqdq-theme');
+          if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          if (t === 'dark') document.documentElement.dataset.theme = 'dark';
+        } catch (e) {}
+      })();
+    </script>
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -40,6 +50,25 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     </main>
     <Footer />
     <script>
+      // 夜间模式切换
+      const tBtn = document.getElementById('theme-toggle');
+      function themeIcon() {
+        if (!tBtn) return;
+        const dark = document.documentElement.dataset.theme === 'dark';
+        tBtn.textContent = dark ? '☀️' : '🌙';
+        tBtn.title = dark ? '切到白天模式' : '切到夜间模式';
+      }
+      if (tBtn) {
+        tBtn.addEventListener('click', () => {
+          const dark = document.documentElement.dataset.theme === 'dark';
+          if (dark) delete document.documentElement.dataset.theme;
+          else document.documentElement.dataset.theme = 'dark';
+          try { localStorage.setItem('mqdq-theme', dark ? 'light' : 'dark'); } catch {}
+          themeIcon();
+        });
+        themeIcon();
+      }
+
       // 全站彩蛋：↑↑↓↓←→←→BA 触发撒花（魂斗罗 30 条命备忘录）
       const CODE = [
         'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown',
