@@ -278,23 +278,7 @@ footer.site .legal img { vertical-align: -3px; margin-right: 4px; }
    sticky 就没有行程了；默认 stretch 让侧栏拉伸到与主列同高 */
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 30px; }
 .sidebar { display: flex; flex-direction: column; gap: 14px; }
-/* sticky 跟随：只在宽屏启用；用 max-height 钳制解决矮窗口问题，
-   widget 超出视口时侧栏内部可滚动（细滚动条，平时不出现） */
 .sidebar-inner { display: flex; flex-direction: column; gap: 14px; }
-@media (min-width: 1001px) {
-  .sidebar-inner {
-    position: sticky;
-    top: 80px;
-    max-height: calc(100vh - 96px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-hover) transparent;
-    overscroll-behavior: contain;
-    /* 让内滚动到底时不露背景缝隙 */
-    padding-bottom: 2px;
-    margin-bottom: -2px;
-  }
-}
 .widget {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 16px 18px;
