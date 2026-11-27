@@ -2,17 +2,20 @@
 
 「每个工具，选得清。」IT 工具导航与实测站，万域工具矩阵（万域笔记 / 算得清 / 理得清）的 IT 站点。
 
-对标形态：itbanana.com（导航 + 博客 + 自研工具），差异化：**每条收录都有「选得清」详情页**（是什么 / 解决什么 / 适合谁 / 同类怎么选）。
+对标形态：itbanana.com，差异化：
+- **每条收录都有「选得清」详情页**（是什么 / 解决什么 / 适合谁 / 同类对比 / 🌶️ 毒舌点评）
+- **玩具箱**：玄学命名器、摆烂 commit 生成器、精神状态自测、摸鱼账本、黑话翻译器——程序员梗人格
+- **实时热点雷达**：HN / GitHub 新星 / V2EX 客户端直连抓取，零后端
 
 ## 技术栈
 
 - **Astro 5**（纯静态输出，零后端），部署 Cloudflare Pages：构建命令 `npm run build`，输出目录 `dist`
-- 站内小工具纯浏览器本地计算，无追踪脚本
+- 站内小工具纯浏览器本地计算，无追踪脚本；热榜为浏览器直连官方公开 API
 
 ## 本地开发
 
 ```bash
-npm install
+npm install --registry=https://registry.npmmirror.com   # 国内官方源会卡死
 npm run dev      # http://localhost:4321
 npm run build    # 产物在 dist/
 npm run preview  # 本地验证构建产物
@@ -25,28 +28,34 @@ src/
 ├── data/
 │   ├── site.ts          ★ 站点配置（名称/域名/矩阵互推）
 │   ├── categories.ts    分类定义
-│   ├── tools.ts         ★ 收录数据（每条一个 /tool/<slug>/ 详情页）
+│   ├── tools.ts         ★ 收录数据（每条自动生成 /tool/<slug>/ 详情页，含 roast 毒舌点评）
 │   └── model-prices.ts  ★ AI 价格参考表（改价格只动这个文件）
-├── content/blog/        博客（Markdown）
+├── content/blog/        博客（Markdown，frontmatter: title/description/pubDate/tags）
 ├── pages/
-│   ├── index.astro      首页
+│   ├── index.astro      首页：暗色 Hero 终端打字机 + 双栏（主列 + 摸鱼侧栏 widgets）
 │   ├── categories/      全部分类
 │   ├── category/[slug]/ 分类页（带过滤搜索）
-│   ├── tool/[slug]/     收录详情页（长尾 SEO）
-│   ├── tools/ai-price.astro  自研工具：AI API 价格对比器
-│   ├── blog/            博客列表与正文
+│   ├── tool/[slug]/     收录详情页（长尾 SEO + JSON-LD）
+│   ├── toys/            玩具箱（namer/commit/mood/salary/buzzword）
+│   ├── hot.astro        码农热点雷达（HN/GitHub/V2EX 实时）
+│   ├── tools/ai-price.astro  AI API 价格对比器
+│   ├── blog/            博客（阅读时长 + 相关文章）
 │   ├── about.astro      关于/收录标准
 │   └── feed.xml.js      RSS
+├── layouts/Base.astro   全局骨架 + 隐藏彩蛋（↑↑↓↓←→←→BA 撒花）
+└── components/          Header（毛玻璃）/ Footer（小剧场随机吐槽）/ ToolCard
 ```
 
 ## 内容维护
 
-- **加一条收录**：在 `src/data/tools.ts` 的 `TOOLS` 数组加一个对象（含 `what/why/fit/pros/cons/alternatives`），详情页自动生成
+- **加一条收录**：`tools.ts` 的 `TOOLS` 数组加对象（含 `what/why/fit/pros/cons/alternatives`，建议加 `roast`），详情页自动生成
 - **改 API 价格**：只动 `model-prices.ts`，页面有「更新于」标注
-- **写文章**：`src/content/blog/` 加 `.md`，frontmatter 含 `title/description/pubDate/tags`
+- **写文章**：`src/content/blog/` 加 `.md`
+- **改毒鸡汤/小剧场语录**：分别在内嵌于 `index.astro` 和 `Footer.astro` 的数组里
 
-## 待办（M2+）
+## 待办（M3+）
 
 - 本地大模型配置选择器（筹备中，原理文章已发）
-- AI 日报 / 资讯热榜（GitHub Actions 定时抓取 → 静态生成）
-- 深色模式、PWA
+- AI 日报（GitHub Actions 定时抓取 → 静态生成，与热点雷达互补）
+- 深色模式（Hero 已暗色，全站切换）、PWA
+- 收录扩到 100+ 条、更多毒舌点评式长尾内容
