@@ -7,22 +7,27 @@ const posts = (await getCollection('blog')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
 const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const mins = (p: (typeof posts)[number]) => Math.max(1, Math.round((p.body ?? '').replace(/\s/g, '').length / 400));
 ---
 
 <Base title={`博客与实测文章 | ${SITE.name}`} description="码得清的原创实测与选型指南：AI 助手怎么选、本地大模型入门、效率工具盘点，每篇都给你能直接照做的结论。" nav="blog">
   <section class="detail-hero">
     <nav class="crumb"><a href="/">首页</a> / 博客</nav>
     <h1>实测与选型</h1>
-    <p class="sub">只写自己用过的。每篇末尾都有「直接照做」的结论。</p>
+    <p class="sub">只写自己用过的。每篇末尾都有「直接照做」的结论，通勤 10 分钟能读完，上手 10 分钟能照做。</p>
   </section>
 
-  <div>
+  <div class="post-grid">
     {posts.map((p) => (
-      <div class="post-row">
-        <a href={`/blog/${p.id}/`}>{p.data.title}</a>
-        <span class="pd">{p.data.description}</span>
-        <time datetime={fmtDate(p.data.pubDate)}>{fmtDate(p.data.pubDate)}</time>
-      </div>
+      <a class="post-card" href={`/blog/${p.id}/`}>
+        <h3>{p.data.title}</h3>
+        <p>{p.data.description}</p>
+        <div class="pm">
+          <span>📅 {fmtDate(p.data.pubDate)}</span>
+          <span>☕ {mins(p)} 分钟</span>
+          {p.data.tags.slice(0, 2).map((t) => <span class="tag">{t}</span>)}
+        </div>
+      </a>
     ))}
   </div>
 </Base>

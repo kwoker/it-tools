@@ -17,7 +17,13 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 ---
 
 <Base title={`${SITE.name} · IT 工具导航与实测 | 每个工具，选得清`} nav="home">
-  <section class="hero">
+  <section class="hero v2">
+    <span class="hero-float" style="left:4%;top:64px;animation-delay:0s">&lt;/&gt;</span>
+    <span class="hero-float" style="left:12%;bottom:52px;animation-delay:1.4s">;</span>
+    <span class="hero-float" style="right:6%;top:76px;animation-delay:.7s">{ }</span>
+    <span class="hero-float" style="right:13%;bottom:66px;animation-delay:2.1s">$_</span>
+    <span class="hero-float" style="left:24%;top:18px;animation-delay:2.8s">λ</span>
+    <span class="hero-float" style="right:24%;top:14px;animation-delay:1.9s">==&gt;</span>
     <h1><em>&gt;_</em> 码得清</h1>
     <p class="lead">每个工具，选得清。不吹不黑，只收自己用过的——优点缺点摆一起，看完直接选，不用再开 20 个标签页。</p>
 
@@ -33,82 +39,119 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
       <div class="st"><b>{TOOLS.length}</b><span>收录资源</span></div>
       <div class="st"><b>{CATEGORIES.length}</b><span>分类专题</span></div>
       <div class="st"><b>{posts.length}</b><span>实测文章</span></div>
+      <div class="st"><b>5</b><span>摸鱼玩具</span></div>
     </div>
   </section>
 
-  <section>
-    <div class="daily" id="daily-box" style="display:none">
-      <span class="d-ico">⭐</span>
-      <div class="d-txt">
-        <b id="daily-name"></b>
-        <i id="daily-desc"></i>
-      </div>
-      <a class="visit-btn d-go" id="daily-link" href="#">看看</a>
-    </div>
-  </section>
+  <div class="home-grid">
+    <div class="main-col">
+      <section>
+        <div class="daily" id="daily-box" style="display:none">
+          <span class="d-ico">⭐</span>
+          <div class="d-txt">
+            <b id="daily-name"></b>
+            <i id="daily-desc"></i>
+          </div>
+          <a class="visit-btn d-go" id="daily-link" href="#">看看</a>
+        </div>
+      </section>
 
-  <h2 class="section-label">玩具箱 · 摸鱼的正当理由 <a class="more" href="/toys/">全部玩具 →</a></h2>
-  <div class="grid">
-    <a class="card" href="/toys/namer/">
-      <h3>📛 玄学命名生成器</h3>
-      <p>变量名起不出来？摇一个。正常模式、装 X 模式、摆烂模式任你选。</p>
-      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">程序员苦命名久矣</span></div>
-    </a>
-    <a class="card" href="/toys/commit/">
-      <h3>💀 摆烂 commit 生成器</h3>
-      <p>「fix: 修复了一个不知道为什么就好的 Bug」。摇一条，直接粘贴，跑路。</p>
-      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">git 老中医</span></div>
-    </a>
-    <a class="card" href="/toys/mood/">
-      <h3>🩺 码农精神状态自测</h3>
-      <p>终端式体检：想跑路百分比、想认真干活百分比，附今日运势与建议。</p>
-      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">玄学但准</span></div>
-    </a>
-    <div class="card" style="cursor:default" title="就在本页试试">
-      <h3>🕹️ 隐藏彩蛋</h3>
-      <p>据说在键盘上输入 <span class="kbd">↑↑↓↓←→←→BA</span> 会发生一些好事。魂斗罗玩家的 DNA 动了。</p>
-      <div class="tags"><span class="tag plain">30 条命备忘录</span></div>
-    </div>
-  </div>
-
-  <h2 class="section-label">分类导航</h2>
-  <nav class="cat-nav">
-    {CATEGORIES.map((c) => {
-      const n = toolsByCategory(c.slug).length;
-      return (
-        <a href={`/category/${c.slug}/`}>
-          <span class="cn-ico">{c.icon}</span>
-          <span class="cn-txt">
-            <b>{c.name} <span class="tag plain" style="margin-left:6px">{n}</span></b>
-            <i>{c.desc}</i>
-          </span>
+      <h2 class="section-label">玩具箱 · 摸鱼的正当理由 <a class="more" href="/toys/">全部玩具 →</a></h2>
+      <div class="grid">
+        <a class="card" href="/toys/namer/">
+          <h3>📛 玄学命名生成器</h3>
+          <p>变量名起不出来？摇一个。正常模式、装 X 模式、摆烂模式任你选。</p>
+          <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">程序员苦命名久矣</span></div>
         </a>
-      );
-    })}
-  </nav>
+        <a class="card" href="/toys/commit/">
+          <h3>💀 摆烂 commit 生成器</h3>
+          <p>「fix: 修复了一个不知道为什么就好的 Bug」。摇一条，直接粘贴，跑路。</p>
+          <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">git 老中医</span></div>
+        </a>
+        <a class="card" href="/toys/salary/">
+          <h3>💰 摸鱼账本</h3>
+          <p>算算你的时薪，这条 Bug 修了三小时值多少钱？一年摸鱼白赚多少？</p>
+          <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">和算得清联名</span></div>
+        </a>
+        <div class="card" style="cursor:default" title="就在本页试试">
+          <h3>🕹️ 隐藏彩蛋</h3>
+          <p>据说在键盘上输入 <span class="kbd">↑↑↓↓←→←→BA</span> 会发生一些好事。魂斗罗玩家的 DNA 动了。</p>
+          <div class="tags"><span class="tag plain">30 条命备忘录</span></div>
+        </div>
+      </div>
 
-  <h2 class="section-label">自研工具 <a class="more" href="/tools/ai-price/">全部工具 →</a></h2>
-  <div class="grid">
-    <a class="card" href="/tools/ai-price/">
-      <h3>🧮 AI API 价格对比器</h3>
-      <p>输入每月 token 用量，一键对比各家大模型 API 的月成本，帮你选最省钱的那个。</p>
-      <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
-    </a>
-    <a class="card" href="/blog/local-llm-vram-guide/">
-      <h3>🖥️ 本地大模型配置选择器</h3>
-      <p>输入你的显卡型号，直接给出能跑的模型档位。筹备中，先看原理文章。</p>
-      <div class="tags"><span class="tag plain">筹备中</span></div>
-    </a>
-    <a class="card" href="/blog/2026-ai-assistant-guide/">
-      <h3>🤖 AI 助手怎么选？</h3>
-      <p>写代码、查资料、读长文档、给爸妈用——四个场景四种答案，一张表选得清。</p>
-      <div class="tags"><span class="tag plain">选型指南</span></div>
-    </a>
-  </div>
+      <h2 class="section-label">分类导航</h2>
+      <nav class="cat-nav">
+        {CATEGORIES.map((c) => {
+          const n = toolsByCategory(c.slug).length;
+          return (
+            <a href={`/category/${c.slug}/`}>
+              <span class="cn-ico">{c.icon}</span>
+              <span class="cn-txt">
+                <b>{c.name} <span class="tag plain" style="margin-left:6px">{n}</span></b>
+                <i>{c.desc}</i>
+              </span>
+            </a>
+          );
+        })}
+      </nav>
 
-  <h2 class="section-label">精选收录 <a class="more" href="/categories/">全部资源 →</a></h2>
-  <div class="grid">
-    {featured.map((t) => <ToolCard tool={t} />)}
+      <h2 class="section-label">自研工具 <a class="more" href="/tools/ai-price/">全部工具 →</a></h2>
+      <div class="grid">
+        <a class="card" href="/tools/ai-price/">
+          <h3>🧮 AI API 价格对比器</h3>
+          <p>输入每月 token 用量，一键对比各家大模型 API 的月成本，帮你选最省钱的那个。</p>
+          <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
+        </a>
+        <a class="card" href="/hot/">
+          <h3>📡 码农热点雷达</h3>
+          <p>Hacker News、GitHub 新星、V2EX 热帖，打开页面实时抓取，一屏看完。</p>
+          <div class="tags"><span class="tag">实时</span><span class="tag plain">摸鱼资讯</span></div>
+        </a>
+        <a class="card" href="/blog/local-llm-vram-guide/">
+          <h3>🖥️ 本地大模型配置选择器</h3>
+          <p>输入你的显卡型号，直接给出能跑的模型档位。筹备中，先看原理文章。</p>
+          <div class="tags"><span class="tag plain">筹备中</span></div>
+        </a>
+        <a class="card" href="/blog/2026-ai-assistant-guide/">
+          <h3>🤖 AI 助手怎么选？</h3>
+          <p>写代码、查资料、读长文档、给爸妈用——四个场景四种答案，一张表选得清。</p>
+          <div class="tags"><span class="tag plain">选型指南</span></div>
+        </a>
+      </div>
+
+      <h2 class="section-label">精选收录 <a class="more" href="/categories/">全部资源 →</a></h2>
+      <div class="grid">
+        {featured.map((t) => <ToolCard tool={t} />)}
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="widget">
+        <h3>🐟 摸鱼日历</h3>
+        <div class="w-big" id="moyu-count">--:--:--</div>
+        <div class="w-sub" id="moyu-state">正在校准摸鱼钟……</div>
+        <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
+        <div class="w-sub">本周搬砖进度 <b id="week-pct">0%</b> · 摸鱼大计不容耽误</div>
+      </div>
+
+      <div class="widget">
+        <h3>🎲 随机好站 <button class="w-act" id="shuffle">换一个</button></h3>
+        <a id="rand-name" href="#" style="font-size:16px;font-weight:700"></a>
+        <p class="w-quote" id="rand-desc" style="min-height:0;margin-top:4px"></p>
+      </div>
+
+      <div class="widget">
+        <h3>🥣 程序员毒鸡汤 <button class="w-act" id="quote-next">再来一碗</button></h3>
+        <p class="w-quote" id="quote">「」</p>
+      </div>
+
+      <div class="widget mini-hot" id="hn-widget" style="display:none">
+        <h3>🔥 Hacker News <span style="font-weight:400">实时</span></h3>
+        <div id="hn-list"></div>
+        <a class="w-sub" href="/hot/" style="display:block">查看完整热榜 →</a>
+      </div>
+    </aside>
   </div>
 
   <h2 class="section-label">最新文章 <a class="more" href="/blog/">全部文章 →</a></h2>
@@ -124,7 +167,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 </Base>
 
 <script>
-  // 今日好站：按日期轮换，本地计算
+  // ── 今日好站：按日期轮换 ──
   const pool = [
     { name: 'regex101', desc: '正则调试神器：逐符号解释，实时高亮匹配', link: '/tool/regex101/' },
     { name: 'Excalidraw', desc: '手绘风白板，架构图草图三分钟出图', link: '/tool/excalidraw/' },
@@ -145,13 +188,13 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     box.style.display = 'flex';
   }
 
-  // 终端打字机：循环放程序员段子
+  // ── 终端打字机 ──
   const LINES: { cmd: string; out: string }[] = [
     { cmd: 'mqdq --whoami', out: '一个帮你把工具选得清的站，顺便治治选择困难症。' },
     { cmd: '码得清 --态度', out: '不吹不黑，只收用过的。优点缺点摆一起，看完自己选。' },
     { cmd: 'git log --为什么做这个站', out: 'fix: 修复「收藏 500 个工具，一个都没用过」的顽疾' },
     { cmd: 'sudo 说服我随便用一个得了', out: '权限不足：请先看完同类对比再回来。' },
-    { cmd: 'ls 玩具箱/', out: '玄学命名器  摆烂commit生成器  精神状态自测  彩蛋(自己找)' },
+    { cmd: 'cat 摸鱼日历.txt', out: '距离下班还有那么一会儿，先摇个变量名冷静一下。' },
     { cmd: 'rm -rf /', out: '拒绝执行：发际线不容许这次操作。' },
   ];
   const body = document.getElementById('term-body');
@@ -159,36 +202,137 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     let idx = 0;
     let pos = 0;
     let phase: 'cmd' | 'out' = 'cmd';
-
     const cursor = () => `<span class="term-cursor"></span>`;
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-
     function tick() {
       if (!body) return;
       const line = LINES[idx]!;
       if (phase === 'cmd') {
         pos++;
         body.innerHTML = `<span class="cmd">$ ${esc(line.cmd.slice(0, pos))}${cursor()}</span>`;
-        if (pos >= line.cmd.length) {
-          phase = 'out';
-          pos = 0;
-          setTimeout(tick, 300);
-        } else {
-          setTimeout(tick, 45 + Math.random() * 55);
-        }
+        if (pos >= line.cmd.length) { phase = 'out'; pos = 0; setTimeout(tick, 300); }
+        else setTimeout(tick, 45 + Math.random() * 55);
       } else {
         pos++;
         body.innerHTML = `<span class="cmd">$ ${esc(line.cmd)}</span>\n<span class="out">${esc(line.out.slice(0, pos))}</span>${cursor()}`;
         if (pos >= line.out.length) {
-          phase = 'cmd';
-          pos = 0;
-          idx = (idx + 1) % LINES.length;
+          phase = 'cmd'; pos = 0; idx = (idx + 1) % LINES.length;
           setTimeout(tick, 3400);
-        } else {
-          setTimeout(tick, 26);
-        }
+        } else setTimeout(tick, 26);
       }
     }
     tick();
   }
+
+  // ── 摸鱼日历 ──
+  const countEl = document.getElementById('moyu-count');
+  const stateEl = document.getElementById('moyu-state');
+  const fillEl = document.getElementById('week-fill');
+  const pctEl = document.getElementById('week-pct');
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  function moyu() {
+    if (!countEl || !stateEl) return;
+    const d = new Date();
+    const day = d.getDay(); // 0 日 6 六
+    const isWeekend = day === 0 || day === 6;
+    const secsToday = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    if (isWeekend) {
+      countEl.textContent = 'OFF';
+      stateEl.textContent = day === 6 ? '周六 · 假日模式：摸鱼是正经事' : '周日 · 且摸且珍惜，明天搬砖';
+    } else if (secsToday < 9 * 3600) {
+      const left = 9 * 3600 - secsToday;
+      countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
+      stateEl.textContent = '距上班 · 最后的疯狂（摸鱼黄金期）';
+    } else if (secsToday < 18 * 3600) {
+      const left = 18 * 3600 - secsToday;
+      countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
+      stateEl.textContent = left < 3600 ? '距下班 · 最后冲刺，谁都别拦我' : '距下班 · 搬砖中，摸鱼勿扰';
+    } else {
+      countEl.textContent = 'FREE';
+      stateEl.textContent = '已下班 · 自由人的夜晚';
+    }
+    if (fillEl && pctEl) {
+      const weekFrac = isWeekend ? 1 : Math.min(1, ((day === 0 ? 7 : day) - 1 + secsToday / 86400) / 5);
+      const pct = Math.round(weekFrac * 100);
+      fillEl!.style.width = pct + '%';
+      pctEl!.textContent = pct + '%';
+    }
+  }
+  moyu();
+  setInterval(moyu, 1000);
+
+  // ── 随机好站 ──
+  const randName = document.getElementById('rand-name');
+  const randDesc = document.getElementById('rand-desc');
+  let lastRand = -1;
+  function shuffle() {
+    if (!randName || !randDesc) return;
+    let i = Math.floor(Math.random() * pool.length);
+    if (i === lastRand) i = (i + 1) % pool.length;
+    lastRand = i;
+    const t = pool[i]!;
+    randName.textContent = t.name;
+    randName.setAttribute('href', t.link);
+    randDesc.textContent = t.desc;
+  }
+  shuffle();
+  document.getElementById('shuffle')?.addEventListener('click', shuffle);
+
+  // ── 毒鸡汤 ──
+  const QUOTES = [
+    '「代码能跑就别动它。它不知道自己为什么能跑，你也不知道。」',
+    '「你的代码没有 Bug，只是没写完的功能在排队。」',
+    '「删一行代码 = 减少 100% 潜在 Bug。今天你删了吗？」',
+    '「需求不会消失，只会转移。」',
+    '「老板说很简单：意思是他也做不出来。」',
+    '「上线日期是死的，你是活的。活得久一点。」',
+    '「重构一时爽，一直重构一直爽——直到明天要演示。」',
+    '「最好的代码是没写的代码，第二好的是抄的。」',
+    '「写注释是给三个月后的自己写遗书。」',
+    '「今天也是被「小小改动一下」毁掉的一天呢。」',
+    '「CPU 都会降频保命，你为什么不会？」',
+    '「睡了，代码会自己好的。（不会）」',
+    '「你的密码比你的恋爱关系稳定，这算好消息吧？」',
+    '「产品说下次一定改，和你说明天一定早睡，是同一句话。」',
+    '「面试造火箭，入职拧螺丝，离职修火箭。」',
+    '「如果你觉得 OKR 完不成，说明你诚实。恭喜。」',
+  ];
+  const quoteEl = document.getElementById('quote');
+  let lastQ = -1;
+  function nextQuote() {
+    if (!quoteEl) return;
+    let i = Math.floor(Math.random() * QUOTES.length);
+    if (i === lastQ) i = (i + 1) % QUOTES.length;
+    lastQ = i;
+    quoteEl.textContent = QUOTES[i];
+  }
+  nextQuote();
+  document.getElementById('quote-next')?.addEventListener('click', nextQuote);
+
+  // ── 迷你热榜：Hacker News（客户端实时拉取） ──
+  async function loadHN() {
+    const widget = document.getElementById('hn-widget');
+    const list = document.getElementById('hn-list');
+    if (!widget || !list) return;
+    try {
+      const ids: number[] = await (await fetch('https://hacker-news.firebaseio.com/v0/topstories.json')).json();
+      const top = ids.slice(0, 6);
+      const items = await Promise.all(
+        top.map((id) => fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then((r) => r.json()))
+      );
+      list.innerHTML = items
+        .filter(Boolean)
+        .map((it: any) => {
+          const host = it.url ? new URL(it.url).hostname.replace('www.', '') : 'news.ycombinator.com';
+          return `<a href="${it.url || 'https://news.ycombinator.com/item?id=' + it.id}" target="_blank" rel="noreferrer">
+            <span class="mh-score">▲${it.score ?? 0}</span>${esc(it.title || '')}<br>
+            <span style="color:var(--ink-3);font-size:11.5px">${host}</span></a>`;
+        })
+        .join('');
+      widget.style.display = '';
+    } catch {
+      /* 网络不可用就安静地不显示 */
+    }
+  }
+  loadHN();
 </script>

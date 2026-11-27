@@ -24,8 +24,11 @@ const description = `${tool.desc}。码得清收录：${tool.what.slice(0, 40)}�
     <div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px">
       {tool.tags.map((t) => <span class="tag">{t}</span>)}
     </div>
-    <a class="visit-btn" href={tool.url} target="_blank" rel="noreferrer nofollow">访问 {tool.name} ↗</a>
-    <span style="color:var(--ink-3);font-size:12.5px;margin-left:12px">收录日期 {tool.added} · 外部链接与本站无关，请自行甄别</span>
+    {tool.roast && <p class="roast">🌶️ {tool.roast}</p>}
+    <div style="margin-top:16px">
+      <a class="visit-btn" href={tool.url} target="_blank" rel="noreferrer nofollow">访问 {tool.name} ↗</a>
+      <span style="color:var(--ink-3);font-size:12.5px;margin-left:12px">收录日期 {tool.added} · 外部链接与本站无关，请自行甄别</span>
+    </div>
   </section>
 
   <div class="fact-grid prose">

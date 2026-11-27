@@ -1,0 +1,106 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = `摸鱼账本 · 你的时薪值多少钱一条 Bug | ${SITE.name}`;
+const description = '输入月薪，算出你的摸鱼时薪：这条 Bug 修了三小时值多少钱、一年摸鱼白赚多少、一杯奶茶等于摸鱼几分钟。与算得清联名的摸鱼专用账本，本地计算。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 摸鱼账本</nav>
+    <h1>💰 摸鱼账本</h1>
+    <p class="sub">
+      民生账去<a href="https://tools.kwoker.com/" rel="noreferrer">算得清</a>算，<b>摸鱼账在这算</b>。
+      算完你会发现：摸鱼不是浪费时间，是拿回自己的一部分。全程本地计算，老板看不见。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field">
+        <label for="salary">税前月薪（元）</label>
+        <input id="salary" type="number" min="0" step="500" value="15000" />
+        <p class="hint">按税后填更真实，按税前填更安慰</p>
+      </div>
+      <div class="field">
+        <label for="workdays">每月工作日</label>
+        <input id="workdays" type="number" min="1" max="31" step="1" value="21.75" />
+        <p class="hint">法定计算口径 21.75 天，实际嘛……</p>
+      </div>
+      <div class="field">
+        <label for="daily-moyu">每天摸鱼时长（小时）</label>
+        <input id="daily-moyu" type="number" min="0" max="8" step="0.5" value="1.5" />
+        <p class="hint">开会走神也算，实事求是</p>
+      </div>
+      <div class="field">
+        <label for="bug-hours">这条 Bug 修了几小时</label>
+        <input id="bug-hours" type="number" min="0" step="0.5" value="3" />
+        <p class="hint">用来给这条 Bug 定个价</p>
+      </div>
+    </div>
+
+    <h2 class="section-label" style="margin-top:22px">你的摸鱼经济学</h2>
+    <div class="fact-grid">
+      <div class="fact">
+        <h3>⏱️ 摸鱼时薪</h3>
+        <p><b id="hourly" style="font-size:24px;color:var(--brand);font-family:var(--mono)">--</b> / 小时</p>
+        <p style="margin-top:6px">你摸鱼一小时的「身价」。时薪越高，越要珍惜摸鱼的质量。</p>
+      </div>
+      <div class="fact">
+        <h3>🐛 这条 Bug 的身价</h3>
+        <p><b id="bug-cost" style="font-size:24px;color:var(--accent);font-family:var(--mono)">--</b></p>
+        <p style="margin-top:6px">下次写周报可以写：本周修复价值 <span id="bug-cost-echo">--</span> 的关键问题。</p>
+      </div>
+      <div class="fact">
+        <h3>🏖️ 一年摸鱼白赚</h3>
+        <p><b id="yearly" style="font-size:24px;color:var(--brand);font-family:var(--mono)">--</b></p>
+        <p style="margin-top:6px">按你填的摸鱼时长 × 12 个月。这钱没多出来，但快乐是真的。</p>
+      </div>
+      <div class="fact">
+        <h3>🧋 奶茶换算</h3>
+        <p><b id="milk-tea" style="font-size:24px;color:var(--accent);font-family:var(--mono)">--</b> 分钟</p>
+        <p style="margin-top:6px">一杯 18 元的奶茶 = 摸鱼这么久。喝之前先算账，喝的时候更香。</p>
+      </div>
+    </div>
+    <p class="hint">⚠️ 本账本仅供娱乐与精神胜利，不构成任何劳动仲裁依据。真要算钱去 <a href="https://tools.kwoker.com/" rel="noreferrer">算得清</a>，那边正经。</p>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>摸鱼经济学三定律</h2>
+    <ol>
+      <li><b>能量守恒</b>：工位八小时里，认真干活和摸鱼的总时长恒定，差别只在顺序。</li>
+      <li><b>复利效应</b>：每天摸鱼 1 小时，一年就是 250 小时——够学完一门新语言（或者追完三部剧，都行）。</li>
+      <li><b>对称原理</b>：你摸鱼时老板在开会，老板开会时你在摸鱼，宇宙是平衡的。</li>
+    </ol>
+  </section>
+</Base>
+
+<script>
+  const $ = (id: string) => document.getElementById(id) as HTMLElement;
+  const salaryEl = $('salary') as HTMLInputElement;
+  const daysEl = $('workdays') as HTMLInputElement;
+  const moyuEl = $('daily-moyu') as HTMLInputElement;
+  const bugEl = $('bug-hours') as HTMLInputElement;
+  const fmt = (n: number) => Math.round(n).toLocaleString('zh-CN');
+
+  function calc() {
+    const salary = Math.max(0, Number(salaryEl.value) || 0);
+    const days = Math.max(1, Number(daysEl.value) || 21.75);
+    const moyu = Math.max(0, Number(moyuEl.value) || 0);
+    const bugH = Math.max(0, Number(bugEl.value) || 0);
+
+    const hourly = salary / days / 8;
+    const bugCost = hourly * bugH;
+    const yearly = hourly * moyu * days * 12;
+    const tea = hourly > 0 ? (18 / hourly) * 60 : 0;
+
+    ($('hourly')).textContent = '¥' + fmt(hourly);
+    ($('bug-cost')).textContent = '¥' + fmt(bugCost);
+    ($('bug-cost-echo')).textContent = '¥' + fmt(bugCost);
+    ($('yearly')).textContent = '¥' + fmt(yearly);
+    ($('milk-tea')).textContent = String(Math.round(tea));
+  }
+  [salaryEl, daysEl, moyuEl, bugEl].forEach((el) => el.addEventListener('input', calc));
+  calc();
+</script>

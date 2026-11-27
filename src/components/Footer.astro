@@ -18,6 +18,7 @@ const year = new Date().getFullYear();
         <h4>本站</h4>
         <ul>
           <li><a href="/categories/">全部分类</a></li>
+          <li><a href="/hot/">码农热点雷达</a></li>
           <li><a href="/blog/">博客文章</a></li>
           <li><a href="/feed.xml">RSS 订阅</a></li>
           <li><a href="/about/">关于与收录标准</a></li>
@@ -41,6 +42,7 @@ const year = new Date().getFullYear();
         </ul>
       </div>
     </div>
+    <p class="footer-theater" id="theater"></p>
     <div class="legal">
       <span>© {year} {SITE.name} · 工具选得清，头发掉得明</span>
       <span class="beian">
@@ -51,3 +53,21 @@ const year = new Date().getFullYear();
     </div>
   </div>
 </footer>
+
+<script>
+  // 码得清の小剧场：每次加载随机一句
+  const THEATER = [
+    '本站由 1 个终端、5 个玩具和无数根头发驱动。',
+    '本站没有后端，所以后端工程师已失业（并没有，他现在是全栈）。',
+    '据不完全统计，本站收录的工具比小编真正用过的多 12 个。',
+    '本站的彩蛋灵感来自 1985 年，如果你没试过，说明你还年轻。',
+    '每次你摸鱼，本站的加载速度就快 0.01ms，谢谢你。',
+    '本站郑重承诺：永远不弹「关注公众号领资料」。资料都在站里，随便拿。',
+    '如果某个工具页加载很慢，那不是本站的问题——但你可以先摇个变量名等它。',
+    '本站大小约等于一张微信聊天截图，但信息密度高一点。',
+    '摸鱼一时爽，一直摸鱼一直爽。本站为「一直爽」提供技术支持。',
+    '声明：本站的「今日好站」由日历决定，不接受贿赂（目前）。',
+  ];
+  const el = document.getElementById('theater');
+  if (el) el.textContent = THEATER[Math.floor(Math.random() * THEATER.length)];
+</script>

@@ -11,6 +11,16 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { Content } = await render(post);
 const fmtDate = (d: Date) => `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+
+// 阅读时长：中文按 400 字/分钟估
+const chars = (post.body ?? '').replace(/\s/g, '').length;
+const minutes = Math.max(1, Math.round(chars / 400));
+
+const all = (await getCollection('blog')).filter((p) => p.id !== post.id);
+const related =
+  all.filter((p) => p.data.tags.some((t) => post.data.tags.includes(t))).slice(0, 2).length > 0
+    ? all.filter((p) => p.data.tags.some((t) => post.data.tags.includes(t))).slice(0, 2)
+    : all.slice(0, 2);
 ---
 
 <Base title={`${post.data.title} | ${SITE.name}`} description={post.data.description} nav="blog">
@@ -19,6 +29,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d
     <h1 style="font-size:30px;letter-spacing:-.6px;margin:0 0 10px">{post.data.title}</h1>
     <div class="post-meta">
       <span>📅 {fmtDate(post.data.pubDate)}</span>
+      <span>☕ 约 {minutes} 分钟读完</span>
       <span>✍️ {SITE.author}</span>
       {post.data.tags.map((t) => <span class="tag">{t}</span>)}
     </div>
@@ -27,6 +38,22 @@ const fmtDate = (d: Date) => `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d
     <hr style="border:none;border-top:1px solid var(--line);margin:30px 0 16px" />
     <p style="font-size:13.5px;color:var(--ink-3)">
       觉得有用？<a href="/categories/">去分类页</a>看看收录的工具，或 <a href="/feed.xml">订阅 RSS</a> 追更。
+      摸鱼时间够的话，再去<a href="/toys/">玩具箱</a>摇个变量名。
     </p>
   </article>
+
+  {related.length > 0 && (
+    <section style="max-width:760px;margin:26px auto 0">
+      <h2 class="section-label">读点别的</h2>
+      <div class="post-grid">
+        {related.map((p) => (
+          <a class="post-card" href={`/blog/${p.id}/`}>
+            <h3>{p.data.title}</h3>
+            <p>{p.data.description}</p>
+            <div class="pm"><span>{fmtDate(p.data.pubDate)}</span></div>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
 </Base>

@@ -1,0 +1,105 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = `互联网黑话翻译器 · 说人话 | ${SITE.name}`;
+const description = '「对齐颗粒度」「赋能抓手」「沉淀方法论」……摇一条互联网黑话，看它的人话翻译和使用场景吐槽。开周会前预习，开周会后复盘。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 黑话翻译器</nav>
+    <h1>🗣️ 黑话翻译器</h1>
+    <p class="sub">
+      周会上每句话都听清了，连起来就是不知道在说什么——这不是你的问题，是<b>黑话浓度超标</b>。
+      摇一条，提前打好腹稿。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div style="margin-bottom:16px">
+      <button class="btn" id="roll">🎭 摇一条黑话</button>
+      <button class="btn ghost" id="copy" disabled>复制</button>
+    </div>
+    <div class="term" style="max-width:100%;margin:0">
+      <div class="term-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">translater --黑话=自动识别</span>
+      </div>
+      <div class="term-body" id="out" style="min-height:110px">> 等待输入黑话……</div>
+    </div>
+    <p class="toy-note" id="note"></p>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>黑话浓度自检表</h2>
+    <ul>
+      <li>说「数据」没问题，说「数据资产」开始危险，说「数据资产盘点赋能业务」建议直接送医。</li>
+      <li>一句话里有超过两个动词名词化（对齐、拉通、沉淀），说明黑话浓度已经超过咖啡因。</li>
+      <li>如果你能把会议纪要里所有黑话替换成动词原句而信息量不减——恭喜，这场会本来十分钟就能开完。</li>
+    </ul>
+    <h2>免责声明</h2>
+    <p>本翻译器仅用于周会幸存者互助。若因此在你司暴露「你听不懂黑话」的事实，那是好事，赶紧跑。</p>
+  </section>
+</Base>
+
+<script>
+  const BUZZWORDS: { word: string; plain: string; scene: string }[] = [
+    { word: '对齐颗粒度', plain: '咱俩说的得是同一件事，最好单位也一样', scene: '使用场景：两方各说各的说了半小时后的总结发言' },
+    { word: '赋能', plain: '帮你干活（通常指给你添活）', scene: '使用场景：说明你的工作量要变大了，但功劳是你的（不是）' },
+    { word: '抓手', plain: '切入点，或者背锅的着力点', scene: '使用场景：找不到具体做法时，先造个词稳住场面' },
+    { word: '闭环', plain: '这事有人收尾（最好别是你）', scene: '使用场景：Q3 规划 PPT 必备词，出现率 100%' },
+    { word: '沉淀', plain: '存下来，以后再说（大概率不再说）', scene: '使用场景：项目烂尾前的最后一步，文档库 +1' },
+    { word: '打法', plain: '怎么干', scene: '使用场景：把「怎么做」说成「打法」，气势瞬间+50%' },
+    { word: '组合拳', plain: '干好几件事，一件都别掉', scene: '使用场景：领导想加需求但不好意思直说的时候' },
+    { word: '底层逻辑', plain: '为什么这么干（其实没人真的深究）', scene: '使用场景：讲不清「怎么干」的时候，先讲「为什么」' },
+    { word: '心智', plain: '让用户记得你', scene: '使用场景：投放预算要超支了，需要个高级点的理由' },
+    { word: '链路', plain: '流程', scene: '使用场景：说「流程」显得土，「链路」显得全栈' },
+    { word: '拉通', plain: '拉个会', scene: '使用场景：本来一封邮件能解决的事' },
+    { word: '反哺', plain: '回馈（通常是数据部门要资源）', scene: '使用场景：说明这个闲部门其实很重要' },
+    { word: '生态', plain: '一堆合作伙伴（和一堆账要算）', scene: '使用场景：发布会 PPT 第一页' },
+    { word: '洼地', plain: '还没被卷到的地方，快去卷', scene: '使用场景：新市场汇报，翻译过来就是「这还有活干」' },
+    { word: '势能', plain: '现在不行，以后行（画饼专用）', scene: '使用场景：数据不好看但趋势图必须向上的时刻' },
+    { word: '颗粒度', plain: '有多细', scene: '使用场景：需求文档里唯一有技术含量的词' },
+    { word: '感知', plain: '让用户觉得', scene: '使用场景：实际性能没提升，但「感知上快了」' },
+    { word: '长线思维', plain: '今年是达不成 KPI 了', scene: '使用场景：年度复盘，为明年争取时间' },
+    { word: '价值变现', plain: '赚钱', scene: '使用场景：所有人都不敢直接说赚钱的场合' },
+    { word: '顶层设计', plain: '老板拍的板', scene: '使用场景：把「领导个人喜好」包装成方法论' },
+  ];
+
+  const outEl = document.getElementById('out')!;
+  const noteEl = document.getElementById('note')!;
+  const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+  let last = -1;
+  let current = '';
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  document.getElementById('roll')!.addEventListener('click', () => {
+    let i = Math.floor(Math.random() * BUZZWORDS.length);
+    if (i === last) i = (i + 1) % BUZZWORDS.length;
+    last = i;
+    const b = BUZZWORDS[i]!;
+    current = `【${b.word}】人话版：${b.plain}。${b.scene}`;
+    outEl.innerHTML = `<span class="cmd">$ 解析中……</span>\n<span class="out">「${esc(b.word)}」</span>\n<span class="out">人话：${esc(b.plain)}。</span>\n<span class="out">${esc(b.scene)}</span>`;
+    noteEl.textContent = '💡 建议熟读三遍，下周会上直接引用，杀伤力翻倍。';
+    copyBtn.disabled = false;
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(current);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = current;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const old = copyBtn.textContent;
+    copyBtn.textContent = '已复制 ✓';
+    setTimeout(() => { copyBtn.textContent = old; }, 1500);
+  });
+</script>
