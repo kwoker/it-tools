@@ -269,7 +269,9 @@ footer.site .legal img { vertical-align: -3px; margin-right: 4px; }
 .toast.show { opacity: 1; }
 
 /* ── 首页双栏：主列 + 摸鱼侧栏 ── */
-.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 30px; align-items: start; }
+/* 注意：不能加 align-items: start——那会让侧栏列收缩成内容高度，
+   sticky 就没有行程了；默认 stretch 让侧栏拉伸到与主列同高 */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 30px; }
 .sidebar { display: flex; flex-direction: column; gap: 14px; }
 /* sticky 跟随：只在宽屏启用；用 max-height 钳制解决矮窗口问题，
    widget 超出视口时侧栏内部可滚动（细滚动条，平时不出现） */
@@ -335,7 +337,8 @@ footer.site .legal img { vertical-align: -3px; margin-right: 4px; }
   animation: floaty 7s ease-in-out infinite;
 }
 @keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
-body { overflow-x: hidden; }
+/* clip 不产生滚动容器，不会像 hidden 一样废掉后代 position: sticky */
+body { overflow-x: clip; }
 
 /* ── 热榜页 ── */
 .hot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
