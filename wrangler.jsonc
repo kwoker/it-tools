@@ -12,5 +12,9 @@
     "not_found_handling": "404-page",
     "binding": "ASSETS"
   },
-  "main": "worker.js"
+  "main": "worker.js",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "it-cf.kwoker.com", "custom_domain": true }
+  ]
 }

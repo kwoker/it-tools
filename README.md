@@ -9,7 +9,7 @@
 
 ## 技术栈
 
-- **Astro 5**（纯静态输出，零后端）。主线路部署阿里云（nginx + Traefik，与算得清/理得清同模式）；CF Workers 备份线 `npx wrangler deploy`（workers.dev，海外可达）
+- **Astro 5**（纯静态输出，零后端）。主线路部署阿里云（nginx + Traefik，与算得清/理得清同模式）；CF Workers 备份线 `npx wrangler deploy`（it-cf.kwoker.com + workers.dev 双活，海外可达、大陆时好时坏）
 - 站内小工具纯浏览器本地计算，无追踪脚本；热榜为浏览器直连官方公开 API
 
 ## 本地开发
