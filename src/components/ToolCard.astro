@@ -1,0 +1,15 @@
+---
+import type { ToolEntry } from '../data/tools';
+interface Props {
+  tool: ToolEntry;
+}
+const { tool } = Astro.props;
+---
+
+<a class="card" href={`/tool/${tool.slug}/`}>
+  <h3>{tool.name}</h3>
+  <p>{tool.desc}</p>
+  <div class="tags">
+    {tool.tags.map((t) => <span class="tag">{t}</span>)}
+  </div>
+</a>

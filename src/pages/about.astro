@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+import { CATEGORIES } from '../data/categories';
+---
+
+<Base title={`关于本站 · 收录标准与联系方式 | ${SITE.name}`} description="码得清是什么、收录标准、免责声明与联系方式。万域工具矩阵的 IT 站点。" nav="about">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 关于</nav>
+    <h1>关于「码得清」</h1>
+    <p class="sub">{SITE.slogan} —— 万域工具矩阵的 IT 站点。</p>
+  </section>
+
+  <section class="prose">
+    <h2>这是什么站</h2>
+    <p>
+      「码得清」是一个 IT 工具导航与实测站：收录 AI 工具、开发工具、在线工具与效率软件。
+      和一般导航站不同，每条收录都有一个详情页，写清四件事：<b>它是什么、解决什么问题、适合谁、和同类比怎么选</b>——
+      名字里的「选得清」就是这个意思。
+    </p>
+
+    <h2>收录标准</h2>
+    <ol>
+      <li><b>自己用过</b>：只收编辑部（就一个人）实际用过的工具，详情页里的优缺点是一手体验，不是抄官网文案。</li>
+      <li><b>免费或免费档够用</b>：优先收免费、开源、本地计算的工具；付费工具只在「确实值得」时收录并标明。</li>
+      <li><b>持续可得</b>：不收一次性活动页、失效链接和纯下载站。</li>
+    </ol>
+    <p>发现某条收录过时了？欢迎指出，改起来很快。</p>
+
+    <h2>万域工具矩阵</h2>
+    <ul>
+      <li><a href="https://kwoker.com/" rel="noreferrer">万域笔记</a> —— 主站，笔记与方法</li>
+      <li><a href="https://tools.kwoker.com/" rel="noreferrer">算得清</a> —— 民生算钱工具，房贷、个税、养老金，本地计算</li>
+      <li><a href="https://law.kwoker.com/" rel="noreferrer">理得清</a> —— 法律计算与查询</li>
+      <li><b>码得清</b> —— 你在这里，IT 工具选型</li>
+    </ul>
+
+    <h2>技术与你 data 的安全</h2>
+    <p>
+      本站为纯静态站点，无后端、无追踪脚本；站内小工具（如 AI API 价格对比器）全部在浏览器本地计算，
+      你输入的数据<b>不会上传</b>。
+    </p>
+
+    <h2>联系方式</h2>
+    <p>通过主站 <a href="https://kwoker.com/" rel="noreferrer">万域笔记</a> 的联系方式找到我们。</p>
+
+    <h2>免责声明</h2>
+    <p>
+      站内收录的第三方网站与本站无关，访问外部链接请自行甄别安全性；API 价格等时效性数据仅供参考，以官方页面为准。
+    </p>
+  </section>
+</Base>

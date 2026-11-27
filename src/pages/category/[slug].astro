@@ -1,0 +1,51 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { CATEGORIES, getCategory } from '../../data/categories';
+import { toolsByCategory } from '../../data/tools';
+
+export function getStaticPaths() {
+  return CATEGORIES.map((c) => ({ params: { slug: c.slug }, props: { category: c } }));
+}
+
+const { category } = Astro.props;
+const list = toolsByCategory(category.slug);
+---
+
+<Base
+  title={`${category.icon} ${category.name} · ${list.length} 个精选工具怎么选 | 码得清`}
+  description={`${category.name}分类收录：${list.map((t) => t.name).join('、')}。每条都写清是什么、解决什么、适不适合你，帮你选得清。`}
+  nav="categories"
+>
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/categories/">分类</a> / {category.name}</nav>
+    <h1>{category.icon} {category.name}</h1>
+    <p class="sub">{category.desc}。以下 {list.length} 个工具按收录时间排序，点击卡片看「选得清」详情。</p>
+  </section>
+
+  <div class="calc-panel" style="padding:14px 18px;margin-bottom:18px">
+    <input id="filter" type="search" placeholder={`在 ${list.length} 个${category.name}里搜名字、描述、标签…`} style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-family:inherit;background:var(--bg)" />
+  </div>
+
+  <div class="grid" id="tool-grid">
+    {list.map((t) => <ToolCard tool={t} />)}
+  </div>
+  <p id="empty-tip" style="display:none;color:var(--ink-3)">没有匹配的工具，换个关键词试试。</p>
+</Base>
+
+<script>
+  const input = document.getElementById('filter') as HTMLInputElement;
+  const grid = document.getElementById('tool-grid')!;
+  const cards = Array.from(grid.querySelectorAll('.card')) as HTMLElement[];
+  const tip = document.getElementById('empty-tip')!;
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    let shown = 0;
+    for (const c of cards) {
+      const hit = !q || c.textContent!.toLowerCase().includes(q);
+      c.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    }
+    tip.style.display = shown ? 'none' : '';
+  });
+</script>

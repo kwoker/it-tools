@@ -1,0 +1,114 @@
+---
+import Base from '../layouts/Base.astro';
+import ToolCard from '../components/ToolCard.astro';
+import { SITE } from '../data/site';
+import { TOOLS } from '../data/tools';
+import { CATEGORIES } from '../data/categories';
+import { toolsByCategory } from '../data/tools';
+import { getCollection } from 'astro:content';
+
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+const featured = ['deepseek', 'claude', 'everything', 'regex101', 'tinypng', 'bitwarden']
+  .map((s) => TOOLS.find((t) => t.slug === s)!)
+  .filter(Boolean);
+const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+---
+
+<Base title={`${SITE.name} · IT 工具导航与实测 | 每个工具，选得清`} nav="home">
+  <section class="hero">
+    <h1><em>&gt;_</em> 码得清</h1>
+    <p class="lead">每个工具，选得清。精选 AI 工具、开发工具与效率软件，每条收录都写清「是什么、解决什么、适不适合你、和同类比怎么选」。</p>
+    <div class="stats">
+      <div class="st"><b>{TOOLS.length}</b><span>收录资源</span></div>
+      <div class="st"><b>{CATEGORIES.length}</b><span>分类专题</span></div>
+      <div class="st"><b>{posts.length}</b><span>实测文章</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="daily" id="daily-box" style="display:none">
+      <span class="d-ico">⭐</span>
+      <div class="d-txt">
+        <b id="daily-name"></b>
+        <i id="daily-desc"></i>
+      </div>
+      <a class="visit-btn d-go" id="daily-link" href="#">看看</a>
+    </div>
+  </section>
+
+  <h2 class="section-label">分类导航</h2>
+  <nav class="cat-nav">
+    {CATEGORIES.map((c) => {
+      const n = toolsByCategory(c.slug).length;
+      return (
+        <a href={`/category/${c.slug}/`}>
+          <span class="cn-ico">{c.icon}</span>
+          <span class="cn-txt">
+            <b>{c.name} <span class="tag plain" style="margin-left:6px">{n}</span></b>
+            <i>{c.desc}</i>
+          </span>
+        </a>
+      );
+    })}
+  </nav>
+
+  <h2 class="section-label">自研工具 <a class="more" href="/tools/ai-price/">全部工具 →</a></h2>
+  <div class="grid">
+    <a class="card" href="/tools/ai-price/">
+      <h3>🧮 AI API 价格对比器</h3>
+      <p>输入每月 token 用量，一键对比各家大模型 API 的月成本，帮你选最省钱的那个。</p>
+      <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
+    </a>
+    <a class="card" href="/blog/local-llm-vram-guide/" aria-disabled="true">
+      <h3>🖥️ 本地大模型配置选择器</h3>
+      <p>输入你的显卡型号，直接给出能跑的模型档位。筹备中，先看原理文章。</p>
+      <div class="tags"><span class="tag plain">筹备中</span></div>
+    </a>
+    <a class="card" href="/blog/2026-ai-assistant-guide/">
+      <h3>🤖 AI 助手怎么选？</h3>
+      <p>写代码、查资料、读长文档、给爸妈用——四个场景四种答案，一张表选得清。</p>
+      <div class="tags"><span class="tag plain">选型指南</span></div>
+    </a>
+  </div>
+
+  <h2 class="section-label">精选收录 <a class="more" href="/categories/">全部资源 →</a></h2>
+  <div class="grid">
+    {featured.map((t) => <ToolCard tool={t} />)}
+  </div>
+
+  <h2 class="section-label">最新文章 <a class="more" href="/blog/">全部文章 →</a></h2>
+  <div>
+    {posts.map((p) => (
+      <div class="post-row">
+        <a href={`/blog/${p.id}/`}>{p.data.title}</a>
+        <span class="pd">{p.data.description}</span>
+        <time datetime={fmtDate(p.data.pubDate)}>{fmtDate(p.data.pubDate)}</time>
+      </div>
+    ))}
+  </div>
+</Base>
+
+<script>
+  // 今日好站：按日期轮换，本地计算
+  const pool = [
+    { name: 'regex101', desc: '正则调试神器：逐符号解释，实时高亮匹配', link: '/tool/regex101/' },
+    { name: 'Excalidraw', desc: '手绘风白板，架构图草图三分钟出图', link: '/tool/excalidraw/' },
+    { name: 'Everything', desc: 'Windows 文件搜索之王，输入名字秒出结果', link: '/tool/everything/' },
+    { name: 'TinyPNG', desc: '图片压缩首选：体积砍半，肉眼无感', link: '/tool/tinypng/' },
+    { name: 'Bitwarden', desc: '开源密码管理器，免费档全平台同步', link: '/tool/bitwarden/' },
+    { name: 'Can I Use', desc: '前端兼容性权威查询，写新特性前先查一眼', link: '/tool/caniuse/' },
+    { name: 'Snipaste', desc: '截图 + 贴图二合一，对照抄信息效率翻倍', link: '/tool/snipaste/' },
+  ];
+  const now = new Date();
+  const dayIndex = Math.floor(now.getTime() / 86400000) % pool.length;
+  const pick = pool[dayIndex]!;
+  const box = document.getElementById('daily-box');
+  if (box) {
+    (document.getElementById('daily-name') as HTMLElement).textContent = `今日好站：${pick.name}`;
+    (document.getElementById('daily-desc') as HTMLElement).textContent = pick.desc;
+    (document.getElementById('daily-link') as HTMLAnchorElement).href = pick.link;
+    box.style.display = 'flex';
+  }
+</script>

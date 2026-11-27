@@ -1,0 +1,45 @@
+---
+import { SITE } from '../data/site';
+const year = new Date().getFullYear();
+---
+
+<footer class="site">
+  <div class="wrap">
+    <div class="fm">
+      <div>
+        <h4>万域工具矩阵</h4>
+        <ul>
+          {SITE.matrix.map((m) => (
+            <li><a href={m.url} rel="noreferrer">{m.name}</a> · {m.desc}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h4>本站</h4>
+        <ul>
+          <li><a href="/categories/">全部分类</a></li>
+          <li><a href="/blog/">博客文章</a></li>
+          <li><a href="/feed.xml">RSS 订阅</a></li>
+          <li><a href="/about/">关于与收录标准</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>热门收录</h4>
+        <ul>
+          <li><a href="/tool/deepseek/">DeepSeek</a></li>
+          <li><a href="/tool/everything/">Everything</a></li>
+          <li><a href="/tool/regex101/">regex101</a></li>
+          <li><a href="/tools/ai-price/">AI 价格计算器</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="legal">
+      <span>© {year} {SITE.name} · {SITE.domain.replace('https://', '')}</span>
+      <span class="beian">
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=13073202201915" rel="noreferrer" target="_blank">
+          <img src="/beian.png" alt="公安备案徽标" width="14" height="16" />冀公网安备13073202201915号
+        </a>
+      </span>
+    </div>
+  </div>
+</footer>

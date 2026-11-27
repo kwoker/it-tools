@@ -1,0 +1,17 @@
+{
+  "name": "it-tools-madeqing",
+  "version": "0.1.0",
+  "description": "码得清 · IT 工具导航与实测（it.kwoker.com）",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.0",
+    "@astrojs/sitemap": "^3.2.0",
+    "astro": "^5.0.0"
+  }
+}

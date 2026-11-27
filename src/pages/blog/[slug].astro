@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection, render } from 'astro:content';
+import { SITE } from '../../data/site';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((p) => ({ params: { slug: p.id }, props: { post: p } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const fmtDate = (d: Date) => `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+---
+
+<Base title={`${post.data.title} | ${SITE.name}`} description={post.data.description} nav="blog">
+  <article class="prose" style="margin:36px auto 0">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/blog/">博客</a> / 正文</nav>
+    <h1 style="font-size:30px;letter-spacing:-.6px;margin:0 0 10px">{post.data.title}</h1>
+    <div class="post-meta">
+      <span>📅 {fmtDate(post.data.pubDate)}</span>
+      <span>✍️ {SITE.author}</span>
+      {post.data.tags.map((t) => <span class="tag">{t}</span>)}
+    </div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0 26px" />
+    <Content />
+    <hr style="border:none;border-top:1px solid var(--line);margin:30px 0 16px" />
+    <p style="font-size:13.5px;color:var(--ink-3)">
+      觉得有用？<a href="/categories/">去分类页</a>看看收录的工具，或 <a href="/feed.xml">订阅 RSS</a> 追更。
+    </p>
+  </article>
+</Base>

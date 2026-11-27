@@ -1,0 +1,95 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { TOOLS, getTool, relatedTools } from '../../data/tools';
+import { getCategory } from '../../data/categories';
+import { SITE } from '../../data/site';
+
+export function getStaticPaths() {
+  return TOOLS.map((t) => ({ params: { slug: t.slug }, props: { tool: t } }));
+}
+
+const { tool } = Astro.props;
+const cat = getCategory(tool.category)!;
+const related = relatedTools(tool);
+const title = `${tool.name} 怎么样？适合谁用、和谁比 | ${SITE.name}`;
+const description = `${tool.desc}。码得清收录：${tool.what.slice(0, 40)}…写清适合谁、优缺点、同类对比。`;
+---
+
+<Base title={title} description={description} nav="categories">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href={`/category/${cat.slug}/`}>{cat.name}</a> / {tool.name}</nav>
+    <h1>{tool.name}</h1>
+    <p class="sub">{tool.desc}</p>
+    <div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px">
+      {tool.tags.map((t) => <span class="tag">{t}</span>)}
+    </div>
+    <a class="visit-btn" href={tool.url} target="_blank" rel="noreferrer nofollow">访问 {tool.name} ↗</a>
+    <span style="color:var(--ink-3);font-size:12.5px;margin-left:12px">收录日期 {tool.added} · 外部链接与本站无关，请自行甄别</span>
+  </section>
+
+  <div class="fact-grid prose">
+    <div class="fact">
+      <h3>它是什么</h3>
+      <p>{tool.what}</p>
+    </div>
+    <div class="fact">
+      <h3>解决什么问题</h3>
+      <p>{tool.why}</p>
+    </div>
+    <div class="fact">
+      <h3>适合谁用</h3>
+      <p>{tool.fit}</p>
+    </div>
+    <div class="fact">
+      <h3>同类怎么选</h3>
+      <ul>
+        {tool.alternatives.map((a) => <li><b>{a.name}</b>：{a.note}</li>)}
+      </ul>
+    </div>
+  </div>
+
+  <div class="fact-grid">
+    <div class="fact">
+      <h3>👍 优点</h3>
+      <ul>{tool.pros.map((p) => <li>{p}</li>)}</ul>
+    </div>
+    <div class="fact">
+      <h3>👎 缺点与注意</h3>
+      <ul>{tool.cons.map((c) => <li>{c}</li>)}</ul>
+    </div>
+  </div>
+
+  {related.length > 0 && (
+    <section>
+      <h2 class="section-label">同分类里再看几个</h2>
+      <div class="grid">
+        {related.map((t) => <ToolCard tool={t} />)}
+      </div>
+    </section>
+  )}
+
+  <section class="prose" style="margin-top:34px">
+    <h2>一句话总结</h2>
+    <blockquote>
+      <p><b>{tool.name}适合{tool.fit.split('；')[0].replace(/^(所有|经常|愿意|偶尔|想|学生|程序员|家庭用户)/, '')}的人</b>——如果它的缺点你都碰不到，就别犹豫了。</p>
+    </blockquote>
+  </section>
+
+  <!-- 结构化数据，利于搜索展示 -->
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    description,
+    inLanguage: 'zh-CN',
+    breadcrumb: {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: SITE.domain },
+        { '@type': 'ListItem', position: 2, name: cat.name, item: `${SITE.domain}/category/${cat.slug}/` },
+        { '@type': 'ListItem', position: 3, name: tool.name },
+      ],
+    },
+  })} />
+</Base>

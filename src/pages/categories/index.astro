@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { CATEGORIES } from '../../data/categories';
+import { toolsByCategory } from '../../data/tools';
+import { SITE } from '../../data/site';
+---
+
+<Base
+  title={`全部分类 · ${CATEGORIES.length} 个 IT 工具分类一页看全 | ${SITE.name}`}
+  description={`码得清全部收录分类：${CATEGORIES.map((c) => c.name).join('、')}。每个分类下的工具都写清适用场景与同类对比。`}
+  nav="categories"
+>
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 分类</nav>
+    <h1>全部分类</h1>
+    <p class="sub">共 {CATEGORIES.length} 个分类，按「你会拿它来干什么」组织，点进去每条都有选得清的详情页。</p>
+  </section>
+
+  {CATEGORIES.map((c) => {
+    const list = toolsByCategory(c.slug);
+    return (
+      <section>
+        <h2 class="section-label" id={c.slug}>{c.icon} {c.name} <span class="tag plain" style="margin-left:6px">{list.length}</span></h2>
+        <p style="color:var(--ink-2);margin:0 0 12px;font-size:14px">{c.desc} · <a href={`/category/${c.slug}/`}>进入分类页 →</a></p>
+        <div class="grid">
+          {list.map((t) => <ToolCard tool={t} />)}
+        </div>
+      </section>
+    );
+  })}
+</Base>

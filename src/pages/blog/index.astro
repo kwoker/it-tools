@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+---
+
+<Base title={`博客与实测文章 | ${SITE.name}`} description="码得清的原创实测与选型指南：AI 助手怎么选、本地大模型入门、效率工具盘点，每篇都给你能直接照做的结论。" nav="blog">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 博客</nav>
+    <h1>实测与选型</h1>
+    <p class="sub">只写自己用过的。每篇末尾都有「直接照做」的结论。</p>
+  </section>
+
+  <div>
+    {posts.map((p) => (
+      <div class="post-row">
+        <a href={`/blog/${p.id}/`}>{p.data.title}</a>
+        <span class="pd">{p.data.description}</span>
+        <time datetime={fmtDate(p.data.pubDate)}>{fmtDate(p.data.pubDate)}</time>
+      </div>
+    ))}
+  </div>
+</Base>

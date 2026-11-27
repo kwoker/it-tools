@@ -1,0 +1,169 @@
+---
+import Base from '../../layouts/Base.astro';
+import { MODEL_PRICES } from '../../data/model-prices';
+import { SITE } from '../../data/site';
+
+const title = 'AI API 价格对比器 · 按月用量算成本，选最省的 | 码得清';
+const description = '输入每月输入/输出 token 用量，一键对比 DeepSeek、GLM、Kimi、通义、豆包、GPT、Claude、Gemini 等大模型 API 的月成本。纯本地计算，数据不上传。';
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 自研工具 / AI API 价格对比器</nav>
+    <h1>🧮 AI API 价格对比器</h1>
+    <p class="sub">
+      接大模型 API 前，先算笔账：填每月 token 用量，各家模型月成本一目了然。
+      全部计算在你的浏览器里完成，<b>数据不上传</b>。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field">
+        <label for="in-tokens">每月输入 token（万）</label>
+        <input id="in-tokens" type="number" min="0" step="10" value="1000" />
+        <p class="hint">1 万 = 10,000 token；中文约 1 字 ≈ 0.6~0.7 token</p>
+      </div>
+      <div class="field">
+        <label for="out-tokens">每月输出 token（万）</label>
+        <input id="out-tokens" type="number" min="0" step="10" value="300" />
+        <p class="hint">输出单价通常是输入的 2~5 倍，大头在输出</p>
+      </div>
+      <div class="field">
+        <label for="fx-rate">美元 → 人民币汇率</label>
+        <input id="fx-rate" type="number" min="1" step="0.1" value="7.2" />
+        <p class="hint">海外模型按此汇率折算成人民币</p>
+      </div>
+      <div class="field">
+        <label>快捷场景</label>
+        <select id="preset">
+          <option value="1000,300">轻度：个人小工具（1000万入/300万出）</option>
+          <option value="5000,1500">中度：团队内部用（5000万入/1500万出）</option>
+          <option value="30000,9000">重度：线上产品（3亿入/9000万出）</option>
+          <option value="100000,50000">爬批：批量文档处理（10亿入/5亿出）</option>
+        </select>
+      </div>
+    </div>
+
+    <h2 class="section-label" style="margin-top:22px">参与对比的模型</h2>
+    <div id="model-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+
+    <h2 class="section-label" style="margin-top:22px">月成本排行（人民币）</h2>
+    <div style="overflow-x:auto">
+      <table class="result-table" id="result-table">
+        <thead>
+          <tr>
+            <th>模型</th>
+            <th class="num">输入成本</th>
+            <th class="num">输出成本</th>
+            <th class="num">月总成本</th>
+            <th style="width:22%">对比</th>
+          </tr>
+        </thead>
+        <tbody id="result-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin-top:10px">
+      ⚠️ 表内为<b>参考价格</b>（更新于 2026-11），各家定价与档位变动频繁，下单前请以
+      <b>官方定价页</b>为准。大部分厂商对输入有缓存折扣，实际成本通常低于此处估算。
+    </p>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>怎么用这个结果做决策</h2>
+    <ul>
+      <li><b>先分清「思考型」和「速度型」</b>：推理模型（如 DeepSeek 推理档）输出贵、慢，适合难题；日常分类、摘要用 Flash/Pro 档，成本能差 10 倍。</li>
+      <li><b>输入便宜、输出贵</b>：优化方向是让模型少废话——限制输出长度、用 JSON 结构化输出，比换模型更省钱。</li>
+      <li><b>善用缓存</b>：固定长 system prompt、多轮对话历史，命中缓存的输入通常 1~2 折。</li>
+      <li><b>成本差异大时再换模型</b>：月成本都在几十块量级时，稳定性与开发效率比省钱重要。</li>
+    </ul>
+    <h2>常见问题</h2>
+    <h3>token 怎么估？</h3>
+    <p>中文 1 个字 ≈ 0.6~0.7 token，英文 1 个单词 ≈ 1.3 token。拿不准就先把用量填小一档，上线后再按账单校准。</p>
+    <h3>为什么没有某某模型？</h3>
+    <p>只收了主流、可按量计费、公开定价的 API。价格数据维护在站内一个文件里，发现偏差欢迎指出，改一行就能更新。</p>
+    <h3>需要理财、房贷计算？</h3>
+    <p>那是我们矩阵里<a href="https://tools.kwoker.com/" rel="noreferrer">算得清</a>的活——专算民生账，本地计算不上传。</p>
+  </section>
+</Base>
+
+<script>
+  import { MODEL_PRICES } from '../../data/model-prices';
+
+  const listEl = document.getElementById('model-list')!;
+  const bodyEl = document.getElementById('result-body')!;
+  const inEl = document.getElementById('in-tokens') as HTMLInputElement;
+  const outEl = document.getElementById('out-tokens') as HTMLInputElement;
+  const fxEl = document.getElementById('fx-rate') as HTMLInputElement;
+  const presetEl = document.getElementById('preset') as HTMLSelectElement;
+
+  const selected = new Map<string, boolean>(MODEL_PRICES.map((m) => [m.id, true]));
+
+  function fmt(n: number): string {
+    if (n >= 10000) return (n / 10000).toFixed(1) + ' 万';
+    if (n >= 100) return Math.round(n).toLocaleString('zh-CN');
+    return n.toFixed(2);
+  }
+
+  function renderCheckboxes() {
+    listEl.innerHTML = '';
+    for (const m of MODEL_PRICES) {
+      const label = document.createElement('label');
+      label.style.cssText =
+        'display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:20px;cursor:pointer;background:var(--surface)';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = selected.get(m.id)!;
+      cb.addEventListener('change', () => {
+        selected.set(m.id, cb.checked);
+        compute();
+      });
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(m.name));
+      listEl.appendChild(label);
+    }
+  }
+
+  function compute() {
+    const inWan = Math.max(0, Number(inEl.value) || 0);
+    const outWan = Math.max(0, Number(outEl.value) || 0);
+    const fx = Math.max(1, Number(fxEl.value) || 7.2);
+    const inM = (inWan * 1e4) / 1e6; // 百万 token
+    const outM = (outWan * 1e4) / 1e6;
+
+    const rows = MODEL_PRICES.filter((m) => selected.get(m.id)).map((m) => {
+      const k = m.currency === 'usd' ? fx : 1;
+      const cin = m.input * inM * k;
+      const cout = m.output * outM * k;
+      return { m, cin, cout, total: cin + cout };
+    });
+    rows.sort((a, b) => a.total - b.total);
+    const max = rows.length ? rows[rows.length - 1]!.total : 0;
+
+    bodyEl.innerHTML = '';
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><b>${r.m.name}</b><br><span style="color:var(--ink-3);font-size:12px">${r.m.vendor}${r.m.note ? ' · ' + r.m.note : ''}</span></td>
+        <td class="num">¥${fmt(r.cin)}</td>
+        <td class="num">¥${fmt(r.cout)}</td>
+        <td class="num"><b style="color:var(--brand)">¥${fmt(r.total)}</b></td>
+        <td class="bar-cell"><span class="bar ${r.total / (max || 1) > 0.6 ? 'warn' : ''}" style="width:${max ? Math.max(2, (r.total / max) * 100) : 2}%"></span></td>`;
+      bodyEl.appendChild(tr);
+    }
+    if (!rows.length) {
+      bodyEl.innerHTML = '<tr><td colspan="5" style="color:var(--ink-3)">勾选至少一个模型再对比。</td></tr>';
+    }
+  }
+
+  presetEl.addEventListener('change', () => {
+    const [a, b] = presetEl.value.split(',');
+    inEl.value = a!;
+    outEl.value = b!;
+    compute();
+  });
+  [inEl, outEl, fxEl].forEach((el) => el.addEventListener('input', compute));
+
+  renderCheckboxes();
+  compute();
+</script>
