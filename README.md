@@ -53,6 +53,18 @@ src/
 - **写文章**：`src/content/blog/` 加 `.md`
 - **改毒鸡汤/小剧场语录**：分别在内嵌于 `index.astro` 和 `Footer.astro` 的数组里
 
+## 部署（阿里云，照 law-tools 模式）
+
+```bash
+npm run build
+tar -czf /tmp/it-tools-deploy.tar.gz -C dist . -C .. nginx.conf
+scp -i ~/.ssh/kwoker_aliyun /tmp/it-tools-deploy.tar.gz root@39.107.221.123:/tmp/
+ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkdir -p /var/www/it-tools && tar -xzf /tmp/it-tools-deploy.tar.gz -C /var/www/it-tools && chmod -R a+rX /var/www/it-tools && rm /tmp/it-tools-deploy.tar.gz'
+```
+
+- 服务器侧：`it-tools-nginx` 容器（dokploy-network）+ Traefik 动态路由 `deploy/it-tools.yml` + Cloudflare A 记录（DNS only）
+- 细节与坑见 `.agentdocs/index.md`；GitHub push 走 SSH（git@github.com:kwoker/it-tools.git）
+
 ## 待办（M3+）
 
 - 本地大模型配置选择器（筹备中，原理文章已发）

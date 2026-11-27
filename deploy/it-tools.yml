@@ -1,0 +1,22 @@
+http:
+  routers:
+    it-tools-web:
+      rule: "Host(`it.kwoker.com`)"
+      service: it-tools-service
+      middlewares:
+        - redirect-to-https
+      entryPoints:
+        - web
+    it-tools-websecure:
+      rule: "Host(`it.kwoker.com`)"
+      service: it-tools-service
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+  services:
+    it-tools-service:
+      loadBalancer:
+        servers:
+          - url: http://it-tools-nginx:80
+        passHostHeader: true
