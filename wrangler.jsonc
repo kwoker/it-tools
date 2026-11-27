@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "it-tools",
+  "account_id": "1d3c8b8ef8f70d291f2eb008b5881c8b",
+  "compatibility_date": "2026-11-27",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "dist",
+    "html_handling": "none",
+    "not_found_handling": "404-page",
+    "binding": "ASSETS"
+  },
+  "main": "worker.js"
+}
