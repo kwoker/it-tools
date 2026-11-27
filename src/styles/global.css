@@ -58,7 +58,12 @@ html[data-theme="dark"] { color-scheme: dark; }
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; }
 img { max-width: 100%; }
+/* 大屏分级拉宽画布：把两侧（尤其右侧）留白吃掉，sticky 侧栏随画布右移顶进留白区 */
 .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+@media (min-width: 1480px) { .wrap { max-width: 1400px; } }
+@media (min-width: 1680px) { .wrap { max-width: 1560px; } }
+@media (min-width: 1880px) { .wrap { max-width: 1760px; } }
+@media (min-width: 2200px) { .wrap { max-width: 1880px; } }
 
 /* ── 顶部 ── */
 header.site {
@@ -130,6 +135,16 @@ header.site .wrap { display: flex; align-items: center; justify-content: space-b
 .grid.grid-4 { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 1100px) { .grid.grid-4 { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .grid.grid-4 { grid-template-columns: 1fr; } }
+
+/* 首页版块桌面端固定列数：卡片数固定（玩具 6、精选 8），任何屏宽都凑整行不破行 */
+@media (min-width: 1001px) {
+  .toys-grid { grid-template-columns: repeat(3, 1fr); }
+  .feat-grid { grid-template-columns: repeat(4, 1fr); }
+}
+/* 大屏侧栏加宽一点，widget 更舒展 */
+@media (min-width: 1480px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr) 360px; }
+}
 
 /* ── 文章列表 ── */
 .post-row {
