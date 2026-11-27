@@ -105,30 +105,6 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
           );
         })}
       </nav>
-
-      <h2 class="section-label">自研工具 <a class="more" href="/tools/ai-price/">全部工具 →</a></h2>
-      <div class="grid grid-2">
-        <a class="card" href="/tools/ai-price/">
-          <h3>🧮 AI API 价格对比器</h3>
-          <p>输入每月 token 用量，一键对比各家大模型 API 的月成本，帮你选最省钱的那个。</p>
-          <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
-        </a>
-        <a class="card" href="/hot/">
-          <h3>📡 码农热点雷达</h3>
-          <p>Hacker News、GitHub 新星、V2EX 热帖，打开页面实时抓取，一屏看完。</p>
-          <div class="tags"><span class="tag">实时</span><span class="tag plain">摸鱼资讯</span></div>
-        </a>
-        <a class="card" href="/blog/local-llm-vram-guide/">
-          <h3>🖥️ 本地大模型配置选择器</h3>
-          <p>输入你的显卡型号，直接给出能跑的模型档位。筹备中，先看原理文章。</p>
-          <div class="tags"><span class="tag plain">筹备中</span></div>
-        </a>
-        <a class="card" href="/blog/2026-ai-assistant-guide/">
-          <h3>🤖 AI 助手怎么选？</h3>
-          <p>写代码、查资料、读长文档、给爸妈用——四个场景四种答案，一张表选得清。</p>
-          <div class="tags"><span class="tag plain">选型指南</span></div>
-        </a>
-      </div>
     </div>
 
     <aside class="sidebar">
@@ -157,6 +133,30 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
         <a class="w-sub" href="/hot/" style="display:block">查看完整热榜 →</a>
       </div>
     </aside>
+  </div>
+
+  <h2 class="section-label">自研工具 <a class="more" href="/tools/ai-price/">全部工具 →</a></h2>
+  <div class="grid grid-4">
+    <a class="card" href="/tools/ai-price/">
+      <h3>🧮 AI API 价格对比器</h3>
+      <p>输入每月 token 用量，一键对比各家大模型 API 的月成本，帮你选最省钱的那个。</p>
+      <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
+    </a>
+    <a class="card" href="/hot/">
+      <h3>📡 码农热点雷达</h3>
+      <p>Hacker News、GitHub 新星、V2EX 热帖，打开页面实时抓取，一屏看完。</p>
+      <div class="tags"><span class="tag">实时</span><span class="tag plain">摸鱼资讯</span></div>
+    </a>
+    <a class="card" href="/blog/local-llm-vram-guide/">
+      <h3>🖥️ 本地大模型配置选择器</h3>
+      <p>输入你的显卡型号，直接给出能跑的模型档位。筹备中，先看原理文章。</p>
+      <div class="tags"><span class="tag plain">筹备中</span></div>
+    </a>
+    <a class="card" href="/blog/2026-ai-assistant-guide/">
+      <h3>🤖 AI 助手怎么选？</h3>
+      <p>写代码、查资料、读长文档、给爸妈用——四个场景四种答案，一张表选得清。</p>
+      <div class="tags"><span class="tag plain">选型指南</span></div>
+    </a>
   </div>
 
   <h2 class="section-label">精选收录 <a class="more" href="/categories/">全部资源 →</a></h2>

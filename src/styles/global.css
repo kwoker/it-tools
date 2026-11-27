@@ -126,6 +126,11 @@ header.site .wrap { display: flex; align-items: center; justify-content: space-b
 .grid.grid-2 { grid-template-columns: repeat(2, 1fr); }
 @media (max-width: 640px) { .grid.grid-2 { grid-template-columns: 1fr; } }
 
+/* 固定四列：全宽 4 卡版块（自研工具），宽屏一行吃满 */
+.grid.grid-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1100px) { .grid.grid-4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .grid.grid-4 { grid-template-columns: 1fr; } }
+
 /* ── 文章列表 ── */
 .post-row {
   display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); align-items: baseline;
@@ -265,7 +270,7 @@ footer.site .legal img { vertical-align: -3px; margin-right: 4px; }
 
 /* ── 首页双栏：主列 + 摸鱼侧栏 ── */
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 30px; align-items: start; }
-.sidebar { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 76px; }
+.sidebar { display: flex; flex-direction: column; gap: 14px; }
 .widget {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 16px 18px;
