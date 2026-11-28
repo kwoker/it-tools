@@ -25,7 +25,9 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     <span class="hero-float" style="right:13%;bottom:66px;animation-delay:2.1s">$_</span>
     <span class="hero-float" style="left:24%;top:18px;animation-delay:2.8s">λ</span>
     <span class="hero-float" style="right:24%;top:14px;animation-delay:1.9s">==&gt;</span>
-    <h1><em>&gt;_</em> 码得清</h1>
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <h1><em>&gt;_</em> 码得清</h1>
     <p class="lead">每个工具，选得清。不吹不黑，只收自己用过的——优点缺点摆一起，看完直接选，不用再开 20 个标签页。</p>
 
     <div class="term" aria-hidden="true">
@@ -42,9 +44,38 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
       <div class="st"><b class="cnt">{posts.length}</b><span>实测文章</span></div>
       <div class="st"><b class="cnt">5</b><span>摸鱼玩具</span></div>
     </div>
+    <div class="hero-counter-wrap" id="busuanzi_container_site_uv" style="display:none">
+      <div class="hero-counter">
+        <span class="c-dot" aria-hidden="true"></span>
+        <span>累计访客 <b id="busuanzi_value_site_uv">–</b></span>
+        <span class="c-sep">·</span>
+        <span id="busuanzi_container_site_pv" style="display:none">累计访问 <b id="busuanzi_value_site_pv">–</b> 次</span>
+      </div>
+    </div>
+    <script is:inline async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+    <script is:inline>
+      // 不蒜子数字千分位格式化：数据注入后轮询格式化，约 8s 未到数则保持隐藏（脚本自带失败兜底）
+      (function () {
+        var n = 0;
+        var t = setInterval(function () {
+          var uv = document.getElementById('busuanzi_value_site_uv');
+          var pv = document.getElementById('busuanzi_value_site_pv');
+          if (uv && /^\d+$/.test(uv.textContent)) {
+            uv.textContent = Number(uv.textContent).toLocaleString('en-US');
+            if (pv && /^\d+$/.test(pv.textContent)) pv.textContent = Number(pv.textContent).toLocaleString('en-US');
+            clearInterval(t);
+          } else if (++n > 25) clearInterval(t);
+        }, 300);
+      })();
+    </script>
     <p style="margin:20px 0 0">
       <a class="visit-btn" id="lucky" href="#">🎲 手气不错 · 随机去一个工具</a>
     </p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <img class="hero-brand" src="/logo-hero.webp" alt="" width="320" height="320" />
+      </div>
+    </div>
     <script type="application/json" id="all-slugs" set:html={JSON.stringify(TOOLS.map((t) => t.slug))} />
   </section>
 

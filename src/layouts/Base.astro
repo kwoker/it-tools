@@ -33,6 +33,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     </script>
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" type="application/rss+xml" title="码得清博客" href="/feed.xml" />
@@ -42,6 +45,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content="zh-CN" />
+    <meta property="og:image" content={new URL('/og-image.png', Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="pbar" aria-hidden="true"></div>
@@ -125,6 +132,29 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
             card.style.transform = '';
             setTimeout(() => { card.style.transition = ''; card.style.transform = ''; }, 380);
           });
+        });
+      }
+
+      // Hero 大徽章：跟随鼠标滑动位置的 3D 倾斜，鼠标移到哪边就朝哪边倾
+      const brand = document.querySelector('.hero-brand') as HTMLElement | null;
+      if (brand && !reduced && fine) {
+        const R = 22; // 最大倾角（度）
+        let bRaf = 0;
+        brand.addEventListener('mousemove', (ev) => {
+          if (bRaf) return;
+          bRaf = requestAnimationFrame(() => {
+            const r = brand.getBoundingClientRect();
+            const px = (ev.clientX - r.left) / r.width - 0.5; // -0.5 ~ 0.5
+            const py = (ev.clientY - r.top) / r.height - 0.5;
+            brand.style.transition = 'transform .08s ease-out';
+            brand.style.transform = `perspective(760px) rotateX(${(-py * 2 * R).toFixed(2)}deg) rotateY(${(px * 2 * R).toFixed(2)}deg) scale(1.05)`;
+            bRaf = 0;
+          });
+        });
+        brand.addEventListener('mouseleave', () => {
+          if (bRaf) { cancelAnimationFrame(bRaf); bRaf = 0; }
+          brand.style.transition = 'transform .55s cubic-bezier(.2,.7,.3,1.25)';
+          brand.style.transform = '';
         });
       }
 

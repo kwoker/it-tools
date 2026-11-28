@@ -327,6 +327,44 @@ html:not([data-theme="dark"]) .term::after {
   -webkit-mask-image: radial-gradient(ellipse 60% 80% at 50% 40%, #000 40%, transparent 100%);
 }
 .hero.v2 h1 { color: #f2f6f4; text-shadow: 0 0 26px rgba(126, 226, 168, .35); }
+/* 首页 hero 两栏：左文案右大徽章（参考 itbanana 布局） */
+.hero.v2 .hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 44px; align-items: center; text-align: left; padding-left: 16px; }
+.hero.v2 .hero-copy { min-width: 0; }
+.hero.v2 .hero-art { position: relative; z-index: 1; display: flex; justify-content: center; padding-right: 16px; animation: brand-float 5.5s ease-in-out infinite; }
+/* 淡光晕：徽章身后一圈绿色辉光，随浮动轻轻呼吸 */
+.hero.v2 .hero-art::before {
+  content: ''; position: absolute; inset: -10%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, rgba(126, 226, 168, .30) 0%, rgba(126, 226, 168, .12) 45%, transparent 72%);
+  animation: glow-breathe 5.5s ease-in-out infinite;
+}
+.hero.v2 .hero-brand { width: 300px; height: 300px; border-radius: 50%; box-shadow: 0 0 0 4px rgba(126, 226, 168, .14), 0 18px 54px rgba(0, 0, 0, .5); will-change: transform; }
+/* 悬停倾斜由 JS 跟随鼠标位置驱动（Base.astro），不做定时摇摆 */
+.hero.v2 .stats { justify-content: flex-start; }
+.hero.v2 .term { margin-left: 0; }
+@keyframes brand-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@keyframes glow-breathe { 0%, 100% { opacity: .55; transform: scale(.97); } 50% { opacity: 1; transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero.v2 .hero-art { animation: none; }
+  .hero.v2 .hero-art::before { animation: none; opacity: .7; }
+}
+
+/* ── 访客计数（不蒜子；加载失败时容器保持 display:none，自动隐藏） ── */
+.hero-counter-wrap { margin-top: 18px; }
+.hero-counter {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-size: 13px; color: #98a2b0; font-family: var(--mono);
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(126, 226, 168, .16);
+  padding: 7px 14px; border-radius: 999px;
+}
+.hero-counter b { color: #7ee2a8; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hero-counter .c-dot { width: 7px; height: 7px; border-radius: 50%; background: #2ecc71; animation: c-pulse 2.2s ease-in-out infinite; }
+.hero-counter .c-sep { color: #55606e; }
+@keyframes c-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, .45); } 55% { box-shadow: 0 0 0 5px rgba(46, 204, 113, 0); } }
+html:not([data-theme="dark"]) .hero-counter { color: var(--ink-2); background: rgba(255, 255, 255, .65); border-color: rgba(31, 111, 84, .2); }
+html:not([data-theme="dark"]) .hero-counter b { color: var(--brand); }
+html:not([data-theme="dark"]) .hero-counter .c-sep { color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .hero-counter .c-dot { animation: none; } }
 .hero.v2 h1 em { color: #7ee2a8; }
 .hero.v2 p.lead { color: #a8b3bf; }
 .hero.v2 .stats .st b { color: #7ee2a8; text-shadow: 0 0 18px rgba(126, 226, 168, .3); }
@@ -355,6 +393,10 @@ html:not([data-theme="dark"]) .hero.v2::after {
 }
 html:not([data-theme="dark"]) .hero.v2 h1 { color: var(--ink); text-shadow: none; }
 html:not([data-theme="dark"]) .hero.v2 h1 em { color: var(--brand); }
+html:not([data-theme="dark"]) .hero.v2 .hero-brand { box-shadow: 0 0 0 4px rgba(31, 111, 84, .12), 0 10px 30px rgba(31, 60, 47, .18); }
+html:not([data-theme="dark"]) .hero.v2 .hero-art::before {
+  background: radial-gradient(circle, rgba(31, 111, 84, .20) 0%, rgba(31, 111, 84, .08) 45%, transparent 72%);
+}
 html:not([data-theme="dark"]) .hero.v2 p.lead { color: var(--ink-2); }
 html:not([data-theme="dark"]) .hero.v2 .stats .st b { color: var(--brand); text-shadow: none; }
 html:not([data-theme="dark"]) .hero.v2 .stats .st span { color: var(--ink-3); }
@@ -439,6 +481,12 @@ body.fx .tiltable { will-change: transform; }
   .home-grid { grid-template-columns: 1fr; }
   .sidebar { position: static; }
   .hot-grid { grid-template-columns: 1fr 1fr; }
+  /* hero 单栏：文案居中在上，徽章缩小放下方 */
+  .hero.v2 .hero-grid { grid-template-columns: 1fr; gap: 10px; text-align: center; padding-left: 0; }
+  .hero.v2 .stats { justify-content: center; }
+  .hero.v2 .term { margin-left: auto; }
+  .hero.v2 .hero-art { order: 2; margin-top: 24px; padding-right: 0; }
+  .hero.v2 .hero-brand { width: clamp(180px, 52vw, 230px); height: auto; }
 }
 @media (max-width: 820px) {
   .cat-nav { grid-template-columns: repeat(2, 1fr); }
