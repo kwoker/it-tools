@@ -1,0 +1,222 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '全屏烟花 · 摸鱼放松舱 | 码得清玩具箱';
+const description = '一秒进入过年模式：自动连放、点击手搓、空格放大礼花。纯浏览器本地渲染，不费 CDN，ESC 一键收工回到玩具箱。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <!-- 全屏舞台：盖住整站框架，ESC 收工后露出下面的正常页面 -->
+  <div id="fw-stage">
+    <canvas id="fw"></canvas>
+    <header class="fw-hud">
+      <h1>🎆 全屏烟花</h1>
+      <p>点击发射 · <b>空格</b> 来一发大的 · <b>ESC</b> 收工</p>
+    </header>
+    <div class="fw-ctrl">
+      <label class="fw-toggle"><input type="checkbox" id="fw-auto" checked /><span>自动连放</span></label>
+      <button class="fw-btn" id="fw-big" type="button">🧨 大礼花</button>
+      <button class="fw-btn ghost" id="fw-exit" type="button">收工 ESC</button>
+    </div>
+  </div>
+
+  <!-- 收工后露出的正常页面 -->
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 全屏烟花</nav>
+    <h1>🎆 全屏烟花</h1>
+    <p class="sub">刚才那场看完了吗？这里补个说明：纯浏览器本地渲染，粒子里没有一个字节是从服务器来的。</p>
+  </section>
+
+  <section class="prose">
+    <h2>玩法</h2>
+    <ul>
+      <li><b>自动连放</b>：进页面就开始，右下角可以关掉，还你一片安静夜空。</li>
+      <li><b>点击发射</b>：点哪儿炸哪儿，弹道自动从地面升到点击高度。</li>
+      <li><b>空格</b>：三连发大礼花，建议调低亮度再看，效果翻倍。</li>
+      <li><b>ESC</b>：收工，回到正常页面继续做正经人。</li>
+    </ul>
+    <h2>为什么做这个</h2>
+    <p>
+      没有为什么，过年嘛。再说「上线前放个烟花」是每个程序员的本能——
+      区别是别人烧服务器，我们只烧 <code>requestAnimationFrame</code>。
+      想要更多正当摸鱼理由，去 <a href="/toys/">玩具箱</a> 逛逛；烟花放到一半老板来了？按 <b>B</b> 或点右上角 🕶️，老板键在等你。
+    </p>
+  </section>
+</Base>
+
+<style>
+  /* 舞台强制深色夜空：烟花不分昼夜 */
+  #fw-stage {
+    position: fixed; inset: 0; z-index: 9999;
+    background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 65%);
+    overflow: hidden;
+  }
+  #fw-stage[hidden] { display: none; }
+  #fw { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .fw-hud {
+    position: absolute; top: 22px; left: 26px; color: #e8f2ec; pointer-events: none;
+    text-shadow: 0 2px 12px rgba(0,0,0,.6);
+  }
+  .fw-hud h1 { margin: 0; font-size: 22px; letter-spacing: -.3px; }
+  .fw-hud p { margin: 6px 0 0; font-size: 13px; color: rgba(232,242,236,.72); }
+  .fw-hud b { color: #7ee2a8; font-weight: 600; }
+  .fw-ctrl {
+    position: absolute; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 10px;
+    background: rgba(8,12,18,.55); border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+    padding: 10px 14px; backdrop-filter: blur(8px);
+  }
+  .fw-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #cfe3d8; cursor: pointer; user-select: none; }
+  .fw-toggle input { accent-color: #1f6f54; width: 15px; height: 15px; cursor: pointer; }
+  .fw-btn {
+    font-family: inherit; font-size: 13px; padding: 6px 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid #1f6f54; background: #1f6f54; color: #fff; transition: transform .15s;
+  }
+  .fw-btn:hover { transform: scale(1.05); }
+  .fw-btn.ghost { background: transparent; border-color: rgba(255,255,255,.25); color: #cfe3d8; }
+  @media (max-width: 560px) {
+    .fw-hud h1 { font-size: 17px; }
+    .fw-hud p { font-size: 12px; }
+    .fw-ctrl { left: 12px; right: 12px; justify-content: center; flex-wrap: wrap; }
+  }
+</style>
+
+<script>
+  const stage = document.getElementById('fw-stage')!;
+  const cv = document.getElementById('fw') as HTMLCanvasElement;
+  const ctx = cv.getContext('2d')!;
+  const autoBox = document.getElementById('fw-auto') as HTMLInputElement;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let W = 0, H = 0;
+  function size() {
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  size();
+  addEventListener('resize', size);
+
+  const COLORS = ['#7ee2a8', '#f5a623', '#e05656', '#4a90d9', '#9b59b6', '#2ecc71', '#ffd166', '#f78fb3'];
+
+  type Rocket = { x: number; y: number; vy: number; target: number; c: string; big: boolean };
+  type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; c: string };
+  const rockets: Rocket[] = [];
+  const sparks: Spark[] = [];
+
+  function explode(x: number, y: number, c: string, big: boolean) {
+    const n = (big ? 150 : 90) * (reduced ? 0.4 : 1);
+    const speed = big ? 9 : 6.2;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (Math.random() * 0.65 + 0.35) * speed;
+      sparks.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 0,
+        max: (big ? 80 : 62) + Math.random() * 46,
+        c: Math.random() < 0.75 ? c : COLORS[Math.floor(Math.random() * COLORS.length)]!,
+      });
+    }
+    // 中心闪光
+    sparks.push({ x, y, vx: 0, vy: 0, life: 0, max: 14, c: '#ffffff' });
+    if (sparks.length > 2800) sparks.splice(0, sparks.length - 2800);
+  }
+
+  function launch(x?: number, big = false) {
+    rockets.push({
+      x: x ?? W * (0.12 + Math.random() * 0.76),
+      y: H + 12,
+      // 升速也随机，让弹道节奏错开；大礼花不固定高度，避免爆点连成一条水平线
+      vy: -(6.4 + Math.random() * 3.4) * (big ? 1.08 : 1),
+      target: H * (big ? 0.12 + Math.random() * 0.32 : 0.2 + Math.random() * 0.26),
+      c: COLORS[Math.floor(Math.random() * COLORS.length)]!,
+      big,
+    });
+    // 火箭在飞数量上限：按住空格连发时不让堆积（堆积会导致帧率崩、全部憋着炸不出）
+    if (rockets.length > 24) rockets.splice(0, rockets.length - 24);
+  }
+
+  let lastAuto = 0;
+  let running = true;
+  document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) requestAnimationFrame(frame); });
+
+  function frame(t: number) {
+    if (!running || stage.hidden) return;
+    requestAnimationFrame(frame);
+    // 自动连放
+    if (autoBox.checked && t - lastAuto > 950) { lastAuto = t; launch(); }
+
+    // 拖尾式擦除
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0, 0, 0, .22)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 上升的火箭
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i]!;
+      r.y += r.vy;
+      ctx.fillStyle = r.c;
+      ctx.fillRect(r.x - 1.2, r.y, 2.4, 7);
+      if (Math.random() < 0.5) {
+        sparks.push({ x: r.x + (Math.random() - 0.5) * 2, y: r.y + 6, vx: (Math.random() - 0.5) * 0.6, vy: 0.6 + Math.random(), life: 0, max: 22, c: 'rgba(245,166,35,.8)' });
+      }
+      if (r.y <= r.target) { explode(r.x, r.y, r.c, r.big); rockets.splice(i, 1); }
+    }
+
+    // 爆炸粒子
+    ctx.font = '11px ui-monospace, Consolas, monospace';
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i]!;
+      p.x += p.vx; p.y += p.vy;
+      p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.085;
+      p.life++;
+      const alpha = Math.max(0, 1 - p.life / p.max);
+      if (alpha <= 0) { sparks.splice(i, 1); continue; }
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.c;
+      ctx.fillRect(p.x - 1, p.y - 1, p.life < p.max * 0.3 ? 2.6 : 2, p.life < p.max * 0.3 ? 2.6 : 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 点击：在指针正上方发射一发
+  cv.addEventListener('pointerdown', (e) => launch(e.clientX));
+
+  // 空格：四连发大礼花，位置/高度全随机、错峰起飞。
+  // 节流 240ms：keydown 按住不松会以系统重复率（~30次/秒）连触发，
+  // 不节流的话火箭无限堆积、粒子撑爆帧率，看起来就是全部憋着炸不出来；
+  // 240ms 一波 × 4 发 ≈ 每 60ms 一发，火箭/粒子上限负责兜底
+  let lastSpace = 0;
+  addEventListener('keydown', (e) => {
+    if (stage.hidden) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastSpace < 240) return;
+      lastSpace = now;
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => { if (!stage.hidden) launch(undefined, true); }, i * 200 + Math.random() * 80);
+      }
+    } else if (e.key === 'Escape') {
+      // 老板屏开着时 Esc 先归老板屏（它盖在本页之上），别把烟花一起收了
+      if (!document.documentElement.dataset.boss) exit();
+    }
+  });
+
+  // 收工：停舞台，露正常页面
+  function exit() {
+    stage.hidden = true;
+    scrollTo({ top: 0 });
+  }
+  document.getElementById('fw-exit')!.addEventListener('click', exit);
+
+  // 开场三连发；减弱动效时不自动放，留给用户手点
+  if (!reduced) {
+    launch(); setTimeout(() => launch(), 700); setTimeout(() => launch(), 1500);
+  }
+  requestAnimationFrame(frame);
+</script>

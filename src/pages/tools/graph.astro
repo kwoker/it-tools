@@ -3,37 +3,68 @@ import Base from '../../layouts/Base.astro';
 
 const title = 'AI 工具依赖图谱 · 用这个工具的人还在用什么 | 码得清';
 const description =
-  '可视化展示 AI 工具之间的关系：Claude 用户常用 VS Code，Notion 用户常用 ChatGPT。点击节点看连接，发现你的下一个工具。';
+  '可视化展示 AI 编码工具的搭配关系：cc-switch 用户常配 DeepSeek / GLM，Magpie 网关让所有代理跑遍所有订阅。点击节点看连接，发现你工作流的下一块拼图。';
 
+// 图谱数据：唯一数据源，下方 JSON 注入给客户端脚本渲染
 const NODES = [
-  { id: 'chatgpt', name: 'ChatGPT', emoji: '🟢', type: 'model', desc: '通用问答、写作、分析' },
-  { id: 'claude', name: 'Claude', emoji: '🟠', type: 'model', desc: '代码、长文档、深度推理' },
-  { id: 'cursor', name: 'Cursor', emoji: '⌨️', type: 'dev', desc: 'AI 代码编辑器' },
-  { id: 'vscode', name: 'VS Code', emoji: '💻', type: 'dev', desc: '代码编辑器 + Copilot' },
-  { id: 'perplexity', name: 'Perplexity', emoji: '🔍', type: 'search', desc: 'AI 搜索引擎' },
-  { id: 'notion', name: 'Notion', emoji: '📓', type: 'productivity', desc: '笔记 + 知识库' },
-  { id: 'obsidian', name: 'Obsidian', emoji: '🔗', type: 'productivity', desc: '本地优先笔记' },
-  { id: 'midjourney', name: 'Midjourney', emoji: '🎨', type: 'creative', desc: 'AI 绘图' },
-  { id: 'runway', name: 'Runway', emoji: '🎬', type: 'creative', desc: 'AI 视频生成' },
-  { id: 'elevenlabs', name: 'ElevenLabs', emoji: '🎙️', type: 'creative', desc: 'AI 语音合成' },
-  { id: 'zapier', name: 'Zapier', emoji: '⚙️', type: 'automation', desc: '自动化工作流' },
-  { id: 'langchain', name: 'LangChain', emoji: '🦜', type: 'dev', desc: 'AI 应用开发框架' },
+  // 编码代理
+  { id: 'claude-code', name: 'Claude Code', emoji: '🤖', type: 'agent', desc: 'Anthropic 终端编码代理' },
+  { id: 'codex', name: 'Codex', emoji: '🧩', type: 'agent', desc: 'OpenAI 终端编码代理' },
+  { id: 'gemini-cli', name: 'Gemini CLI', emoji: '✨', type: 'agent', desc: 'Google 开源编码代理' },
+  // 编辑器 / IDE
+  { id: 'cursor', name: 'Cursor', emoji: '🖱️', type: 'ide', desc: 'AI 优先的代码编辑器' },
+  { id: 't3-code', name: 'T3 Code', emoji: '⚡', type: 'ide', desc: '代理原生开发环境' },
+  { id: 'vscode', name: 'VS Code', emoji: '💻', type: 'ide', desc: '最流行的开源编辑器' },
+  // 配套工具
+  { id: 'cc-switch', name: 'cc-switch', emoji: '🔀', type: 'companion', desc: 'Claude Code / Codex 供应商一键切换' },
+  { id: 'magpie', name: 'Magpie', emoji: '🐦‍⬛', type: 'companion', desc: '本地 AI 网关：订阅额度池化，任何代理跑任何模型' },
+  { id: 'git', name: 'Git & GitHub', emoji: '🌳', type: 'companion', desc: '版本控制与 PR 协作' },
+  // 模型
+  { id: 'chatgpt', name: 'ChatGPT', emoji: '🟢', type: 'model', desc: 'OpenAI 通用 AI 助手' },
+  { id: 'deepseek', name: 'DeepSeek', emoji: '🐳', type: 'model', desc: '国产高性价比模型 API' },
+  { id: 'glm', name: 'GLM', emoji: '🔮', type: 'model', desc: '智谱 GLM 系列模型' },
+  { id: 'kimi', name: 'Kimi', emoji: '🌙', type: 'model', desc: '月之暗面长文本模型' },
+  // 底座 / 部署
+  { id: 'node', name: 'Node.js', emoji: '⚙️', type: 'base', desc: 'CLI 工具的安装运行底座' },
+  { id: 'cloudflare', name: 'Cloudflare', emoji: '☁️', type: 'base', desc: '边缘云全家桶：Workers / R2 / D1 / Tunnel，白嫖党之家' },
+  { id: 'wrangler', name: 'Wrangler', emoji: '🤠', type: 'base', desc: 'Cloudflare 官方 CLI：本地开发到部署一条龙' },
 ];
 
+// [节点A, 节点B, 搭配强度 0~1]，线越粗代表一起用得越多
 const EDGES = [
-  ['chatgpt', 'notion', 0.8], ['chatgpt', 'perplexity', 0.7], ['chatgpt', 'midjourney', 0.6],
-  ['chatgpt', 'zapier', 0.5], ['chatgpt', 'cursor', 0.5], ['chatgpt', 'vscode', 0.4],
-  ['claude', 'cursor', 0.9], ['claude', 'vscode', 0.8], ['claude', 'obsidian', 0.5],
-  ['claude', 'langchain', 0.5], ['claude', 'perplexity', 0.4],
-  ['cursor', 'vscode', 0.7], ['cursor', 'langchain', 0.4],
-  ['notion', 'obsidian', 0.4], ['notion', 'zapier', 0.5],
-  ['midjourney', 'runway', 0.6], ['midjourney', 'elevenlabs', 0.5],
-  ['perplexity', 'notion', 0.4], ['runway', 'elevenlabs', 0.4],
-] as const;
+  // cc-switch：给代理切供应商，常切到国产 API
+  ['cc-switch', 'claude-code', 0.95], ['cc-switch', 'codex', 0.9],
+  ['cc-switch', 'deepseek', 0.8], ['cc-switch', 'glm', 0.8], ['cc-switch', 'kimi', 0.6],
+  // 代理们的共同底座
+  ['claude-code', 'git', 0.85], ['codex', 'git', 0.7], ['gemini-cli', 'git', 0.5],
+  ['claude-code', 'node', 0.8], ['codex', 'node', 0.8], ['gemini-cli', 'node', 0.7],
+  // 同类代理互相比较 / 混用
+  ['claude-code', 'codex', 0.7], ['gemini-cli', 'claude-code', 0.6],
+  // T3 Code：多供应商 + Magpie 同源宿主
+  ['t3-code', 'magpie', 0.95], ['t3-code', 'claude-code', 0.75],
+  ['t3-code', 'codex', 0.7], ['t3-code', 'git', 0.7],
+  ['t3-code', 'vscode', 0.6], ['t3-code', 'glm', 0.5],
+  // Magpie 网关：聚合订阅池，代理们都能走它跑任何模型
+  ['claude-code', 'magpie', 0.8], ['codex', 'magpie', 0.75], ['gemini-cli', 'magpie', 0.55],
+  ['magpie', 'deepseek', 0.7], ['magpie', 'glm', 0.7], ['magpie', 'chatgpt', 0.6], ['magpie', 'kimi', 0.55],
+  ['magpie', 'cc-switch', 0.5],
+  // 编辑器生态
+  ['cursor', 'vscode', 0.85], ['cursor', 'chatgpt', 0.5], ['cursor', 'claude-code', 0.55],
+  ['claude-code', 'vscode', 0.5],
+  // 模型生态
+  ['codex', 'chatgpt', 0.9], ['deepseek', 'glm', 0.5], ['glm', 'kimi', 0.45],
+  // 部署：wrangler 是 Cloudflare 全套的入口，git push 触发自动部署
+  ['cloudflare', 'wrangler', 0.95], ['wrangler', 'node', 0.7],
+  ['cloudflare', 'git', 0.55], ['t3-code', 'cloudflare', 0.5], ['cloudflare', 'node', 0.5],
+];
 
 const TYPE_COLORS: Record<string, string> = {
-  model: '#e05656', dev: '#4a90d9', search: '#f5a623',
-  productivity: '#2ecc71', creative: '#9b59b6', automation: '#1f6f54',
+  agent: '#e05656', ide: '#4a90d9', companion: '#2ecc71',
+  model: '#f5a623', base: '#9b59b6',
+};
+const TYPE_LABELS: Record<string, string> = {
+  agent: '编码代理', ide: '编辑器 / IDE', companion: '配套工具',
+  model: '模型', base: '底座 / 部署',
 };
 ---
 
@@ -43,20 +74,20 @@ const TYPE_COLORS: Record<string, string> = {
     <h1>🕸️ AI 工具依赖图谱</h1>
     <p class="sub">
       用某个 AI 工具的人，通常还会搭配哪些工具？点击节点看它的连接，
-      发现你工作流的下一个拼图。
+      发现你工作流的下一块拼图。
     </p>
   </section>
 
   <div class="calc-panel">
-    <div id="graph-container" style="position:relative;height:480px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)">
-      <svg id="graph-svg" viewBox="0 0 800 480" style="width:100%;height:100%"></svg>
+    <div id="graph-container" style="position:relative;aspect-ratio:16 / 8;min-height:480px;max-height:820px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)">
+      <svg id="graph-svg" viewBox="0 0 1600 800" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%"></svg>
       <div id="graph-info" style="position:absolute;top:12px;right:12px;max-width:220px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;display:none"></div>
     </div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12.5px">
       {Object.entries(TYPE_COLORS).map(([type, color]) => (
         <span style="display:inline-flex;align-items:center;gap:6px">
           <span style="width:10px;height:10px;border-radius:50%;background:{color}"></span>
-          {type === 'model' ? '模型' : type === 'dev' ? '开发' : type === 'search' ? '搜索' : type === 'productivity' ? '笔记' : type === 'creative' ? '创作' : '自动化'}
+          {TYPE_LABELS[type]}
         </span>
       ))}
     </div>
@@ -64,53 +95,33 @@ const TYPE_COLORS: Record<string, string> = {
       💡 线的粗细代表关联强度。这个图谱是编辑经验值，不是精确统计——
       欢迎在 <a href="https://github.com/kwoker/it-tools" rel="noreferrer">GitHub</a> 提 PR 补充。
     </p>
+    <script type="application/json" id="graph-data" set:html={JSON.stringify({ NODES, EDGES, TYPE_COLORS })} />
   </div>
 </Base>
 
 <script>
-  const NODES = [
-    { id: 'chatgpt', name: 'ChatGPT', emoji: '🟢', type: 'model', desc: '通用问答、写作、分析' },
-    { id: 'claude', name: 'Claude', emoji: '🟠', type: 'model', desc: '代码、长文档、深度推理' },
-    { id: 'cursor', name: 'Cursor', emoji: '⌨️', type: 'dev', desc: 'AI 代码编辑器' },
-    { id: 'vscode', name: 'VS Code', emoji: '💻', type: 'dev', desc: '代码编辑器 + Copilot' },
-    { id: 'perplexity', name: 'Perplexity', emoji: '🔍', type: 'search', desc: 'AI 搜索引擎' },
-    { id: 'notion', name: 'Notion', emoji: '📓', type: 'productivity', desc: '笔记 + 知识库' },
-    { id: 'obsidian', name: 'Obsidian', emoji: '🔗', type: 'productivity', desc: '本地优先笔记' },
-    { id: 'midjourney', name: 'Midjourney', emoji: '🎨', type: 'creative', desc: 'AI 绘图' },
-    { id: 'runway', name: 'Runway', emoji: '🎬', type: 'creative', desc: 'AI 视频生成' },
-    { id: 'elevenlabs', name: 'ElevenLabs', emoji: '🎙️', type: 'creative', desc: 'AI 语音合成' },
-    { id: 'zapier', name: 'Zapier', emoji: '⚙️', type: 'automation', desc: '自动化工作流' },
-    { id: 'langchain', name: 'LangChain', emoji: '🦜', type: 'dev', desc: 'AI 应用开发框架' },
-  ];
-
-  const EDGES = [
-    ['chatgpt', 'notion', 0.8], ['chatgpt', 'perplexity', 0.7], ['chatgpt', 'midjourney', 0.6],
-    ['chatgpt', 'zapier', 0.5], ['chatgpt', 'cursor', 0.5], ['chatgpt', 'vscode', 0.4],
-    ['claude', 'cursor', 0.9], ['claude', 'vscode', 0.8], ['claude', 'obsidian', 0.5],
-    ['claude', 'langchain', 0.5], ['claude', 'perplexity', 0.4],
-    ['cursor', 'vscode', 0.7], ['cursor', 'langchain', 0.4],
-    ['notion', 'obsidian', 0.4], ['notion', 'zapier', 0.5],
-    ['midjourney', 'runway', 0.6], ['midjourney', 'elevenlabs', 0.5],
-    ['perplexity', 'notion', 0.4], ['runway', 'elevenlabs', 0.4],
-  ];
-
-  const TYPE_COLORS: Record<string, string> = {
-    model: '#e05656', dev: '#4a90d9', search: '#f5a623',
-    productivity: '#2ecc71', creative: '#9b59b6', automation: '#1f6f54',
+  // 数据来自页面内嵌 JSON（frontmatter 单一数据源），这里只负责渲染
+  const { NODES, EDGES, TYPE_COLORS } = JSON.parse(
+    (document.getElementById('graph-data') as HTMLElement).textContent!
+  ) as {
+    NODES: { id: string; name: string; emoji: string; type: string; desc: string }[];
+    EDGES: [string, string, number][];
+    TYPE_COLORS: Record<string, string>;
   };
 
   const svg = document.getElementById('graph-svg')!;
   const info = document.getElementById('graph-info')!;
-  const W = 800, H = 480;
-  const R = 190;
+  const W = 1600, H = 800;
+  // 椭圆布点：横向拉满，宽视野下节点间距更大
+  const RX = 560, RY = 280;
   const cx = W / 2, cy = H / 2;
 
   const positions = new Map<string, { x: number; y: number }>();
   NODES.forEach((n, i) => {
     const angle = (i / NODES.length) * Math.PI * 2 - Math.PI / 2;
     positions.set(n.id, {
-      x: cx + Math.cos(angle) * R,
-      y: cy + Math.sin(angle) * R,
+      x: cx + Math.cos(angle) * RX,
+      y: cy + Math.sin(angle) * RY,
     });
   });
 
@@ -176,7 +187,7 @@ const TYPE_COLORS: Record<string, string> = {
 
     const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     circle.setAttribute('cx', String(p.x)); circle.setAttribute('cy', String(p.y));
-    circle.setAttribute('r', '24');
+    circle.setAttribute('r', '32');
     circle.setAttribute('fill', TYPE_COLORS[n.type]!);
     circle.setAttribute('opacity', '.18');
     g.appendChild(circle);
@@ -184,14 +195,14 @@ const TYPE_COLORS: Record<string, string> = {
     const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     text.setAttribute('x', String(p.x)); text.setAttribute('y', String(p.y + 6));
     text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('font-size', '20');
+    text.setAttribute('font-size', '26');
     text.textContent = n.emoji;
     g.appendChild(text);
 
     const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    label.setAttribute('x', String(p.x)); label.setAttribute('y', String(p.y + 42));
+    label.setAttribute('x', String(p.x)); label.setAttribute('y', String(p.y + 56));
     label.setAttribute('text-anchor', 'middle');
-    label.setAttribute('font-size', '12.5');
+    label.setAttribute('font-size', '17');
     label.setAttribute('fill', 'var(--ink-2)');
     label.textContent = n.name;
     g.appendChild(label);

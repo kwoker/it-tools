@@ -1,0 +1,93 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+import { stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const title = `联系我 · 合作、收录推荐与纠错 | ${SITE.name}`;
+const description = `联系 ${SITE.name}：邮件、微信、GitHub、主站留言——合作、工具收录推荐、内容纠错，各种方式都能找到我。`;
+
+// 微信二维码：public/ 下有图就展示，没有就显示占位说明（图由站长自行放入）
+const qrPath = fileURLToPath(new URL('../../public/wechat-qrcode.png', import.meta.url));
+const qrExists = await stat(qrPath).then(() => true).catch(() => false);
+---
+
+<Base title={title} description={description} nav="contact">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 联系我</nav>
+    <h1>✉️ 联系我</h1>
+    <p class="sub">
+      推荐工具、指认错误、商务合作，或者只是想说句「选得清」——
+      下面任何一条路都能找到我，挑你顺手的方式。
+    </p>
+  </section>
+
+  <div class="grid grid-3 contact-grid">
+    <div class="card contact-card">
+      <h3>📮 邮件</h3>
+      <p>合作洽谈、深度交流首选。一般 48 小时内回复，别发附件炸弹就行。</p>
+      <div class="tags">
+        <a class="tag contact-cta" href={`mailto:${SITE.contact.email}?subject=${encodeURIComponent('【码得清】你好')}`}>{SITE.contact.email}</a>
+      </div>
+    </div>
+
+    <div class="card contact-card">
+      <h3>💬 微信</h3>
+      <p>加微信聊聊，备注「码得清」通过更快。</p>
+      <div class="contact-qr">
+        {qrExists ? (
+          <img src={SITE.contact.wechatQr} alt="微信二维码" width="180" height="180" loading="lazy" />
+        ) : (
+          <div class="contact-qr-empty">二维码占位<br /><i>把二维码图放到<br />public/wechat-qrcode.png<br />即自动显示</i></div>
+        )}
+      </div>
+    </div>
+
+    <div class="card contact-card">
+      <h3>🐙 GitHub</h3>
+      <p>发现收录里有错、想推荐新工具、或者想直接改内容——提 Issue / PR 最快，全部公开留痕。</p>
+      <div class="tags"><a class="tag contact-cta" href={SITE.contact.github} target="_blank" rel="noreferrer">github.com/kwoker ↗</a></div>
+    </div>
+
+    <div class="card contact-card">
+      <h3>📝 主站留言</h3>
+      <p>万域笔记是我的主站，评论区、站内信都能找到人。</p>
+      <div class="tags"><a class="tag contact-cta" href="https://kwoker.com/" target="_blank" rel="noreferrer">kwoker.com ↗</a></div>
+    </div>
+
+    <div class="card contact-card">
+      <h3>📶 RSS 订阅</h3>
+      <p>不社交也行——订阅 RSS，新文章自动送到你的阅读器，一个不漏。</p>
+      <div class="tags"><a class="tag contact-cta" href="/feed.xml">/feed.xml</a></div>
+    </div>
+
+    <div class="card contact-card">
+      <h3>🤝 收录说明</h3>
+      <p>推荐工具欢迎，但只收自己真实用过的；吹上天但没用的，邮件也会认真看，只是不一定收。标准见<a href="/about/">关于页</a>。</p>
+      <div class="tags"><span class="tag plain">不收费 · 不互推垃圾站</span></div>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .contact-card { display: flex; flex-direction: column; gap: 10px; }
+  .contact-card p { min-height: 0; }
+  .contact-card .tags { margin-top: auto; }
+  .contact-cta {
+    font-size: 13px; padding: 5px 12px; white-space: nowrap;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  }
+  a.contact-cta:hover { text-decoration: none; border-color: var(--brand); }
+  .contact-qr {
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px; border: 1px dashed var(--line); border-radius: 10px;
+    background: var(--bg); align-self: flex-start;
+  }
+  .contact-qr img { display: block; border-radius: 6px; }
+  .contact-qr-empty {
+    width: 180px; height: 180px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; color: var(--ink-3); font-size: 13px; line-height: 1.7;
+  }
+  .contact-qr-empty i { font-style: normal; font-size: 11.5px; opacity: .75; }
+</style>

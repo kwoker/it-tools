@@ -17,8 +17,8 @@ const description =
     </p>
   </section>
 
-  <div class="calc-panel">
-    <nav class="prompt-tabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px">
+  <div class="calc-panel prompt-panel">
+    <nav class="prompt-tabs">
       <button class="prompt-tab on" data-scene="全部">全部</button>
       {PROMPT_SCENES.map((s) => <button class="prompt-tab" data-scene={s}>{s}</button>)}
     </nav>
@@ -26,17 +26,17 @@ const description =
     <div id="prompt-list" class="prompt-grid">
       {PROMPTS.map((p) => (
         <article class="prompt-item" data-scene={p.scene}>
-          <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-            <div>
-              <h3 style="margin:0 0 4px;font-size:16px">{p.title}</h3>
-              <span style="color:var(--ink-3);font-size:13px">{p.desc}</span>
+          <header class="prompt-head">
+            <div class="prompt-info">
+              <h3>{p.title}</h3>
+              <p>{p.desc}</p>
             </div>
-            <div style="display:flex;align-items:center;gap:8px">
+            <div class="prompt-actions">
               <span class="prompt-tag">{p.scene}</span>
               <button class="prompt-copy" data-id={p.id} type="button">📋 复制</button>
             </div>
           </header>
-          <pre class="prompt-text" id={`prompt-${p.id}`} style="display:none">{p.text}</pre>
+          <pre class="prompt-text" id={`prompt-${p.id}`}>{p.text}</pre>
         </article>
       ))}
     </div>
@@ -86,8 +86,8 @@ const description =
 
 <style>
   .prompt-grid {
-    display: grid; gap: 14px;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    display: grid; align-items: start; gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   }
   @media (max-width: 720px) { .prompt-grid { grid-template-columns: 1fr; } }
   .prompt-tab {
@@ -96,11 +96,32 @@ const description =
     cursor: pointer; transition: all .15s;
   }
   .prompt-tab.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .prompt-tabs {
+    position: sticky; top: 72px; z-index: 5;
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 22px; padding: 10px 0;
+    background: var(--surface);
+  }
   .prompt-item {
-    padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px;
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px;
     background: var(--surface); transition: border-color .15s;
   }
   .prompt-item:hover { border-color: var(--brand); }
+  .prompt-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .prompt-info { min-width: 180px; flex: 1; }
+  .prompt-info h3 {
+    margin: 0 0 4px; font-size: 17px; letter-spacing: -.2px;
+  }
+  .prompt-info p {
+    margin: 0; color: var(--ink-3); font-size: 13px; line-height: 1.55;
+  }
+  .prompt-actions {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
   .prompt-tag {
     font-size: 11.5px; background: var(--brand-soft); color: var(--brand);
     padding: 2px 10px; border-radius: 20px; white-space: nowrap;
@@ -110,5 +131,9 @@ const description =
     background: var(--bg); color: var(--ink-2); font-size: 12.5px; cursor: pointer;
   }
   .prompt-copy:hover { border-color: var(--brand); color: var(--brand); }
-  .prompt-text { display: none; }
+  .prompt-text {
+    margin: 0; color: var(--ink-2); font-family: var(--mono);
+    font-size: 12.8px; line-height: 1.7; white-space: pre-wrap;
+    word-break: break-word; overflow-wrap: anywhere;
+  }
 </style>
