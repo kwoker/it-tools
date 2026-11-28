@@ -222,7 +222,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
   if (canvas && hero && !reduced && matchMedia('(min-width: 820px)').matches) {
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      const GLYPHS = '01{}<>/;$#*+=-λ→码得清'.split('');
+      const GLYPHS = '01{}<>/;$#*+=-λ→'.split('');
       const FONT = 13;
       let cols = 0;
       let drops: number[] = [];
@@ -236,7 +236,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
         canvas!.style.width = hero!.offsetWidth + 'px';
         canvas!.style.height = hero!.offsetHeight + 'px';
         ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-        cols = Math.ceil(hero!.offsetWidth / 18);
+        cols = Math.ceil(hero!.offsetWidth / 22);
         drops = Array.from({ length: cols }, () => Math.floor(Math.random() * -40));
         ctx!.font = `${FONT}px ui-monospace, Consolas, monospace`;
       }
@@ -248,18 +248,18 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
       function frame(t: number) {
         if (!running) return;
         requestAnimationFrame(frame);
-        if (t - lastStep < 90) return;
+        if (t - lastStep < 130) return;
         lastStep = t;
         const w = hero!.offsetWidth, h = hero!.offsetHeight;
         // 擦除式淡出：把已有像素擦掉一截而不是盖深色，保住 Hero 底层光晕
         ctx!.globalCompositeOperation = 'destination-out';
-        ctx!.fillStyle = 'rgba(0, 0, 0, .14)';
+        ctx!.fillStyle = 'rgba(0, 0, 0, .11)';
         ctx!.fillRect(0, 0, w, h);
         ctx!.globalCompositeOperation = 'source-over';
         for (let i = 0; i < cols; i++) {
           const g = GLYPHS[Math.floor(Math.random() * GLYPHS.length)]!;
-          ctx!.fillStyle = Math.random() < 0.08 ? 'rgba(245,166,35,.9)' : 'rgba(126,226,168,.75)';
-          ctx!.fillText(g, i * 18, drops[i]! * 16);
+          ctx!.fillStyle = Math.random() < 0.06 ? 'rgba(245,166,35,.85)' : 'rgba(126,226,168,.55)';
+          ctx!.fillText(g, i * 22, drops[i]! * 16);
           if (drops[i]! * 16 > h && Math.random() > 0.975) drops[i] = Math.floor(Math.random() * -30);
           drops[i]!++;
         }

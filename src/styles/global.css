@@ -231,6 +231,18 @@ footer.site .legal img { vertical-align: -3px; margin-right: 4px; }
 .term-body .out { color: #dbe2ee; }
 .term-cursor { display: inline-block; width: 8px; height: 15px; background: #7ee2a8; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
+/* 日间模式：终端窗渲染成亮色窗口（404/黑话翻译器在浅色页面上尤其受益）；夜间模式保持暗色不动 */
+html:not([data-theme="dark"]) .term {
+  background: #fdfdfc; color: #333a44; border: 1px solid #e7eae3;
+}
+html:not([data-theme="dark"]) .term-bar { background: #eef0eb; border-bottom: 1px solid #e2e5de; }
+html:not([data-theme="dark"]) .term-title { color: #6a7280; }
+html:not([data-theme="dark"]) .term-body .cmd { color: #0e8a4a; }
+html:not([data-theme="dark"]) .term-body .out { color: #3a424d; }
+html:not([data-theme="dark"]) .term-cursor { background: #0e8a4a; }
+html:not([data-theme="dark"]) .term::after {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .028) 0 1px, transparent 1px 3px);
+}
 
 /* ── 玩具箱 ── */
 .btn {
@@ -302,9 +314,10 @@ footer.site .legal img { vertical-align: -3px; margin-right: 4px; }
   content: ''; position: absolute; left: 50%; top: -60px; bottom: -60px; transform: translateX(-50%);
   width: 100vw; z-index: -1;
   background:
-    radial-gradient(ellipse 520px 260px at 28% 30%, rgba(31, 111, 84, .28), transparent 70%),
-    radial-gradient(ellipse 420px 240px at 74% 66%, rgba(245, 166, 35, .14), transparent 70%),
-    linear-gradient(#0f1319, #12161e);
+    radial-gradient(ellipse 640px 320px at 26% 24%, rgba(35, 140, 96, .34), transparent 68%),
+    radial-gradient(ellipse 520px 300px at 78% 70%, rgba(245, 166, 35, .16), transparent 70%),
+    radial-gradient(ellipse 900px 480px at 50% 115%, rgba(28, 100, 74, .32), transparent 75%),
+    linear-gradient(#111d17, #0d1613);
 }
 .hero.v2::after {
   content: ''; position: absolute; left: 50%; top: -60px; bottom: -60px; transform: translateX(-50%);
@@ -360,7 +373,7 @@ body.fx .tiltable { will-change: transform; }
   background: repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px);
 }
 /* 首页 hero 矩阵雨画布 */
-#hero-rain { position: absolute; inset: 0; z-index: 0; opacity: .5; pointer-events: none; }
+#hero-rain { position: absolute; inset: 0; z-index: 0; opacity: .38; pointer-events: none; }
 .hero.v2 .term, .hero.v2 h1, .hero.v2 p.lead, .hero.v2 .stats, .hero.v2 .hero-float { position: relative; z-index: 1; }
 /* 系统减弱动效：一切动画退场 */
 @media (prefers-reduced-motion: reduce) {
