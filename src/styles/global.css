@@ -314,10 +314,9 @@ html:not([data-theme="dark"]) .term::after {
   content: ''; position: absolute; left: 50%; top: -60px; bottom: -60px; transform: translateX(-50%);
   width: 100vw; z-index: -1;
   background:
-    radial-gradient(ellipse 640px 320px at 26% 24%, rgba(35, 140, 96, .34), transparent 68%),
-    radial-gradient(ellipse 520px 300px at 78% 70%, rgba(245, 166, 35, .16), transparent 70%),
-    radial-gradient(ellipse 900px 480px at 50% 115%, rgba(28, 100, 74, .32), transparent 75%),
-    linear-gradient(#111d17, #0d1613);
+    radial-gradient(ellipse 520px 260px at 28% 30%, rgba(31, 111, 84, .28), transparent 70%),
+    radial-gradient(ellipse 420px 240px at 74% 66%, rgba(245, 166, 35, .14), transparent 70%),
+    linear-gradient(#0f1319, #12161e);
 }
 .hero.v2::after {
   content: ''; position: absolute; left: 50%; top: -60px; bottom: -60px; transform: translateX(-50%);
@@ -341,6 +340,27 @@ html:not([data-theme="dark"]) .term::after {
 @keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
 /* clip 不产生滚动容器，不会像 hidden 一样废掉后代 position: sticky */
 body { overflow-x: clip; }
+
+/* 日间模式：Hero 换亮色纸面（暗色带压在白页上太突兀），矩阵雨只留给夜间 */
+html:not([data-theme="dark"]) .hero.v2::before {
+  background:
+    radial-gradient(ellipse 560px 280px at 26% 28%, rgba(23, 120, 78, .10), transparent 70%),
+    radial-gradient(ellipse 460px 260px at 76% 68%, rgba(245, 166, 35, .10), transparent 72%),
+    linear-gradient(#f6faf7, #edf3ee);
+}
+html:not([data-theme="dark"]) .hero.v2::after {
+  background-image:
+    linear-gradient(rgba(23, 74, 50, .08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 74, 50, .08) 1px, transparent 1px);
+}
+html:not([data-theme="dark"]) .hero.v2 h1 { color: var(--ink); text-shadow: none; }
+html:not([data-theme="dark"]) .hero.v2 h1 em { color: var(--brand); }
+html:not([data-theme="dark"]) .hero.v2 p.lead { color: var(--ink-2); }
+html:not([data-theme="dark"]) .hero.v2 .stats .st b { color: var(--brand); text-shadow: none; }
+html:not([data-theme="dark"]) .hero.v2 .stats .st span { color: var(--ink-3); }
+html:not([data-theme="dark"]) .hero.v2 .term { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+html:not([data-theme="dark"]) .hero-float { color: rgba(23, 92, 62, .14); }
+html:not([data-theme="dark"]) #hero-rain { display: none; }
 
 /* ── 动效基础设施（JS 加 body.fx 后才启用，无 JS 时页面完整可见） ── */
 /* 入场动画：卡片/小组件进入视口时淡入上移 */
@@ -373,7 +393,7 @@ body.fx .tiltable { will-change: transform; }
   background: repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px);
 }
 /* 首页 hero 矩阵雨画布 */
-#hero-rain { position: absolute; inset: 0; z-index: 0; opacity: .38; pointer-events: none; }
+#hero-rain { position: absolute; inset: 0; z-index: 0; opacity: .5; pointer-events: none; }
 .hero.v2 .term, .hero.v2 h1, .hero.v2 p.lead, .hero.v2 .stats, .hero.v2 .hero-float { position: relative; z-index: 1; }
 /* 系统减弱动效：一切动画退场 */
 @media (prefers-reduced-motion: reduce) {
