@@ -1,0 +1,64 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+import { TOOLS } from '../data/tools';
+import { CATEGORIES } from '../data/categories';
+
+const title = `更新日志 · 全站功能一览与更新记录 | ${SITE.name}`;
+const description = `${SITE.name} 更新日志：工具导航、自研工具、玩具箱、热点雷达、AI 日报……全站功能一览，每一波更新了什么都在这。`;
+---
+<Base title={title} description={description} nav="changelog">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 更新日志</nav>
+    <h1>📜 更新日志</h1>
+    <p class="sub">这个站有什么、最近改了什么，一页说清。<b>新功能先上这份日志</b>，欢迎常回来看看。</p>
+  </section>
+
+  <section class="prose">
+    <h2>功能总览</h2>
+    <ul>
+      <li><b>工具导航</b>：{CATEGORIES.length} 个分类 · {TOOLS.length} 个收录工具，每条都有「选得清」详情页——是什么 / 解决什么 / 适合谁 / 同类对比 / 🌶️ 毒舌点评。支持 <span class="kbd">Ctrl K</span> 命令面板直达、分类页锚点跳转、站内搜索。</li>
+      <li><b>自研工具 8 件</b>：AI API 价格对比器、模型价格表、显卡选模型、工具 VS 对比卡、模型投票墙、今天用哪个模型、AI 工具依赖图谱、Prompt 灵感库——全部浏览器本地计算，零后端。</li>
+      <li><b>玩具箱</b>：玄学命名生成器、摆烂 commit 生成器、码农精神状态自测、摸鱼账本、黑话翻译器、Bug 报告翻译器、全屏烟花七件套；外加<b>全站老板键</b>（顶栏 🕶️ 或按 <span class="kbd">B</span>，0.1 秒切换正经工作屏）和页脚藏着的魂斗罗彩蛋。</li>
+      <li><b>资讯区</b>：<a href="/hot/">码农热点雷达</a>五榜合一（掘金 / IT之家 / Hacker News / GitHub 新星 / V2EX），英文内容自动翻译成中文；<a href="/daily/">AI 日报</a>每天早上 6 点自动抓取 HN、GitHub、HuggingFace 的 AI 动态，配毒舌结语。</li>
+      <li><b>阅读区</b>：<a href="/blog/">博客</a>实测与选型长文，<a href="/feed.xml">RSS</a> 全量订阅。</li>
+      <li><b>站务</b>：夜间模式（圆形扩散切换）、PWA 可安装、死链每周自动巡检、收录取证公开可查。</li>
+    </ul>
+  </section>
+
+  <section class="prose">
+    <h2>更新记录</h2>
+
+    <h3>2026-11-28 · 体验打磨</h3>
+    <ul>
+      <li><b>热点雷达中文化</b>：新增掘金热榜、IT之家热点两个中文榜（Cloudflare Worker 代理直供）；Hacker News 标题、GitHub 简介自动翻译成中文，悬停看原文，翻译挂了优雅回退英文。</li>
+      <li><b>AI 日报中文化</b>：生成管线加免费翻译兜底（CI 无密钥也能出中文），存量日报回填中文标题与摘要。</li>
+      <li><b>老板键全站化</b>：顶栏右上角 🕶️ 小按钮 + 任意页面按 <span class="kbd">B</span>，全屏假 IDE 秒切；独立页面退役，与魂斗罗彩蛋互不误触。</li>
+      <li><b>玩具箱页面重构</b>：核心六玩具 3 列两行，烟花 / 投票墙 / 模型推荐 / 热点雷达并入完整展示；首页玩具区同步精简为六卡。</li>
+      <li><b>联系页</b>：微信二维码上线，扫码直接加。</li>
+      <li><b>站务</b>：全站链接巡检修复（自研工具跳转等）、更新日志页上线（本页）。</li>
+    </ul>
+
+    <h3>2026-11-28 · 互动页与日报</h3>
+    <ul>
+      <li><b>AI 日报上线</b>：GitHub Actions 每天北京时间 6 点自动抓取，静态渲染零后端，支持往期回顾。</li>
+      <li>五个新页上线：<a href="/tools/model-prices/">模型价格表</a>、<a href="/prompts/">Prompt 灵感库</a>、<a href="/vote/">模型投票墙</a>、<a href="/model-picker/">今天用哪个模型</a>、<a href="/tools/graph/">AI 工具依赖图谱</a>。</li>
+      <li>分类页顶部锚点快捷跳转栏；<span class="kbd">Ctrl K</span> 命令面板全站直达；PWA 可安装；全屏烟花、隐藏彩蛋、死链巡检 CI。</li>
+    </ul>
+
+    <h3>2026-11-28 · 版式与品牌</h3>
+    <ul>
+      <li>全局内容区加宽，Prompt 库与投票墙改多列布局；日间模式 Hero 金色矩阵雨；页签换霓虹 K 图标。</li>
+    </ul>
+
+    <h3>2026-11-27 · 站点上线</h3>
+    <ul>
+      <li>码得清 MVP：分类导航 + 收录详情页（毒舌点评）、玩具箱首批玩具、终端打字机 Hero、摸鱼侧栏（摸鱼日历 / 随机好站 / 毒鸡汤）、热点雷达、博客开张。</li>
+    </ul>
+  </section>
+
+  <section class="prose">
+    <h2>想看什么新功能？</h2>
+    <p>更新方向只有一个：让选工具这件事更省头发。想看什么新玩具、新功能，来主站 <a href="https://kwoker.com/" rel="noreferrer">万域笔记</a> 找到我们提需求，或者<a href="/contact/">直接联系我</a>。</p>
+  </section>
+</Base>

@@ -59,19 +59,62 @@ html[data-theme="dark"] { color-scheme: dark; }
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; }
 img { max-width: 100%; }
-.wrap { max-width: 1440px; margin: 0 auto; padding: 0 24px; }
-main.wrap { flex: 1; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+/* flex 列布局下 auto margin 会禁用 stretch，必须显式 width:100% 才能占满到 max-width */
+main.wrap { flex: 1; width: 100%; }
 
 /* ── 顶部 ── */
 header.site {
   background: var(--header-bg); border-bottom: 1px solid var(--line);
   position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
+/* 任一下拉打开时抬高层级：面板出不了 header 的层叠上下文，不抬会被
+   分类页锚点栏（sticky z-40）横穿盖掉一块 */
+header.site.dd-open { z-index: 60; }
 header.site .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 16px; }
+/* 左侧破格：logo 探出内容区左缘 16px，搜索框保持与下方内容齐平 */
+/* 左侧破格：logo 探出内容区左缘。超宽屏（≥1650px，1280 容器居中后余量足够）
+   时 logo 整颗悬到内容线左侧（右缘距线 12px），搜索框补位、左缘正好落在
+   内容对齐线上——与右侧「联系我整颗悬出、🌙 补位齐平」镜像对称；
+   logo 宽 ~164px，整颗悬出比右侧按钮需要更多余量，中小屏放不下，
+   退回流内 relative 左移 16px 的轻度破格（搜索框跟在 logo 后） */
+@media (min-width: 821px) {
+  header.site .wrap .logo { position: relative; left: -16px; }
+}
+@media (min-width: 1650px) {
+  header.site .wrap .head-left { position: relative; }
+  header.site .wrap .logo {
+    position: absolute; left: auto; top: 50%; transform: translateY(-50%);
+    right: calc(100% + 12px); white-space: nowrap; /* 右锚定会把 shrink-to-fit 压瘪，强制单行 */
+  }
+}
 .logo { font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -.3px; display: flex; align-items: center; gap: 8px; }
 .logo:hover { text-decoration: none; }
 .logo .prompt { font-family: var(--mono); background: var(--brand); color: #fff; font-size: 13px; padding: 2px 7px; border-radius: 7px; letter-spacing: 0; }
 .logo em { font-style: normal; color: var(--brand); }
+/* 头部搜索入口：紧跟 logo，点击就地弹出 Ctrl+K 面板，不跳转搜索页 */
+.head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.head-search {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 12px; font-size: 13px; color: var(--ink-3);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s;
+}
+.head-search:hover { border-color: var(--brand); color: var(--ink-2); }
+.head-search .hs-kbd {
+  font-family: var(--mono); font-size: 11px; color: var(--ink-3);
+  background: var(--code-bg); border-radius: 4px; padding: 1px 5px;
+}
+@media (max-width: 820px) { .head-search .hs-kbd { display: none; } }
+@media (max-width: 560px) { .head-search { margin-left: 0; } .head-left { gap: 6px; } }
+
+/* 主题切换圆形扩散（View Transitions API）：关掉默认交叉淡化，动画全程由 JS 驱动 clip-path；
+   不支持的浏览器自动退化为直接切换 */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* 夜间方向：旧画面（白天）置顶，由 JS 从全屏缩回按钮 */
+html.vt-shrink::view-transition-old(root) { z-index: 1; }
 .nav-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .nav-links a { font-size: 14px; color: var(--ink-2); padding: 6px 10px; border-radius: 8px; }
 .nav-links a:hover { background: var(--brand-soft); color: var(--brand); text-decoration: none; }
@@ -82,6 +125,89 @@ header.site .wrap { display: flex; align-items: center; justify-content: space-b
   transition: transform .15s;
 }
 .theme-toggle:hover { transform: scale(1.12); border-color: var(--line-hover); }
+
+/* 右上角联系入口：与主题按钮同款胶囊造型，紧随其后。
+   relative 右移让它探出内容区右缘 16px，做一点破格（不参与布局，
+   与 hover 的 transform 互不干扰；小屏收敛防溢出） */
+.nav-contact {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 13px; color: var(--ink-2); line-height: 1.4;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 4px 9px; margin-left: 6px; white-space: nowrap;
+  position: relative; right: -16px;
+  transition: transform .15s, border-color .15s, color .15s;
+}
+.nav-contact:hover { transform: scale(1.08); border-color: var(--brand); color: var(--brand); text-decoration: none; }
+.nav-contact.on { color: var(--brand); border-color: var(--brand); }
+/* 小屏收敛探出量：距视口右缘仍留 ~16px，不出横向滚动条 */
+@media (max-width: 560px) { .nav-contact { right: -8px; } }
+/* 宽屏（≥1480px）破格到底：联系我脱离文档流，整颗悬出内容区右缘，
+   🌙 切换按钮顺势补位，右缘正好落在内容对齐线上。
+   几何限制：按钮整颗悬出需要 ~100px 余量，并给滚动条宽度留偏差缓冲
+   （1280 容器居中后 clientW ≥ 1423 才放得下），窄了会顶出屏幕 */
+@media (min-width: 1480px) {
+  .nav-links { position: relative; }
+  .nav-contact {
+    position: absolute; right: auto; margin-left: 0;
+    left: calc(100% + 8px);
+    /* 垂直居中：top/bottom 拉满 + margin auto，中心严格对齐 nav 行（即 🌙 中心），
+       不用 top:50%+margin-top 硬编码（按钮实际高度和估算不符会歪几像素） */
+    top: 0; bottom: 0; height: fit-content; margin-top: auto; margin-bottom: auto;
+  }
+}
+
+/* ── 顶栏下拉（分类 / 工具 / 更多）：两级以内直达任何功能 ── */
+.nav-dd { position: relative; }
+.nav-dd-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 14px; color: var(--ink-2); padding: 6px 10px; border-radius: 8px;
+  background: none; border: 0; cursor: pointer; font-family: inherit; line-height: 1.4;
+}
+.nav-dd-btn svg { transition: transform .18s; }
+.nav-dd-btn:hover { background: var(--brand-soft); color: var(--brand); text-decoration: none; }
+.nav-dd-btn.on { color: var(--brand); font-weight: 600; }
+.nav-dd-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nav-dd-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60;
+  min-width: 250px; padding: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .18);
+  display: grid; gap: 2px;
+}
+/* 悬停桥：补上面板与按钮之间的 8px 视觉间隙，鼠标滑过去不会掉进真空区 */
+.nav-dd-panel::before {
+  content: ''; position: absolute; top: -10px; left: 0; right: 0; height: 10px;
+}
+/* display:grid 会覆盖 hidden 属性的 UA 样式，必须显式关掉 */
+.nav-dd-panel[hidden] { display: none; }
+.nav-dd-wide { min-width: 290px; grid-template-columns: 1fr; }
+.nav-dd-panel a {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px; color: var(--ink-2); font-size: 13.5px;
+}
+.nav-dd-panel a:hover { background: var(--brand-soft); text-decoration: none; }
+.nav-dd-panel a:hover b, .nav-dd-panel a:hover .nd-ico { color: var(--brand); }
+.nav-dd-panel .nd-ico { font-size: 17px; line-height: 1; flex-shrink: 0; }
+.nav-dd-panel .nd-txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.nav-dd-panel .nd-txt b { font-size: 13.5px; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.nav-dd-panel .nd-txt i {
+  font-style: normal; font-size: 11.5px; color: var(--ink-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nav-dd-panel a.nav-dd-more {
+  margin-top: 4px; border-top: 1px dashed var(--line); padding-top: 10px;
+  justify-content: center; color: var(--brand); font-weight: 600;
+}
+/* 小屏：面板脱离按钮锚点，挂到 header 底部做成全宽卡片，避免左右溢出。
+   注意不能用 position:fixed——header 的 backdrop-filter 会改变 fixed 后代的
+   定位基准并产生绘制异常，改用 header（sticky 已定位）作包含块 */
+@media (max-width: 560px) {
+  .nav-dd { position: static; }
+  .nav-dd-panel {
+    position: absolute; top: calc(100% + 8px); left: 12px; right: 12px;
+    min-width: 0;
+  }
+}
 
 /* ── Hero ── */
 .hero { padding: 52px 0 30px; text-align: center; }
@@ -130,7 +256,10 @@ header.site .wrap { display: flex; align-items: center; justify-content: space-b
 }
 
 /* ── 卡片网格 ── */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 14px; }
+.grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+}
 .card {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 18px 18px 16px; box-shadow: var(--shadow); transition: transform .15s, border-color .15s;
@@ -146,6 +275,11 @@ header.site .wrap { display: flex; align-items: center; justify-content: space-b
 /* 固定两列：4 张卡片的版块用，避免 3+1 破行 */
 .grid.grid-2 { grid-template-columns: repeat(2, 1fr); }
 @media (max-width: 640px) { .grid.grid-2 { grid-template-columns: 1fr; } }
+
+/* 固定三列：6 张卡片的版块用，3+3 凑整行 */
+.grid.grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 1100px) { .grid.grid-3 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .grid.grid-3 { grid-template-columns: 1fr; } }
 
 /* 固定四列：全宽 4 卡版块（自研工具），宽屏一行吃满 */
 .grid.grid-4 { grid-template-columns: repeat(4, 1fr); }
@@ -168,7 +302,10 @@ header.site .wrap { display: flex; align-items: center; justify-content: space-b
 
 /* ── 工具落地页（自研计算器） ── */
 .calc-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; }
-.calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.calc-grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
 .field label { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 5px; font-weight: 600; }
 .field input, .field select, .field textarea {
   width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm);
@@ -487,7 +624,10 @@ body.fx .tiltable { will-change: transform; }
 }
 
 /* ── 热榜页 ── */
-.hot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.hot-grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
 .hot-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; }
 .hot-card h2 { margin: 0 0 4px; font-size: 16px; }
 .hot-card .h-src { font-size: 12px; color: var(--ink-3); margin-bottom: 10px; font-family: var(--mono); }
@@ -520,7 +660,6 @@ body.fx .tiltable { will-change: transform; }
 @media (max-width: 1000px) {
   .home-grid { grid-template-columns: 1fr; }
   .sidebar { position: static; }
-  .hot-grid { grid-template-columns: 1fr 1fr; }
   /* hero 单栏：文案居中在上，徽章缩小放下方 */
   .hero.v2 .hero-grid { grid-template-columns: 1fr; gap: 10px; text-align: center; padding-left: 0; }
   .hero.v2 .stats { justify-content: center; }
@@ -541,3 +680,52 @@ body.fx .tiltable { will-change: transform; }
   .stats { gap: 22px; }
   .hot-grid { grid-template-columns: 1fr; }
 }
+
+/* ── 全站老板键：顶栏小按钮，任何页面一键切换正经工作屏 ── */
+.boss-btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  font-size: 15px; padding: 4px 9px; cursor: pointer; margin-left: 2px; line-height: 1.4;
+  transition: transform .15s;
+}
+.boss-btn:hover { transform: scale(1.12); border-color: var(--line-hover); }
+
+/* 老板屏：全屏假 IDE，亮色配色（假装阳光认真的工作环境）。
+   样式必须放全局：假代码由 innerHTML 动态生成，scoped 样式够不着 */
+#boss-screen {
+  position: fixed; inset: 0; z-index: 99999;
+  display: none; flex-direction: column;
+  background: #f6f7f9; color: #24292e;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  user-select: none;
+}
+#boss-screen.on { display: flex; }
+.bk-titlebar {
+  height: 34px; background: #3c4149; color: #ccd2da; font-size: 12px;
+  display: flex; align-items: center; padding: 0 12px; gap: 10px; flex: none;
+}
+.bk-titlebar .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.bk-titlebar .dot.r { background: #ff5f57; } .bk-titlebar .dot.y { background: #febc2e; } .bk-titlebar .dot.g { background: #28c840; }
+.bk-titlebar b { font-weight: 400; margin: 0 auto; transform: translateX(-26px); }
+.bk-main { flex: 1; display: flex; min-height: 0; }
+.bk-side {
+  width: 190px; flex: none; background: #eef0f3; border-right: 1px solid #dde1e6;
+  font-size: 12.5px; padding: 10px 0; overflow: hidden;
+}
+.bk-side h4 { margin: 4px 12px 8px; font-size: 11px; color: #7a828c; font-weight: 600; letter-spacing: .4px; }
+.bk-side div { padding: 3px 12px 3px 22px; white-space: nowrap; }
+.bk-side div.act { background: #dde3ea; color: #1a4fd6; }
+.bk-code { flex: 1; min-width: 0; overflow: hidden; background: #fbfcfd; padding: 14px 0; font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.65; }
+.bk-code pre { margin: 0; padding: 0 18px; white-space: pre-wrap; word-break: break-all; }
+.bk-ln { color: #b4bcc6; display: inline-block; width: 34px; text-align: right; margin-right: 16px; }
+.bk-k { color: #a626a4; } .bk-s { color: #0f8a4d; } .bk-c { color: #9aa4ae; font-style: italic; } .bk-f { color: #4078f2; }
+.bk-cursor { animation: bk-blink .9s steps(1) infinite; }
+@keyframes bk-blink { 50% { opacity: 0 } }
+.bk-status {
+  height: 24px; flex: none; background: #1a4fd6; color: #fff; font-size: 11.5px;
+  display: flex; align-items: center; gap: 16px; padding: 0 14px;
+}
+.bk-status .grow { flex: 1; }
+@media (max-width: 640px) { .bk-side { display: none; } }
+
+/* ── 页脚彩蛋提示：低调一条，猎人不难找 ── */
+.egg-hint { font-size: 12px; color: var(--ink-3); margin-top: 8px; text-align: center; opacity: .8; }

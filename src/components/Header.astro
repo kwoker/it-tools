@@ -1,33 +1,161 @@
 ---
-import { SITE } from '../data/site';
+import { CATEGORIES } from '../data/categories';
+import { toolsByCategory } from '../data/tools';
 
 interface Props {
   current?: string;
 }
 const { current = '' } = Astro.props;
 
-const links = [
-  { href: '/', label: '首页', key: 'home' },
-  { href: '/categories/', label: '分类', key: 'categories' },
-  { href: '/toys/', label: '玩具箱', key: 'toys' },
-  { href: '/search/', label: '🔍 搜索', key: 'search' },
-  { href: '/hot/', label: '热榜', key: 'hot' },
-  { href: '/daily/', label: 'AI 日报', key: 'daily' },
-  { href: '/blog/', label: '博客', key: 'blog' },
-  { href: '/prompts/', label: 'Prompt 库', key: 'prompts' },
-  { href: '/tools/ai-price/', label: 'AI 价格计算器', key: 'tools' },
-  { href: '/about/', label: '关于', key: 'about' },
+/* 自研工具 & 实用页：工具下拉的内容（名字一句定位，不点开也能猜到用途） */
+const TOOL_ITEMS = [
+  { href: '/tools/ai-price/', emoji: '🧮', name: 'AI API 价格对比器', desc: '按 token 用量算月成本' },
+  { href: '/tools/model-prices/', emoji: '💰', name: '模型价格表', desc: '各家 API 单价一页看全' },
+  { href: '/tools/llm-vram/', emoji: '🖥️', name: '显卡选模型', desc: '按显存匹配本地模型' },
+  { href: '/vs/', emoji: '⚔️', name: '工具 VS 对比卡', desc: '毒舌对比图一键生成' },
+  { href: '/vote/', emoji: '🗳️', name: '模型投票墙', desc: '大家都在用哪个 AI' },
+  { href: '/model-picker/', emoji: '🎯', name: '今天用哪个模型', desc: '答三题给你答案' },
+  { href: '/tools/graph/', emoji: '🕸️', name: 'AI 工具依赖图谱', desc: '工具搭配关系一图看懂' },
+  { href: '/prompts/', emoji: '✨', name: 'Prompt 灵感库', desc: '分场景的提示词模板' },
 ];
+
+/* 低频但值得存在的页面：更多下拉 */
+const MORE_ITEMS = [
+  { href: '/toys/', emoji: '🧸', name: '玩具箱', desc: '摸鱼小玩具 · 七件套' },
+  { href: '/changelog/', emoji: '📜', name: '更新日志', desc: '全站功能一览 + 更新记录' },
+  { href: '/hot/', emoji: '🔥', name: '热榜', desc: '中文热榜 + HN/GitHub 自动翻译' },
+  { href: '/daily/', emoji: '📰', name: 'AI 日报', desc: '每天几分钟 AI 大事' },
+  { href: '/blog/', emoji: '📝', name: '博客', desc: '实测与选型长文' },
+  { href: '/about/', emoji: '👋', name: '关于', desc: '收录标准与免责声明' },
+];
+
+/* 顶栏高亮映射：子页面也让所属下拉保持高亮，用户始终知道自己在哪一组 */
+const GROUP_OF: Record<string, string> = {
+  categories: 'categories',
+  tools: 'tools',
+  toys: 'more', hot: 'more', daily: 'more', changelog: 'more', blog: 'more', about: 'more', contact: 'more',
+};
+const activeGroup = GROUP_OF[current] ?? '';
 ---
 
 <header class="site">
   <div class="wrap">
-    <a class="logo" href="/"><span class="prompt">&gt;_</span>码得清 <em>· 选得清</em></a>
+    <div class="head-left">
+      <a class="logo" href="/"><span class="prompt">&gt;_</span>码得清 <em>· 选得清</em></a>
+      <button id="head-search" class="head-search" type="button" aria-label="搜索工具、分类、页面">
+        🔍 搜索…<span class="hs-kbd">Ctrl K</span>
+      </button>
+    </div>
     <nav class="nav-links">
-      {links.map((l) => (
-        <a href={l.href} class={current === l.key ? 'on' : ''}>{l.label}</a>
-      ))}
+      <a href="/" class={current === 'home' ? 'on' : ''}>首页</a>
+
+      <div class="nav-dd" data-dd data-group="categories">
+        <button type="button" class={`nav-dd-btn${activeGroup === 'categories' ? ' on' : ''}`} aria-expanded="false" aria-haspopup="true">
+          分类<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="nav-dd-panel" hidden>
+          {CATEGORIES.map((c) => (
+            <a href={`/category/${c.slug}/`}>
+              <span class="nd-ico">{c.icon}</span>
+              <span class="nd-txt"><b>{c.name}</b><i>{toolsByCategory(c.slug).length} 个收录 · {c.desc.split('，')[0]}</i></span>
+            </a>
+          ))}
+          <a class="nav-dd-more" href="/categories/">全部分类 →</a>
+        </div>
+      </div>
+
+      <div class="nav-dd" data-dd data-group="tools">
+        <button type="button" class={`nav-dd-btn${activeGroup === 'tools' ? ' on' : ''}`} aria-expanded="false" aria-haspopup="true">
+          工具<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="nav-dd-panel nav-dd-wide" hidden>
+          {TOOL_ITEMS.map((t) => (
+            <a href={t.href}>
+              <span class="nd-ico">{t.emoji}</span>
+              <span class="nd-txt"><b>{t.name}</b><i>{t.desc}</i></span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="nav-dd" data-dd data-group="more">
+        <button type="button" class={`nav-dd-btn${activeGroup === 'more' ? ' on' : ''}`} aria-expanded="false" aria-haspopup="true">
+          更多<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="nav-dd-panel" hidden>
+          {MORE_ITEMS.map((t) => (
+            <a href={t.href}>
+              <span class="nd-ico">{t.emoji}</span>
+              <span class="nd-txt"><b>{t.name}</b><i>{t.desc}</i></span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <button id="boss-toggle" class="boss-btn" type="button" title="老板键：假装认真工作（按 B）" aria-label="老板键，一键切换正经工作屏">🕶️</button>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换夜间模式">🌙</button>
+      <a href="/contact/" class:list={['nav-contact', current === 'contact' && 'on']} aria-label="联系我">✉️ 联系我</a>
     </nav>
   </div>
 </header>
+
+<script>
+  // 顶栏下拉：点击开合（触屏），桌面悬停即开；同组互斥，点外部 / Esc 关闭
+  const fineHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  // 任一下拉打开时给 header 临时提升层级：面板是 header 的子元素，出不了它的
+  // 层叠上下文（z-20），会被分类页锚点栏等 z-40 的吸顶元素盖住一块
+  function syncHeaderZ() {
+    const anyOpen = !!document.querySelector('[data-dd] .nav-dd-panel:not([hidden])');
+    document.querySelector('header.site')?.classList.toggle('dd-open', anyOpen);
+  }
+
+  function closeAll(except?: Element | null) {
+    document.querySelectorAll('[data-dd]').forEach((dd) => {
+      if (dd === except) return;
+      const panel = dd.querySelector('.nav-dd-panel') as HTMLElement | null;
+      const btn = dd.querySelector('.nav-dd-btn') as HTMLElement | null;
+      if (panel && !panel.hidden) {
+        panel.hidden = true;
+        btn?.setAttribute('aria-expanded', 'false');
+      }
+    });
+    syncHeaderZ();
+  }
+
+  document.querySelectorAll('[data-dd]').forEach((dd) => {
+    const btn = dd.querySelector('.nav-dd-btn') as HTMLElement;
+    const panel = dd.querySelector('.nav-dd-panel') as HTMLElement;
+    const isOpen = () => !panel.hidden;
+    const set = (open: boolean) => {
+      clearTimeout(hideTimer);
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      syncHeaderZ();
+    };
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+    btn.addEventListener('click', () => {
+      const willOpen = !isOpen();
+      closeAll(dd);
+      set(willOpen);
+    });
+    dd.addEventListener('mouseenter', () => {
+      if (!fineHover) return;
+      clearTimeout(hideTimer); // 从别的下拉/按钮挪回来时，取消待执行的关闭
+      closeAll(dd);
+      set(true);
+    });
+    // 关闭延迟 160ms：给鼠标挪向面板的路径留缓冲，配合悬停桥双保险
+    dd.addEventListener('mouseleave', () => {
+      if (!fineHover) return;
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => set(false), 160);
+    });
+    // 阻止冒泡到 document 的「点外部关闭」
+    dd.addEventListener('click', (e) => e.stopPropagation());
+  });
+
+  document.addEventListener('click', () => closeAll());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+</script>

@@ -11,10 +11,11 @@ import { SITE } from '../../data/site';
   <section class="detail-hero">
     <nav class="crumb"><a href="/">首页</a> / 玩具箱</nav>
     <h1>🧸 玩具箱</h1>
-    <p class="sub">上班摸鱼的正当理由。全部在你浏览器里本地运行——<b>数据不上传，老板看不见</b>。</p>
+    <p class="sub">上班摸鱼的正当理由。全部在你浏览器里本地运行——<b>数据不上传，老板看不见</b>。老板突袭？任何页面按 <span class="kbd">B</span> 或点右上角 🕶️，秒切正经工作屏。</p>
   </section>
 
-  <div class="grid">
+  <h2 class="section-label">核心玩具</h2>
+  <div class="grid grid-3">
     <a class="card" href="/toys/namer/">
       <h3>📛 玄学命名生成器</h3>
       <p>命名是计算机科学两大难题之一，另一个是缓存失效和差一错误。摇一个变量名，正常 / 装 X / 摆烂三种模式。</p>
@@ -45,6 +46,15 @@ import { SITE } from '../../data/site';
       <p>「它就是不行」「点一下就崩了」——输入人话，一键生成复现步骤、期望结果、严重度俱全的正规 Bug Report。</p>
       <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">测试同学看了都点头</span></div>
     </a>
+  </div>
+
+  <h2 class="section-label">还有这些好玩的</h2>
+  <div class="grid grid-4">
+    <a class="card" href="/toys/fireworks/">
+      <h3>🎆 全屏烟花</h3>
+      <p>一秒进入过年模式：自动连放，点击手搓，空格放大礼花。纯浏览器本地渲染，粒子里没有一个字节从服务器来。</p>
+      <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">全屏沉浸</span></div>
+    </a>
     <a class="card" href="/vote/">
       <h3>🗳️ 模型投票墙</h3>
       <p>Claude vs GPT vs Gemini vs DeepSeek，写代码谁更强？选场景投一票，看你的真实使用感受和跑分谁说了算。</p>
@@ -63,11 +73,7 @@ import { SITE } from '../../data/site';
   </div>
 
   <section class="prose" style="margin-top:34px">
-    <h2>隐藏彩蛋</h2>
-    <p>
-      听老程序员说，在任何页面输入 <span class="kbd">↑↑↓↓←→←→BA</span> 会有好事发生。
-      信不信由你，反正 30 条命是够用了。
-    </p>
     <h2>玩具箱持续上新</h2>
-    <p>玩具的设计方向只有一个：程序员日常的一切痛苦，都可以做成玩具。想看什么新玩具，来主站 <a href="https://kwoker.com/" rel="noreferrer">万域笔记</a> 找到我们提需求。</p>  </section>
+    <p>玩具的设计方向只有一个：程序员日常的一切痛苦，都可以做成玩具。想看什么新玩具，来主站 <a href="https://kwoker.com/" rel="noreferrer">万域笔记</a> 找到我们提需求。</p>
+  </section>
 </Base>

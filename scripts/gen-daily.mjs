@@ -109,7 +109,8 @@ if (items.length < 3) {
 }
 
 /* ── 中文化：GitHub Description / HF 标题翻译成中文摘要 ──
-   优先走 BigModel 免费 glm-4-flash（GLM_API_KEY），失败回落规则拼接，保证日报永远出得来。 */
+   三级降级：BigModel glm-4-flash（质量最好，需 GLM_API_KEY）→
+   Google 翻译 gtx（免费无 key，CI 美国节点可达）→ 保留原文（页面中英混排可接受）。 */
 const zhCache = new Map();
 async function zh(text) {
   if (!text) return '';
@@ -137,9 +138,24 @@ async function zh(text) {
       }
     }
   } catch (e) {
-    log(`⚠️ 翻译失败（走规则兜底）：${e?.message ?? e}`);
+    log(`⚠️ GLM 翻译失败（走 gtx 兜底）：${e?.message ?? e}`);
   }
-  if (!out) out = text; // 兜底：保留原文（页面中英文混排可接受）
+  if (!out) {
+    // 兜底 1：Google 翻译 gtx 非官方接口——免费、无 key，CI（美国节点）可达
+    try {
+      const res = await fetch(
+        'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=' + encodeURIComponent(text.slice(0, 400)),
+        { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15000) }
+      );
+      if (res.ok) {
+        const arr = await res.json();
+        out = (arr?.[0] ?? []).map((s) => s?.[0] ?? '').join('').trim();
+      }
+    } catch (e) {
+      log(`⚠️ gtx 翻译失败（保留原文）：${e?.message ?? e}`);
+    }
+  }
+  if (!out) out = text; // 兜底 2：保留原文
   zhCache.set(text, out);
   return out;
 }

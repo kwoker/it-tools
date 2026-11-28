@@ -10,7 +10,8 @@ import { CATEGORIES } from '../data/categories';
 const CMDK_ITEMS = JSON.stringify([
   ...[
     ['首页', '/'], ['分类', '/categories/'], ['搜索', '/search/'], ['玩具箱', '/toys/'],
-    ['热榜', '/hot/'], ['AI 日报', '/daily/'], ['博客', '/blog/'], ['关于', '/about/'],
+    ['全屏烟花', '/toys/fireworks/'], ['老板键（按 B）', '#boss'], ['更新日志', '/changelog/'],
+    ['热榜', '/hot/'], ['AI 日报', '/daily/'], ['博客', '/blog/'], ['关于', '/about/'], ['联系我', '/contact/'],
     ['AI 价格计算器', '/tools/ai-price/'], ['工具 VS 对比卡', '/vs/'], ['显卡选模型', '/tools/llm-vram/'],
       ['Prompt 灵感库', '/prompts/'], ['模型价格表', '/tools/model-prices/'],
       ['模型投票墙', '/vote/'], ['今天用哪个模型', '/model-picker/'], ['AI 工具依赖图谱', '/tools/graph/'],
@@ -172,7 +173,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         });
       }
 
-      // 夜间模式切换
+      // 夜间模式切换：圆形扩散动画（日间从按钮扩大到全屏，夜间从全屏缩回按钮）
+      // View Transitions API，不支持或减弱动效时直接切换
       const tBtn = document.getElementById('theme-toggle');
       function themeIcon() {
         if (!tBtn) return;
@@ -183,10 +185,37 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       if (tBtn) {
         tBtn.addEventListener('click', () => {
           const dark = document.documentElement.dataset.theme === 'dark';
-          if (dark) delete document.documentElement.dataset.theme;
-          else document.documentElement.dataset.theme = 'dark';
-          try { localStorage.setItem('mqdq-theme', dark ? 'light' : 'dark'); } catch {}
-          themeIcon();
+          const apply = () => {
+            if (dark) delete document.documentElement.dataset.theme;
+            else document.documentElement.dataset.theme = 'dark';
+            try { localStorage.setItem('mqdq-theme', dark ? 'light' : 'dark'); } catch {}
+            themeIcon();
+          };
+          const vt = (document as any).startViewTransition;
+          if (reduced || typeof vt !== 'function') { apply(); return; }
+
+          const r = tBtn.getBoundingClientRect();
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const endR = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+          const toDark = !dark;
+          document.documentElement.classList.toggle('vt-shrink', toDark);
+          const t = vt.call(document, apply);
+          t.ready.then(() => {
+            document.documentElement.animate(
+              {
+                clipPath: toDark
+                  ? [`circle(${endR}px at ${x}px ${y}px)`, `circle(0px at ${x}px ${y}px)`]
+                  : [`circle(0px at ${x}px ${y}px)`, `circle(${endR}px at ${x}px ${y}px)`],
+              },
+              {
+                duration: 800, easing: 'cubic-bezier(.4,.1,.2,1)',
+                pseudoElement: toDark ? '::view-transition-old(root)' : '::view-transition-new(root)',
+              }
+            );
+          });
+          Promise.resolve(t.finished).catch(() => {}).finally(() => {
+            document.documentElement.classList.remove('vt-shrink');
+          });
         });
         themeIcon();
       }
@@ -197,6 +226,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a',
       ];
       let pos = 0;
+      let seqAt = 0; // 最近一次彩蛋序列推进的时刻，老板键靠它判断「正在搓彩蛋」
       const COLORS = ['#1f6f54', '#f5a623', '#e05656', '#4a90d9', '#9b59b6', '#2ecc71'];
 
       function showToast(text: string) {
@@ -222,13 +252,117 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         }
       }
 
+      // ── 老板屏：全屏假 IDE。和彩蛋共用上面同一个键盘监听器，先后确定，互不抢键 ──
+      const bkScreen = document.getElementById('boss-screen')!;
+      const bkCodeEl = document.getElementById('bk-code-pre')!;
+      const K = (s: string) => `<span class="bk-k">${s}</span>`;
+      const CC = (s: string) => `<span class="bk-c">${s}</span>`;
+      const S = (s: string) => `<span class="bk-s">${s}</span>`;
+      const F = (s: string) => `<span class="bk-f">${s}</span>`;
+      // 每行：纯文本（用来数打字进度）+ 带着色的 HTML
+      const LINES: { plain: string; html: string }[] = [
+        { plain: '#!/usr/bin/env python3', html: CC('#!/usr/bin/env python3') },
+        { plain: '# deploy.py — 生产环境发布流程（认真脸）', html: CC('# deploy.py — 生产环境发布流程（认真脸）') },
+        { plain: 'import subprocess, sys', html: `${K('import')} subprocess, sys` },
+        { plain: '', html: '' },
+        { plain: 'def healthcheck(env="prod"):', html: `${K('def')} ${F('healthcheck')}(env=${S('"prod"')}):` },
+        { plain: '    """上线前后各跑一遍，谁劝都不听。"""', html: '    ' + CC('"""上线前后各跑一遍，谁劝都不听。"""') },
+        { plain: '    ok = subprocess.run(["curl", "-sf",', html: `    ok = subprocess.run([${S('"curl"')}, ${S('"-sf"')},` },
+        { plain: '        f"https://api.{env}.example.com/health"])', html: '        f' + S('"https://api.{env}.example.com/health"') + '])' },
+        { plain: '    return ok.returncode == 0', html: `    ${K('return')} ok.returncode == 0` },
+        { plain: '', html: '' },
+        { plain: 'def release(tag):', html: `${K('def')} ${F('release')}(tag):` },
+        { plain: '    print(f"[deploy] releasing {tag} ...")', html: `    ${F('print')}(f${S('"[deploy] releasing {tag} ..."')})` },
+        { plain: '    subprocess.run(["git", "push", "origin", tag])', html: '    subprocess.run([' + S('"git"') + ', ' + S('"push"') + ', ' + S('"origin"') + ', tag])' },
+        { plain: '    return healthcheck() or sys.exit(1)', html: `    ${K('return')} ${F('healthcheck')}() ${K('or')} sys.exit(1)` },
+        { plain: '', html: '' },
+        { plain: 'if __name__ == "__main__":', html: `${K('if')} __name__ == ${S('"__main__"')}:` },
+        { plain: '    release("v2026.11.28")  # 今天也稳如老狗', html: '    ' + F('release') + '(' + S('"v2026.11.28"') + ')  ' + CC('# 今天也稳如老狗') },
+      ];
+
+      const bkRealTitle = document.title;
+      const BK_TOTAL = LINES.reduce((a, l) => a + l.plain.length + 1, 0);
+      let bkTyping = 0;      // 已打出的字符数（跨行累计）
+      let bkTypeTimer: ReturnType<typeof setInterval> | undefined;
+      let bkCursorTimer: ReturnType<typeof setInterval> | undefined;
+      let bkCursorOn = false;
+      let bossOn = false;
+
+      function bkRender() {
+        let left = bkTyping;
+        let out = '';
+        let complete = true;
+        for (let i = 0; i < LINES.length; i++) {
+          const ln = LINES[i]!;
+          const lineNo = `<span class="bk-ln">${i + 1}</span>`;
+          if (left <= 0) {
+            out += lineNo + '\n';
+            complete = false;
+            continue;
+          }
+          if (left >= ln.plain.length + 1) {
+            out += lineNo + ln.html + '\n';
+            left -= ln.plain.length + 1;
+          } else {
+            // 打到一半：截纯文本，末尾自带打字光标感
+            out += lineNo + ln.plain.slice(0, Math.max(0, left)) + '▌\n';
+            left = 0;
+            complete = false;
+          }
+        }
+        bkCodeEl.innerHTML = complete && bkCursorOn ? out + CC('▌') : out;
+      }
+
+      function bkStartTyping() {
+        clearInterval(bkTypeTimer); clearInterval(bkCursorTimer);
+        bkTyping = 0; bkCursorOn = false;
+        bkRender();
+        bkTypeTimer = setInterval(() => {
+          bkTyping = Math.min(BK_TOTAL, bkTyping + 2 + Math.floor(Math.random() * 3));
+          bkRender();
+          if (bkTyping >= BK_TOTAL) {
+            clearInterval(bkTypeTimer);
+            bkCursorTimer = setInterval(() => { bkCursorOn = !bkCursorOn; bkRender(); }, 530);
+          }
+        }, 34);
+      }
+
+      function toggleBoss(on: boolean) {
+        bossOn = on;
+        bkScreen.classList.toggle('on', on);
+        document.title = on ? 'deploy.py - my-prod-runbook - Visual Studio Code' : bkRealTitle;
+        // 挂在根元素上给其他页面脚本让路：老板屏开着时 Esc 先归老板屏（如烟花页）
+        if (on) document.documentElement.dataset.boss = 'on';
+        else delete document.documentElement.dataset.boss;
+        if (on) bkStartTyping();
+        else { clearInterval(bkTypeTimer); clearInterval(bkCursorTimer); }
+      }
+
+      (window as any).__toggleBoss = () => toggleBoss(!bossOn);
+      document.getElementById('boss-toggle')?.addEventListener('click', () => toggleBoss(!bossOn));
+
       window.addEventListener('keydown', (e) => {
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        const now = Date.now();
+        // 方向键（搓彩蛋必然从 ↑↑ 开始，身边总有方向键）或序列还在推进（含按到 B 的
+        // 那一下）都算「彩蛋进行中」，老板键靠它让路——序列搓歪了也拦得住
+        if (key.startsWith('Arrow') || pos > 0) seqAt = now;
         pos = key === CODE[pos] ? pos + 1 : key === CODE[0] ? 1 : 0;
         if (pos === CODE.length) {
           pos = 0;
           confetti();
           showToast('🎉 彩蛋触发：工具选得清，头发掉得明。30 条命已到账，请查收。');
+          return;
+        }
+        // 输入框聚焦不劫持键盘：计算器、生成器里照常打字（彩蛋计数不受影响）
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        // 老板键让路：1.2s 内搓过方向键就当在搓彩蛋（无论序列对没对齐），B 不切屏；
+        // 切回不受限，老板屏开着时 B 随时能回来
+        if (key === 'b' && !bossOn && now - seqAt < 1200) return;
+        if (key === 'b' || (bossOn && key === 'Escape')) {
+          e.preventDefault();
+          toggleBoss(!bossOn);
         }
       });
 
@@ -259,10 +393,20 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         let visible: typeof ITEMS = [];
         let sel = 0;
 
+        // 模糊匹配：子串命中优先；长度≥2 时按子序列兜底（容忍跳字/错字）
+        function subseq(t: string, s: string) {
+          let i = 0;
+          for (const ch of t) { if (ch === s[i]) i++; if (i === s.length) return true; }
+          return false;
+        }
+
         function render(q: string) {
           const s = q.trim().toLowerCase();
           visible = s
-            ? ITEMS.filter((it) => (it.n + ' ' + (it.d ?? '')).toLowerCase().includes(s)).slice(0, 12)
+            ? ITEMS.filter((it) => {
+                const hay = (it.n + ' ' + (it.d ?? '')).toLowerCase();
+                return hay.includes(s) || (s.length >= 2 && subseq(it.n.toLowerCase(), s));
+              }).slice(0, 12)
             : ITEMS.slice(0, 12);
           sel = 0;
           list.innerHTML =
@@ -293,6 +437,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         }
         function go(u: string) {
           close();
+          if (u === '#boss') { (window as any).__toggleBoss?.(); return; }
           location.href = u;
         }
 
@@ -321,8 +466,36 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
           }
         });
         (kEl.querySelector('.cmdk-backdrop') as HTMLElement).addEventListener('click', close);
+        // 头部搜索按钮：就地打开面板（不再跳转 /search/），Ctrl+K 行为一致
+        (window as any).__openCmdk = open;
+        document.getElementById('head-search')?.addEventListener('click', () => open());
         render('');
       }
     </script>
+
+    <!-- 老板屏：全屏假 IDE。全站可用——按 B / 点右上角 🕶️ 切入，Esc 或再按 B 切回 -->
+    <div id="boss-screen" aria-hidden="true">
+      <div class="bk-titlebar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <b>deploy.py - my-prod-runbook - Visual Studio Code</b>
+      </div>
+      <div class="bk-main">
+        <div class="bk-side">
+          <h4>EXPLORER</h4>
+          <div>📁 my-prod-runbook</div>
+          <div class="act">🐍 deploy.py</div>
+          <div>🐍 healthcheck.py</div>
+          <div>📄 runbook.md</div>
+          <div>📄 oncall.md</div>
+          <div>📄 postmortem.md</div>
+        </div>
+        <div class="bk-code"><pre id="bk-code-pre"></pre></div>
+      </div>
+      <div class="bk-status">
+        <span>⎇ main*</span><span>✓ 0 Errors</span>
+        <span class="grow"></span>
+        <span>Ln 18, Col 42</span><span>UTF-8</span><span>Python 3.12</span>
+      </div>
+    </div>
   </body>
 </html>

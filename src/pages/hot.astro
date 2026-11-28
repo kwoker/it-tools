@@ -2,8 +2,8 @@
 import Base from '../layouts/Base.astro';
 import { SITE } from '../data/site';
 
-const title = `码农热点雷达 · HN / GitHub / V2EX 一屏看完 | ${SITE.name}`;
-const description = '打开页面实时抓取 Hacker News 热帖、GitHub 今日新星、V2EX 热帖，客户端直连零后端，摸鱼资讯一站看完。';
+const title = `码农热点雷达 · 中文热榜 + HN/GitHub/V2EX 一屏看完 | ${SITE.name}`;
+const description = '打开页面实时抓取：掘金热榜、IT之家热点（中文直供），Hacker News、GitHub 新星标题自动翻译，V2EX 热帖直连。客户端抓取零后端，摸鱼资讯一站看完。';
 const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
 ---
 
@@ -12,21 +12,33 @@ const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
     <nav class="crumb"><a href="/">首页</a> / 热点雷达</nav>
     <h1>📡 码农热点雷达</h1>
     <p class="sub">
-      打开页面才抓取，客户端直连官方接口，<b>本站服务器从头到尾没参与</b>。
-      某个榜挂了就刷新一下，或者权当它摸鱼去了。
+      中文热榜直供，英文榜标题<b>自动翻译成中文</b>（鼠标悬停看原文）。打开页面才抓取，
+      <b>本站服务器从头到尾没参与</b>。某个榜挂了就刷新一下，或者权当它摸鱼去了。
     </p>
   </section>
 
   <div class="hot-grid">
+    <div class="hot-card" id="juejin-card" style="display:none">
+      <h2>🔥 掘金热榜</h2>
+      <p class="h-src">juejin.cn · 经本站 Worker 代理</p>
+      <div id="juejin-box"><p class="hot-status">正在抓取…</p></div>
+    </div>
+
+    <div class="hot-card" id="ithome-card" style="display:none">
+      <h2>🐝 IT之家热点</h2>
+      <p class="h-src">ithome.com · 经本站 Worker 代理</p>
+      <div id="ithome-box"><p class="hot-status">正在抓取…</p></div>
+    </div>
+
     <div class="hot-card">
       <h2>🟠 Hacker News 热帖</h2>
-      <p class="h-src">hacker-news.firebaseio.com · 实时</p>
+      <p class="h-src">hacker-news.firebaseio.com · 标题自动翻译</p>
       <div id="hn-box"><p class="hot-status">正在抓取…</p></div>
     </div>
 
     <div class="hot-card">
       <h2>🐙 GitHub 今日新星</h2>
-      <p class="h-src">api.github.com · 近 7 天新仓库按星排序</p>
+      <p class="h-src">api.github.com · 近 7 天新仓库按星排序 · 简介自动翻译</p>
       <div id="gh-box"><p class="hot-status">正在抓取…</p></div>
     </div>
 
@@ -38,13 +50,18 @@ const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
   </div>
 
   <section class="prose" style="margin-top:36px">
-    <h2>为什么是这三个榜</h2>
+    <h2>为什么是这五个榜</h2>
     <ul>
-      <li><b>Hacker News</b>：英文技术圈的「今天发生了什么」，前瞻性强，摸鱼时刷五分钟就够了。</li>
-      <li><b>GitHub 新星</b>：近 7 天创建、星数涨最快的仓库——新玩具都从这里冒出来，早知道早玩。</li>
-      <li><b>V2EX</b>：中文程序员社区的烟火气，行业风向和职场段子都在这。</li>
+      <li><b>掘金热榜</b>：中文技术社区正在热聊的文章，正文就是中文，读起来零负担。</li>
+      <li><b>IT之家热点</b>：中文数码科技圈的大事，行业风向标，评论区比正文还精彩。</li>
+      <li><b>Hacker News</b>：英文技术圈的「今天发生了什么」，前瞻性强——标题自动翻译，悬停看原文。</li>
+      <li><b>GitHub 新星</b>：近 7 天创建、星数涨最快的仓库——新玩具都从这里冒出来，简介自动翻译。</li>
+      <li><b>V2EX</b>：中文程序员社区的烟火气，职场段子和技术争论都在这。</li>
     </ul>
-    <p style="font-size:13px;color:var(--ink-3)">注：三个榜均在你的浏览器里直接请求官方公开 API；V2EX 接口偶尔限流或跨域失败，挂了就当它不存在。</p>
+    <p style="font-size:13px;color:var(--ink-3)">
+      注：掘金 / IT之家接口没有跨域头，经<b>本站 Cloudflare Worker 代理</b>（主线路访问时自动切到 it-cf.kwoker.com）；
+      HN / GitHub / V2EX 仍是你的浏览器直连官方公开 API。英文内容的翻译依次尝试：Worker 翻译接口 → Google 翻译直连 → 保留英文原文。
+    </p>
   </section>
 </Base>
 
@@ -55,12 +72,91 @@ const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
     try { return url ? new URL(url).hostname.replace('www.', '') : fallback; } catch { return fallback; }
   }
 
-  function renderItem(title: string, url: string, meta: string): string {
-    return `<a class="hot-item" href="${esc(url)}" target="_blank" rel="noreferrer">
-      <div class="hi-title">${esc(title)}</div><div class="hi-meta">${meta}</div></a>`;
+  // data-t 标记待翻译元素：先按原文渲染，译文回来原位替换，悬停 title 永远是原文。
+  // noZt（标题不翻译）：GitHub 仓库名是专有名词，翻译反而看不懂，只译简介
+  function renderItem(title: string, url: string, meta: string, opts?: { tip?: string; noZt?: boolean }): string {
+    const tipAttr = opts?.tip ? ` title="${esc(opts.tip)}"` : '';
+    const titleAttr = opts?.noZt ? '' : ` data-t="${esc(title)}"`;
+    return `<a class="hot-item" href="${esc(url)}" target="_blank" rel="noreferrer"${tipAttr}>
+      <div class="hi-title"${titleAttr}>${esc(title)}</div><div class="hi-meta">${meta}</div></a>`;
   }
 
-  // ── Hacker News ──
+  /* ── Worker API：同源优先（CF 线自带接口），主线路回退 it-cf.kwoker.com ── */
+  const WORKER_BASES = ['', 'https://it-cf.kwoker.com'];
+  async function apiGet(path: string): Promise<any | null> {
+    for (const base of WORKER_BASES) {
+      try {
+        const r = await fetch(base + path, { signal: AbortSignal.timeout(7000) });
+        if (r.ok) return await r.json();
+      } catch { /* 换下一级 */ }
+    }
+    return null;
+  }
+
+  /* ── 翻译：Worker 接口 → gtx 直连 → 原文。三级降级，永不阻塞渲染 ── */
+  const isZh = (s: string) => /[一-鿿]/.test(s);
+  let gtxActive = 0;               // gtx 直连并发上限（对免费接口客气点）
+  const gtxQueue: (() => void)[] = [];
+  async function gtxSlot() {
+    if (gtxActive < 3) { gtxActive++; return; }
+    await new Promise<void>((res) => gtxQueue.push(res));
+    gtxActive++;
+  }
+  function gtxFree() { gtxActive--; gtxQueue.shift()?.(); }
+
+  async function t(text: string): Promise<string> {
+    if (!text || isZh(text)) return text;
+    const key = 'mqdq-t:' + text;
+    try {
+      const c = sessionStorage.getItem(key);
+      if (c !== null) return c === '\u0000' ? text : c; // \u0000 记录「翻译失败」，会话内不再重试
+    } catch { /* 无痕模式个别浏览器禁 sessionStorage，忽略 */ }
+
+    let out = '';
+    const viaWorker = await apiGet('/api/t?q=' + encodeURIComponent(text.slice(0, 400)));
+    if (viaWorker?.t) out = String(viaWorker.t);
+    if (!out) {
+      try {
+        await gtxSlot();
+        const r = await fetch(
+          'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=' + encodeURIComponent(text.slice(0, 400)),
+          { signal: AbortSignal.timeout(7000) }
+        );
+        const arr = await r.json();
+        out = (arr?.[0] ?? []).map((s: any) => s?.[0] ?? '').join('').trim();
+      } catch { /* 保留英文 */ } finally { gtxFree(); }
+    }
+    try { sessionStorage.setItem(key, out || '\u0000'); } catch {}
+    return out || text;
+  }
+
+  // 渲染完成后批量翻译：标题原位替换成中文（原文留在悬停提示里）
+  async function translateBox(box: HTMLElement) {
+    const els = Array.from(box.querySelectorAll<HTMLElement>('[data-t]'));
+    await Promise.all(els.map(async (el) => {
+      const orig = el.dataset.t!;
+      const zh = await t(orig);
+      if (zh && zh !== orig) el.textContent = zh;
+      el.removeAttribute('data-t');
+    }));
+  }
+
+  // ── 掘金 / IT之家：Worker 代理的中文榜，挂了整卡隐藏 ──
+  async function cnBoard(cardId: string, boxId: string, path: string) {
+    const card = document.getElementById(cardId)!;
+    const box = document.getElementById(boxId)!;
+    const data = await apiGet(path);
+    const items = data?.items;
+    if (!items?.length) return; // 保持隐藏：接口只在 CF 线可用，主线路不可达时安静让位
+    box.innerHTML = items.map((it: any) =>
+      renderItem(it.title, it.url, esc(it.meta ?? ''))
+    ).join('');
+    card.style.display = '';
+  }
+  cnBoard('juejin-card', 'juejin-box', '/api/hot/juejin');
+  cnBoard('ithome-card', 'ithome-box', '/api/hot/ithome');
+
+  // ── Hacker News：标题自动翻译 ──
   (async () => {
     const box = document.getElementById('hn-box')!;
     try {
@@ -74,15 +170,17 @@ const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
         renderItem(
           it.title || '(无题)',
           it.url || `https://news.ycombinator.com/item?id=${it.id}`,
-          `<b>▲ ${it.score ?? 0}</b> · ${it.descendants ?? 0} 评论 · ${hostOf(it.url, 'news.ycombinator.com')}`
+          `<b>▲ ${it.score ?? 0}</b> · ${it.descendants ?? 0} 评论 · ${hostOf(it.url, 'news.ycombinator.com')}`,
+          { tip: it.title }
         )
       ).join('');
+      translateBox(box);
     } catch {
       box.innerHTML = '<p class="hot-status">抓取失败：HN 的服务器可能去摸鱼了，刷新试试。</p>';
     }
   })();
 
-  // ── GitHub 近 7 天新星 ──
+  // ── GitHub 近 7 天新星：仓库出名保留，简介自动翻译 ──
   (async () => {
     const box = document.getElementById('gh-box')!;
     const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
@@ -96,9 +194,13 @@ const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
         renderItem(
           `${repo.full_name}`,
           repo.html_url,
-          `<b>★ ${repo.stargazers_count}</b> · ${repo.description ? esc(String(repo.description).slice(0, 60)) : '（作者没写简介，和你的 README 一样）'}`
+          `<b>★ ${repo.stargazers_count}</b> · ${repo.description
+            ? `<span data-t="${esc(String(repo.description).slice(0, 100))}">${esc(String(repo.description).slice(0, 60))}</span>`
+            : '（作者没写简介，和你的 README 一样）'}`,
+          { noZt: true }
         )
       ).join('') || '<p class="hot-status">GitHub 说这周没有新星，不可能，绝对是你网的问题。</p>';
+      translateBox(box);
     } catch {
       box.innerHTML = '<p class="hot-status">抓取失败：GitHub API 未认证每小时限 60 次，超了就歇一小时再来。</p>';
     }

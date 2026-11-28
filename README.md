@@ -4,8 +4,8 @@
 
 对标形态：itbanana.com，差异化：
 - **每条收录都有「选得清」详情页**（是什么 / 解决什么 / 适合谁 / 同类对比 / 🌶️ 毒舌点评）
-- **玩具箱**：玄学命名器、摆烂 commit 生成器、精神状态自测、摸鱼账本、黑话翻译器——程序员梗人格
-- **实时热点雷达**：HN / GitHub 新星 / V2EX 客户端直连抓取，零后端
+- **玩具箱**：玄学命名器、摆烂 commit 生成器、精神状态自测、摸鱼账本、黑话翻译器、Bug 报告翻译器、全屏烟花——程序员梗人格；老板键内建全站：顶栏 🕶️ 或按 B 一键切换正经工作屏
+- **实时热点雷达**：掘金 / IT之家（Worker 代理中文直供）+ HN / GitHub 新星（标题简介自动翻译）/ V2EX 直连，五榜一屏，零后端
 
 ## 技术栈
 
@@ -36,13 +36,15 @@ src/
 │   ├── categories/      全部分类
 │   ├── category/[slug]/ 分类页（带过滤搜索）
 │   ├── tool/[slug]/     收录详情页（长尾 SEO + JSON-LD）
-│   ├── toys/            玩具箱（namer/commit/mood/salary/buzzword）
-│   ├── hot.astro        码农热点雷达（HN/GitHub/V2EX 实时）
+│   ├── toys/            玩具箱（namer/commit/mood/salary/buzzword/bugreport/fireworks）
+│   ├── hot.astro        码农热点雷达（掘金/IT之家 Worker 代理 + HN/GitHub 翻译 + V2EX）
+│   ├── daily.astro      AI 日报（CI 每天 6 点生成，中文标题）
+│   ├── changelog.astro  更新日志（全站功能一览 + 更新记录）
 │   ├── tools/ai-price.astro  AI API 价格对比器
 │   ├── blog/            博客（阅读时长 + 相关文章）
 │   ├── about.astro      关于/收录标准
 │   └── feed.xml.js      RSS
-├── layouts/Base.astro   全局骨架 + 隐藏彩蛋（↑↑↓↓←→←→BA 撒花）
+├── layouts/Base.astro   全局骨架 + 隐藏彩蛋（↑↑↓↓←→←→BA 撒花）+ 全站老板键（B / 顶栏 🕶️ → 全屏假 IDE）
 └── components/          Header（毛玻璃）/ Footer（小剧场随机吐槽）/ ToolCard
 ```
 

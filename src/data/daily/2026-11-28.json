@@ -8,98 +8,106 @@
       "url": "https://janlukas.blog/posts/ai-self-hosting",
       "source": "HN",
       "meta": "▲1110 · 510评",
-      "summary": ""
+      "summary": "",
+      "zh": "人工智能再次让自托管变得有趣"
     },
     {
       "title": "Group chat where your AI talks behind your back",
       "url": "https://construct22.com/",
       "source": "HN",
       "meta": "▲697 · 288评",
-      "summary": ""
+      "summary": "",
+      "zh": "群聊，你的人工智能在背后对你说话"
     },
     {
       "title": "I'm Scared of AI",
       "url": "https://thesoapbox.email/archive/3",
       "source": "HN",
       "meta": "▲209 · 244评",
-      "summary": ""
+      "summary": "",
+      "zh": "我害怕人工智能"
     },
     {
       "title": "Woman evicted after landlord's AI assistant told her she could delay rent",
       "url": "https://drmahfouz.substack.com/p/woman-evicted-after-landlords-ai",
       "source": "HN",
       "meta": "▲139 · 112评",
-      "summary": ""
+      "summary": "",
+      "zh": "房东的 AI 助理让她可以推迟租金，结果这名女子被驱逐"
     },
     {
       "title": "AI on brink of making online security useless, mathematicians fear",
       "url": "https://www.thetimes.com/uk/technology-uk/article/ai-making-online-security-useless-smr73d3n8",
       "source": "HN",
       "meta": "▲118 · 156评",
-      "summary": "https:&#x2F;&#x2F;archive.ph&#x2F;4hRp8"
+      "summary": "",
+      "zh": "数学家担心 AI 即将让网络安全形同虚设"
     },
     {
       "title": "AI agents now control part of DeepMind's compute for Gemini experiments",
       "url": "https://the-decoder.com/ai-agents-now-control-part-of-deepminds-compute-for-gemini-experiments-but-recursive-self-improvement-remains-distant/",
       "source": "HN",
       "meta": "▲56 · 28评",
-      "summary": ""
+      "summary": "",
+      "zh": "AI 智能体已接管 DeepMind 部分 Gemini 实验算力"
     },
     {
       "title": "Prospero: Bloat-free, native AI coding harness with ImGui",
       "url": "https://github.com/skeeto/prospero",
       "source": "HN",
       "meta": "▲51 · 14评",
-      "summary": ""
+      "summary": "",
+      "zh": "Prospero：用 ImGui 打造的无臃肿原生 AI 编码工具"
     },
     {
       "title": "Top-cited AI scientists at four US companies compared",
       "url": "https://topcitedscientists.com/figures/ai-at-four-us-companies/",
       "source": "HN",
       "meta": "▲44 · 25评",
-      "summary": ""
+      "summary": "",
+      "zh": "四家美国公司高引用 AI 科学家对比"
     },
     {
       "title": "thebodytheory01-commits/final-round-ai-desktop ⭐116",
       "url": "https://github.com/thebodytheory01-commits/final-round-ai-desktop",
       "source": "GitHub",
       "meta": "⭐116 · HTML",
-      "summary": "Final Round AI Desktop: Real-Time Interview Coaching, Speech Transcription, and Response Suggestions"
+      "summary": "Final Round AI 桌面版：实时面试辅导、语音转录与回答建议"
     },
     {
       "title": "thinkingmachines/Inkling-2-Mini",
       "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
       "source": "HF",
       "meta": "⬇️155,741 · ❤️6498",
-      "summary": "image-text-to-text"
+      "summary": "图文多模态"
     },
     {
       "title": "unsloth/Inkling-2-Mini-GGUF",
       "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
       "source": "HF",
       "meta": "⬇️3,302,340 · ❤️1621",
-      "summary": "image-text-to-text · 基座 thinkingmachines/Inkling-2-Mini · 基座 quantized:thinkingmachines/Inkling-2-Mini"
+      "summary": "图文多模态 · 基座 thinkingmachines/Inkling-2-Mini · 量化版"
     },
     {
       "title": "SulphurAI/Sulphur-3",
       "url": "https://huggingface.co/SulphurAI/Sulphur-3",
       "source": "HF",
       "meta": "⬇️539,421 · ❤️1383",
-      "summary": " · 基座 MiniMaxAI/MiniMax-H3 · 基座 finetune:MiniMaxAI/MiniMax-H3"
+      "summary": "基座 MiniMaxAI/MiniMax-H3 · 微调版"
     },
     {
       "title": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
       "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
       "source": "HF",
       "meta": "⬇️382,546 · ❤️649",
-      "summary": "text-generation · 基座 Qwen/Qwen3.8-27B · 基座 quantized:Qwen/Qwen3.8-27B"
+      "summary": "文本生成 · 基座 Qwen/Qwen3.8-27B · 量化版"
     },
     {
       "title": "AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
       "url": "https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
       "source": "HF",
       "meta": "⬇️1,059,763 · ❤️1047",
-      "summary": "image-text-to-text · 基座 thinkingmachines/Inkling-2-Mini · 基座 adapter:thinkingmachines/Inkling-2-Mini"
+      "summary": "图文多模态 · 基座 thinkingmachines/Inkling-2-Mini · 无审查适配器"
     }
   ]
 }
