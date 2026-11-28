@@ -23,7 +23,7 @@ const description =
       {PROMPT_SCENES.map((s) => <button class="prompt-tab" data-scene={s}>{s}</button>)}
     </nav>
 
-    <div id="prompt-list" style="display:grid;gap:14px">
+    <div id="prompt-list" class="prompt-grid">
       {PROMPTS.map((p) => (
         <article class="prompt-item" data-scene={p.scene}>
           <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -85,6 +85,11 @@ const description =
 </script>
 
 <style>
+  .prompt-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+  @media (max-width: 720px) { .prompt-grid { grid-template-columns: 1fr; } }
   .prompt-tab {
     padding: 6px 16px; border: 1px solid var(--line); border-radius: 20px;
     background: var(--surface); color: var(--ink-2); font-size: 13.5px;

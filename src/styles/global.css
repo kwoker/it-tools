@@ -59,7 +59,7 @@ html[data-theme="dark"] { color-scheme: dark; }
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; }
 img { max-width: 100%; }
-.wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 0 24px; }
 main.wrap { flex: 1; }
 
 /* ── 顶部 ── */

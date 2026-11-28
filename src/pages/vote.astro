@@ -32,7 +32,7 @@ const SCENES = [
   </section>
 
   <div class="calc-panel">
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px">
+    <div class="vote-tabs">
       {SCENES.map((s, i) => (
         <button class="vote-tab" data-scene={s.id} type="button">
           <b>{s.name}</b>
@@ -41,7 +41,7 @@ const SCENES = [
       ))}
     </div>
 
-    <div id="vote-options" style="display:grid;gap:10px;margin-bottom:28px">
+    <div id="vote-options" class="vote-options">
       {MODELS.map((m) => (
         <button class="vote-btn" data-model={m.id} type="button">
           <span style="font-size:20px;margin-right:10px">{m.emoji}</span>
@@ -138,12 +138,17 @@ const SCENES = [
 </script>
 
 <style>
+  .vote-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
   .vote-tab {
     padding: 10px 18px; border: 1px solid var(--line); border-radius: 8px;
     background: var(--surface); cursor: pointer; text-align: left; transition: all .15s;
     min-width: 140px;
   }
   .vote-tab.on { border-color: var(--brand); background: var(--brand-soft); }
+  .vote-options {
+    display: grid; gap: 10px; margin-bottom: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
   .vote-btn {
     display: flex; align-items: center; padding: 14px 18px;
     border: 1px solid var(--line); border-radius: 8px;
