@@ -1,0 +1,44 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建
+        run: npm run build
+
+      - name: 部署到阿里云（重启 nginx 容器防 inode 失效）
+        env:
+          SSH_KEY: ${{ secrets.ALIYUN_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/kwoker_aliyun
+          chmod 600 ~/.ssh/kwoker_aliyun
+          ssh-keyscan -H 39.107.221.123 >> ~/.ssh/known_hosts 2>/dev/null
+          tar -czf /tmp/it-tools-deploy.tar.gz -C dist . -C .. nginx.conf
+          scp -i ~/.ssh/kwoker_aliyun -o BatchMode=yes /tmp/it-tools-deploy.tar.gz root@39.107.221.123:/tmp/
+          ssh -i ~/.ssh/kwoker_aliyun -o BatchMode=yes root@39.107.221.123 \
+            'rm -rf /var/www/it-tools && mkdir -p /var/www/it-tools && tar -xzf /tmp/it-tools-deploy.tar.gz -C /var/www/it-tools && chmod -R a+rX /var/www/it-tools && rm /tmp/it-tools-deploy.tar.gz && docker restart it-tools-nginx'
+          echo "✅ 阿里云主线部署完成"
+
+      - name: 部署 CF Workers 备份线
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy

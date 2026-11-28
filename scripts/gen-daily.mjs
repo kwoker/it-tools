@@ -107,6 +107,52 @@ if (items.length < 3) {
   process.exit(1);
 }
 
+/* ── 中文化：GitHub Description / HF 标题翻译成中文摘要 ──
+   优先走 BigModel 免费 glm-4-flash（GLM_API_KEY），失败回落规则拼接，保证日报永远出得来。 */
+const zhCache = new Map();
+async function zh(text) {
+  if (!text) return '';
+  if (zhCache.has(text)) return zhCache.get(text);
+  let out = '';
+  try {
+    const key = process.env.GLM_API_KEY;
+    if (key) {
+      const res = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: 'glm-4-flash',
+          messages: [
+            { role: 'system', content: '你是科技资讯编辑。把英文内容译成一句简体中文摘要（40 字内），保留专有名词，只输出译文。' },
+            { role: 'user', content: text.slice(0, 300) },
+          ],
+          temperature: 0.2,
+        }),
+        signal: AbortSignal.timeout(25000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        out = (data.choices?.[0]?.message?.content ?? '').trim();
+      }
+    }
+  } catch (e) {
+    log(`⚠️ 翻译失败（走规则兜底）：${e?.message ?? e}`);
+  }
+  if (!out) out = text; // 兜底：保留原文（页面中英文混排可接受）
+  zhCache.set(text, out);
+  return out;
+}
+
+/* GitHub 描述翻译 + HF 模型名生成中文一行 */
+for (const it of items) {
+  if (it.source === 'GitHub' && it.summary) it.summary = await zh(it.summary);
+  if (it.source === 'HF') {
+    const modelName = it.title;
+    it.title = await zh(`AI model release: ${modelName} — ${it.summary}`);
+    it.meta = `${modelName} · ${it.meta}`; // 原模型名挪到 meta 里保留可搜索性
+  }
+}
+
 /* 摘要去重（同一 URL 只留一条） */
 const seen = new Set();
 const dedup = items.filter((i) => (seen.has(i.url) ? false : (seen.add(i.url), true)));
