@@ -14,6 +14,8 @@ const featured = ['deepseek', 'claude', 'kimi', 'everything', 'regex101', 'tinyp
   .map((s) => TOOLS.find((t) => t.slug === s)!)
   .filter(Boolean);
 const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// 今日好站候选池：全部收录（构建期注入，客户端按日期挑一个，长尾详情页也有曝光）
+const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/${t.slug}/` }));
 ---
 
 <Base title={`${SITE.name} · IT 工具导航与实测 | 每个工具，选得清`} nav="home">
@@ -116,6 +118,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
           </div>
           <a class="visit-btn d-go" id="daily-link" href="#">看看</a>
         </div>
+        <script is:inline type="application/json" id="daily-pool" set:html={JSON.stringify(dailyPool)} />
       </section>
 
       <h2 class="section-label">玩具箱 · 摸鱼的正当理由 <a class="more" href="/toys/">全部玩具 →</a></h2>
@@ -335,21 +338,21 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     }
   }
 
-  // ── 今日好站：按日期轮换 ──
-  const pool = [
-    { name: 'regex101', desc: '正则调试神器：逐符号解释，实时高亮匹配', link: '/tool/regex101/' },
-    { name: 'Excalidraw', desc: '手绘风白板，架构图草图三分钟出图', link: '/tool/excalidraw/' },
-    { name: 'Everything', desc: 'Windows 文件搜索之王，输入名字秒出结果', link: '/tool/everything/' },
-    { name: 'TinyPNG', desc: '图片压缩首选：体积砍半，肉眼无感', link: '/tool/tinypng/' },
-    { name: 'Bitwarden', desc: '开源密码管理器，免费档全平台同步', link: '/tool/bitwarden/' },
-    { name: 'Can I Use', desc: '前端兼容性权威查询，写新特性前先查一眼', link: '/tool/caniuse/' },
-    { name: 'Snipaste', desc: '截图 + 贴图二合一，对照抄信息效率翻倍', link: '/tool/snipaste/' },
-  ];
-  const now = new Date();
-  const dayIndex = Math.floor(now.getTime() / 86400000) % pool.length;
-  const pick = pool[dayIndex]!;
+  // ── 今日好站：按「本地日期」哈希从全部收录里挑一个 ──
+  // 当天固定（刷新/分享结果一致），跨天乱序——不再有旧版「7 条池一周转一圈」的固定循环；
+  // 且零点（本地时间）换新，而不是旧版按 UTC 天数算、北京早上 8 点才换
+  const poolEl = document.getElementById('daily-pool');
+  const pool: { name: string; desc: string; link: string }[] =
+    poolEl ? JSON.parse(poolEl.textContent || '[]') : [];
+  const d = new Date();
+  let h = 2166136261; // FNV-1a：拿日期字符串当种子做伪随机
+  for (const c of `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`) {
+    h ^= c.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  const pick = pool[(h >>> 0) % pool.length];
   const box = document.getElementById('daily-box');
-  if (box) {
+  if (box && pick) {
     (document.getElementById('daily-name') as HTMLElement).textContent = `今日好站：${pick.name}`;
     (document.getElementById('daily-desc') as HTMLElement).textContent = pick.desc;
     (document.getElementById('daily-link') as HTMLAnchorElement).href = pick.link;
