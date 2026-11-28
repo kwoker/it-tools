@@ -59,10 +59,11 @@ src/
 npm run build
 tar -czf /tmp/it-tools-deploy.tar.gz -C dist . -C .. nginx.conf
 scp -i ~/.ssh/kwoker_aliyun /tmp/it-tools-deploy.tar.gz root@39.107.221.123:/tmp/
-ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkdir -p /var/www/it-tools && tar -xzf /tmp/it-tools-deploy.tar.gz -C /var/www/it-tools && chmod -R a+rX /var/www/it-tools && rm /tmp/it-tools-deploy.tar.gz'
+ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkdir -p /var/www/it-tools && tar -xzf /tmp/it-tools-deploy.tar.gz -C /var/www/it-tools && chmod -R a+rX /var/www/it-tools && rm /tmp/it-tools-deploy.tar.gz && docker restart it-tools-nginx'
 ```
 
 - 服务器侧：`it-tools-nginx` 容器（dokploy-network）+ Traefik 动态路由 `deploy/it-tools.yml` + Cloudflare A 记录（DNS only）
+- ⚠️ `rm -rf` 重建目录会换 inode，容器 bind mount 仍指向旧目录——所以 ssh 末尾必须 `docker restart it-tools-nginx`，否则线上永远是旧文件（2026-11-28 实踩）
 - 细节与坑见 `.agentdocs/index.md`；GitHub push 走 SSH（git@github.com:kwoker/it-tools.git）
 
 ## 待办（M3+）
