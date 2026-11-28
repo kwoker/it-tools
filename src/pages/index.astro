@@ -247,7 +247,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     });
   }
 
-  // ── Hero 矩阵雨：低调代码雨，只点亮终端感 ──
+  // ── Hero 矩阵雨：夜间绿雨、日间金雨（呼应徽章金色），只点亮终端感 ──
   const canvas = document.getElementById('hero-rain') as HTMLCanvasElement | null;
   const hero = document.querySelector('.hero.v2') as HTMLElement | null;
   if (canvas && hero && !reduced && matchMedia('(min-width: 820px)').matches) {
@@ -259,6 +259,19 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
       let drops: number[] = [];
       let lastStep = 0;
       let running = true;
+
+      // 深浅色双调色板：日间金色雨压亮纸面，主题切换时实时换色
+      const PALETTE = { main: '', hi: '' };
+      const applyPalette = () => {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        PALETTE.main = dark ? 'rgba(126,226,168,.75)' : 'rgba(202,152,17,.8)';
+        PALETTE.hi = dark ? 'rgba(245,166,35,.9)' : 'rgba(245,166,35,.95)';
+      };
+      applyPalette();
+      new MutationObserver(applyPalette).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
 
       function size() {
         const dpr = Math.min(1.5, devicePixelRatio || 1);
@@ -289,7 +302,7 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
         ctx!.globalCompositeOperation = 'source-over';
         for (let i = 0; i < cols; i++) {
           const g = GLYPHS[Math.floor(Math.random() * GLYPHS.length)]!;
-          ctx!.fillStyle = Math.random() < 0.08 ? 'rgba(245,166,35,.9)' : 'rgba(126,226,168,.75)';
+          ctx!.fillStyle = Math.random() < 0.08 ? PALETTE.hi : PALETTE.main;
           ctx!.fillText(g, i * 18, drops[i]! * 16);
           if (drops[i]! * 16 > h && Math.random() > 0.975) drops[i] = Math.floor(Math.random() * -30);
           drops[i]!++;

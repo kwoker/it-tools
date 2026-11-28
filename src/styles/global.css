@@ -402,7 +402,7 @@ html:not([data-theme="dark"]) .hero.v2 .stats .st b { color: var(--brand); text-
 html:not([data-theme="dark"]) .hero.v2 .stats .st span { color: var(--ink-3); }
 html:not([data-theme="dark"]) .hero.v2 .term { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 html:not([data-theme="dark"]) .hero-float { color: rgba(23, 92, 62, .14); }
-html:not([data-theme="dark"]) #hero-rain { display: none; }
+html:not([data-theme="dark"]) #hero-rain { opacity: .38; }
 
 /* ── 动效基础设施（JS 加 body.fx 后才启用，无 JS 时页面完整可见） ── */
 /* 入场动画：卡片/小组件进入视口时淡入上移 */
