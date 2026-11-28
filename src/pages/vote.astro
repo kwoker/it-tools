@@ -1,0 +1,155 @@
+---
+import Base from '../layouts/Base.astro';
+
+const title = 'AI 模型投票墙 · Claude vs GPT vs Gemini，你选谁 | 码得清';
+const description =
+  'Claude、GPT、Gemini、DeepSeek、GLM 谁更好用？按场景投票：写代码、写文案、分析数据、日常问答。本地记录，不上传。';
+
+const MODELS = [
+  { id: 'claude', name: 'Claude', emoji: '🟠', vendor: 'Anthropic' },
+  { id: 'gpt', name: 'GPT', emoji: '🟢', vendor: 'OpenAI' },
+  { id: 'gemini', name: 'Gemini', emoji: '🔵', vendor: 'Google' },
+  { id: 'deepseek', name: 'DeepSeek', emoji: '🐋', vendor: '深度求索' },
+  { id: 'glm', name: 'GLM', emoji: '🔮', vendor: '智谱' },
+];
+
+const SCENES = [
+  { id: 'code', name: '写代码', desc: '复杂逻辑、Debug、重构' },
+  { id: 'writing', name: '写文案', desc: '邮件、公众号、小红书' },
+  { id: 'analysis', name: '分析数据', desc: '报表、洞察、决策' },
+  { id: 'chat', name: '日常问答', desc: '学习、翻译、闲聊' },
+];
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 自研工具 / 模型投票墙</nav>
+    <h1>🗳️ AI 模型投票墙</h1>
+    <p class="sub">
+      谁写代码更强？谁写文案更顺？选个场景，投出你的一票。
+      投完看排名——这是<b>你的真实使用感受</b>，不是跑分。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px">
+      {SCENES.map((s, i) => (
+        <button class="vote-tab" data-scene={s.id} type="button">
+          <b>{s.name}</b>
+          <br><span style="font-size:12px;color:var(--ink-3)">{s.desc}</span>
+        </button>
+      ))}
+    </div>
+
+    <div id="vote-options" style="display:grid;gap:10px;margin-bottom:28px">
+      {MODELS.map((m) => (
+        <button class="vote-btn" data-model={m.id} type="button">
+          <span style="font-size:20px;margin-right:10px">{m.emoji}</span>
+          <b>{m.name}</b>
+          <span style="color:var(--ink-3);font-size:13px;margin-left:8px">{m.vendor}</span>
+        </button>
+      ))}
+    </div>
+
+    <div id="vote-result" style="display:none">
+      <h3 style="margin:0 0 14px;font-size:16px">📊 当前结果（本机记录）</h3>
+      <div id="vote-bars" style="display:grid;gap:8px"></div>
+      <p class="hint" style="margin-top:14px">
+        💡 投票数据存在你的浏览器 localStorage 里，不上传服务器。
+        清浏览器数据会重置，多个设备各自独立。
+      </p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  const MODELS = [
+    { id: 'claude', name: 'Claude', emoji: '🟠' },
+    { id: 'gpt', name: 'GPT', emoji: '🟢' },
+    { id: 'gemini', name: 'Gemini', emoji: '🔵' },
+    { id: 'deepseek', name: 'DeepSeek', emoji: '🐋' },
+    { id: 'glm', name: 'GLM', emoji: '🔮' },
+  ];
+  const SCENES = ['code', 'writing', 'analysis', 'chat'];
+
+  type Votes = Record<string, number>;
+  let scene = 'code';
+
+  function load(): Record<string, Votes> {
+    try {
+      return JSON.parse(localStorage.getItem('mqdq-votes') ?? '{}');
+    } catch {
+      return {};
+    }
+  }
+  function save(data: Record<string, Votes>) {
+    localStorage.setItem('mqdq-votes', JSON.stringify(data));
+  }
+
+  function render() {
+    const data = load();
+    const votes = data[scene] ?? {};
+    const total = Object.values(votes).reduce((a, b) => a + b, 0);
+
+    const resultEl = document.getElementById('vote-result')!;
+    const barsEl = document.getElementById('vote-bars')!;
+    resultEl.style.display = total > 0 ? '' : 'none';
+
+    barsEl.innerHTML = '';
+    for (const m of [...MODELS].sort((a, b) => (votes[b.id] ?? 0) - (votes[a.id] ?? 0))) {
+      const count = votes[m.id] ?? 0;
+      const pct = total ? Math.round((count / total) * 100) : 0;
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:12px;font-size:14px';
+      row.innerHTML = `
+        <span style="width:90px">${m.emoji} ${m.name}</span>
+        <div style="flex:1;height:22px;background:var(--bg);border-radius:4px;overflow:hidden;border:1px solid var(--line)">
+          <div style="width:${pct}%;height:100%;background:var(--brand);opacity:.85;transition:width .3s"></div>
+        </div>
+        <span style="width:60px;text-align:right;color:var(--ink-3)">${count} 票</span>
+        <span style="width:42px;text-align:right;font-weight:600">${pct}%</span>`;
+      barsEl.appendChild(row);
+    }
+  }
+
+  document.querySelectorAll('.vote-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.vote-tab').forEach((t) => t.classList.remove('on'));
+      tab.classList.add('on');
+      scene = (tab as HTMLElement).dataset.scene!;
+      render();
+    });
+  });
+
+  document.querySelectorAll('.vote-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const model = (btn as HTMLElement).dataset.model!;
+      const data = load();
+      data[scene] = data[scene] ?? {};
+      data[scene]![model] = (data[scene]![model] ?? 0) + 1;
+      save(data);
+      btn.classList.add('voted');
+      setTimeout(() => btn.classList.remove('voted'), 300);
+      render();
+    });
+  });
+
+  render();
+</script>
+
+<style>
+  .vote-tab {
+    padding: 10px 18px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); cursor: pointer; text-align: left; transition: all .15s;
+    min-width: 140px;
+  }
+  .vote-tab.on { border-color: var(--brand); background: var(--brand-soft); }
+  .vote-btn {
+    display: flex; align-items: center; padding: 14px 18px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); cursor: pointer; font-size: 15px; transition: all .15s;
+    text-align: left;
+  }
+  .vote-btn:hover { border-color: var(--brand); transform: translateY(-1px); }
+  .vote-btn.voted { border-color: var(--brand); background: var(--brand-soft); }
+</style>

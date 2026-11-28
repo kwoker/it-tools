@@ -1,0 +1,104 @@
+---
+import Base from '../../layouts/Base.astro';
+import { MODEL_PRICES } from '../../data/model-prices';
+
+const title = '大模型 API 价格一览表 · DeepSeek vs GLM vs Kimi vs GPT vs Claude | 码得清';
+const description =
+  '2026 年主流大模型 API 单价横向对比：DeepSeek、GLM-4.6、Kimi、通义、豆包、GPT、Claude、Gemini，按输入/输出价格排序，统一折算人民币，一眼看出谁最便宜。';
+
+const rows = [...MODEL_PRICES].sort((a, b) => {
+  const ka = a.currency === 'usd' ? 7.2 : 1;
+  const kb = b.currency === 'usd' ? 7.2 : 1;
+  return (a.input * ka + a.output * kb) - (b.input * kb + b.output * kb);
+});
+
+function fmt(n: number): string {
+  return n % 1 === 0 ? String(n) : n.toFixed(n < 10 ? 1 : 0);
+}
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 自研工具 / 模型价格表</nav>
+    <h1>📊 大模型 API 价格一览表</h1>
+    <p class="sub">
+      选模型先看单价：主流大模型<b>每百万 token</b> 输入/输出价格，统一折算人民币，
+      按综合成本升序排列。<a href="/tools/ai-price/">算月成本 →</a>
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div style="overflow-x:auto">
+      <table class="result-table" id="price-table">
+        <thead>
+          <tr>
+            <th data-sort="name">模型</th>
+            <th>厂商</th>
+            <th class="num" data-sort="input">输入 ¥/M tok ▾</th>
+            <th class="num" data-sort="output">输出 ¥/M tok ▾</th>
+            <th class="num" data-sort="total">综合 ▾</th>
+            <th>备注</th>
+          </tr>
+        </thead>
+        <tbody id="price-body">
+          {rows.map((m) => {
+            const k = m.currency === 'usd' ? 7.2 : 1;
+            const cin = m.input * k;
+            const cout = m.output * k;
+            return (
+              <tr data-input={cin} data-output={cout} data-total={cin + cout}>
+                <td><b>{m.name}</b><br><span style="color:var(--ink-3);font-size:12px">{m.currency === 'usd' ? `$${fmt(m.input)}/$${fmt(m.output)} USD` : ''}</span></td>
+                <td>{m.vendor}</td>
+                <td class="num">¥{fmt(cin)}</td>
+                <td class="num">¥{fmt(cout)}</td>
+                <td class="num"><b style="color:var(--brand)">¥{fmt(cin + cout)}</b></td>
+                <td style="color:var(--ink-3);font-size:13px">{m.note ?? '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin-top:10px">
+      💡 点击表头可按对应列排序。"综合" = 输入 + 输出单价之和，仅做粗略参考。
+      美元定价按 1 USD = 7.2 CNY 折算。价格更新于 2026-11，下单前请以官方定价页为准。
+    </p>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>怎么读这张表</h2>
+    <ul>
+      <li><b>看综合成本</b>：如果你的场景输入输出量差不多（如翻译、改写），直接看综合列。</li>
+      <li><b>输入远大于输出</b>（如长文档摘要）：重点看输入列，DeepSeek / 豆包 / Qwen 便宜得多。</li>
+      <li><b>输出远大于输入</b>（如长文生成）：重点看输出列，推理模型通常最贵。</li>
+      <li><b>国产 vs 海外</b>：同类能力下国产模型价格通常是 GPT/Claude 的 1/5 ~ 1/20。</li>
+    </ul>
+    <h2>常见问题</h2>
+    <h3>DeepSeek 和 GLM 哪个便宜？</h3>
+    <p>DeepSeek 标准档输入 ¥2/M 输出 ¥8/M；GLM-4.6 输入 ¥4/M 输出 ¥14/M。纯看价格 DeepSeek 更便宜，但两家的实际效果在不同任务上各有优势，建议用 <a href="/tools/ai-price/">月成本计算器</a> 算完再决策。</p>
+    <h3>为什么海外模型价格是美元？</h3>
+    <p>OpenAI / Anthropic / Google 只收美元（或等值）。表内已按 7.2 汇率折算人民币方便对比，实际扣费以你绑卡时的汇率为准。</p>
+  </section>
+</Base>
+
+<script>
+  const table = document.getElementById('price-table')!;
+  const body = document.getElementById('price-body')!;
+  let sortKey: 'input' | 'output' | 'total' = 'total';
+
+  function sort(key: typeof sortKey) {
+    sortKey = key;
+    const trs = Array.from(body.querySelectorAll('tr'));
+    trs.sort((a, b) => Number(a.dataset[key]) - Number(b.dataset[key]));
+    trs.forEach((tr) => body.appendChild(tr));
+    table.querySelectorAll('th[data-sort]').forEach((th) => {
+      th.classList.toggle('sorted', th.dataset.sort === key);
+    });
+  }
+
+  table.querySelectorAll('th[data-sort]').forEach((th) => {
+    th.addEventListener('click', () => sort(th.dataset.sort as typeof sortKey));
+    (th as HTMLElement).style.cursor = 'pointer';
+  });
+  sort('total');
+</script>

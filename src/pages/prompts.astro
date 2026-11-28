@@ -1,0 +1,109 @@
+---
+import Base from '../layouts/Base.astro';
+import { PROMPTS, PROMPT_SCENES } from '../data/prompts';
+
+const title = 'Prompt 灵感库 · 精选 AI 提示词模板，一键复制 | 码得清';
+const description =
+  '按场景分类的优质 Prompt 模板：写代码、写文案、学习、翻译、分析。每条都注明用途和输出结构，点击复制直接用。';
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 自研工具 / Prompt 灵感库</nav>
+    <h1>💡 Prompt 灵感库</h1>
+    <p class="sub">
+      精选 <b>{PROMPTS.length}</b> 条实用 Prompt 模板，按场景分类。点一下就复制，
+      替换方括号里的内容就能用。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <nav class="prompt-tabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px">
+      <button class="prompt-tab on" data-scene="全部">全部</button>
+      {PROMPT_SCENES.map((s) => <button class="prompt-tab" data-scene={s}>{s}</button>)}
+    </nav>
+
+    <div id="prompt-list" style="display:grid;gap:14px">
+      {PROMPTS.map((p) => (
+        <article class="prompt-item" data-scene={p.scene}>
+          <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <h3 style="margin:0 0 4px;font-size:16px">{p.title}</h3>
+              <span style="color:var(--ink-3);font-size:13px">{p.desc}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="prompt-tag">{p.scene}</span>
+              <button class="prompt-copy" data-id={p.id} type="button">📋 复制</button>
+            </div>
+          </header>
+          <pre class="prompt-text" id={`prompt-${p.id}`} style="display:none">{p.text}</pre>
+        </article>
+      ))}
+    </div>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>用好 Prompt 的三个原则</h2>
+    <ol>
+      <li><b>给角色</b>：开头告诉 AI 它是谁（"你是资深工程师"），输出质量明显提升。</li>
+      <li><b>给结构</b>：明确要求输出格式（"分三点""用表格""先列假设再写代码"），避免一堆废话。</li>
+      <li><b>给边界</b>：说清楚不要什么（"不要浮夸感叹号""不要猜，列出假设"），比说要什么更管用。</li>
+    </ol>
+    <p>模板里的方括号 <code>[xxx]</code> 是你要替换的内容，其余部分直接用。</p>
+  </section>
+</Base>
+
+<script>
+  const tabs = document.querySelectorAll('.prompt-tab');
+  const items = document.querySelectorAll('.prompt-item');
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => t.classList.remove('on'));
+      tab.classList.add('on');
+      const scene = (tab as HTMLElement).dataset.scene!;
+      items.forEach((item) => {
+        (item as HTMLElement).style.display =
+          scene === '全部' || (item as HTMLElement).dataset.scene === scene ? '' : 'none';
+      });
+    });
+  });
+
+  document.querySelectorAll('.prompt-copy').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = (btn as HTMLElement).dataset.id!;
+      const el = document.getElementById(`prompt-${id}`)!;
+      try {
+        await navigator.clipboard.writeText(el.textContent!);
+        btn.textContent = '✅ 已复制';
+        setTimeout(() => { btn.textContent = '📋 复制'; }, 1600);
+      } catch {
+        btn.textContent = '❌ 复制失败';
+      }
+    });
+  });
+</script>
+
+<style>
+  .prompt-tab {
+    padding: 6px 16px; border: 1px solid var(--line); border-radius: 20px;
+    background: var(--surface); color: var(--ink-2); font-size: 13.5px;
+    cursor: pointer; transition: all .15s;
+  }
+  .prompt-tab.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .prompt-item {
+    padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface); transition: border-color .15s;
+  }
+  .prompt-item:hover { border-color: var(--brand); }
+  .prompt-tag {
+    font-size: 11.5px; background: var(--brand-soft); color: var(--brand);
+    padding: 2px 10px; border-radius: 20px; white-space: nowrap;
+  }
+  .prompt-copy {
+    padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg); color: var(--ink-2); font-size: 12.5px; cursor: pointer;
+  }
+  .prompt-copy:hover { border-color: var(--brand); color: var(--brand); }
+  .prompt-text { display: none; }
+</style>

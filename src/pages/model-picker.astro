@@ -1,0 +1,208 @@
+---
+import Base from '../layouts/Base.astro';
+
+const title = '今天用哪个模型 · 按需求推荐 AI 模型 | 码得清';
+const description =
+  '输入你要做的事，一键推荐最合适的大模型：写代码用 Claude，日常问答用 DeepSeek，分析数据用 GPT。附理由和备选。';
+
+const MODELS = [
+  {
+    id: 'claude',
+    name: 'Claude Sonnet',
+    emoji: '🟠',
+    best: ['写代码', 'Debug', '重构', '长文档理解'],
+    why: '代码质量和长上下文理解是强项，写复杂逻辑最稳',
+    alt: '写简单脚本可以换 DeepSeek，便宜 5 倍',
+  },
+  {
+    id: 'gpt',
+    name: 'GPT 旗舰档',
+    emoji: '🟢',
+    best: ['分析数据', '推理', '通用问答', '多语言'],
+    why: '推理和数据分析能力均衡，中文英文都行',
+    alt: '做中文分析可以试 GLM-4.6，国产便宜得多',
+  },
+  {
+    id: 'gemini',
+    name: 'Gemini Flash',
+    emoji: '🔵',
+    best: ['翻译', '摘要', '长文档快速浏览', '多模态'],
+    why: '速度快价格低，长文档摘要和翻译性价比高',
+    alt: '要求质量高时换 Claude 或 GPT',
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    emoji: '🐋',
+    best: ['日常问答', '写脚本', '中文任务', '批量处理'],
+    why: '价格便宜效果不差，日常中文任务首选',
+    alt: '复杂代码和推理换 Claude / GPT',
+  },
+  {
+    id: 'glm',
+    name: 'GLM-4.6',
+    emoji: '🔮',
+    best: ['中文写作', '文案', '摘要', '国内合规场景'],
+    why: '中文表达自然，国内 API 稳定不需要翻墙',
+    alt: '写代码换 Claude，多语言换 GPT',
+  },
+];
+
+const TASKS = [
+  '写一段复杂的业务代码',
+  '帮我 Debug 一个报错',
+  '写一篇小红书种草文案',
+  '翻译一篇英文技术文章',
+  '分析这份销售数据的趋势',
+  '读一份 50 页的 PDF 报告',
+  '回答我今天的天气怎么样',
+  '把中文邮件翻译成正式英文',
+  '批量处理 1000 条数据打标签',
+  '帮我制定学习 React 的计划',
+];
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 自研工具 / 今天用哪个模型</nav>
+    <h1>🎲 今天用哪个模型</h1>
+    <p class="sub">
+      输入你要做的事，AI 给你推荐一个模型 + 理由 + 备选。
+      每天第一次打开还会给你一个<b>「今日之选」</b>。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="field">
+      <label for="task-input">你要做什么</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="task-input" type="text" placeholder="例如：写一段处理 Excel 的 Python 脚本" style="flex:1;min-width:220px" />
+        <button id="picker-go" type="button" style="padding:8px 22px">🎲 推荐</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+        {TASKS.map((t) => <button class="task-chip" type="button">{t}</button>)}
+      </div>
+    </div>
+
+    <div id="picker-result" style="display:none;margin-top:24px">
+      <div class="picker-card">
+        <div id="picker-model" style="font-size:22px;font-weight:700;margin-bottom:6px"></div>
+        <div id="picker-why" style="color:var(--ink-2);font-size:14px;margin-bottom:10px"></div>
+        <div id="picker-alt" style="color:var(--ink-3);font-size:13px"></div>
+      </div>
+      <button id="picker-again" type="button" style="margin-top:14px">🎲 换一个</button>
+    </div>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>推荐逻辑</h2>
+    <p>
+      这个工具基于一个简单判断：<b>任务类型决定模型选择</b>。
+      复杂代码选 Claude，分析推理选 GPT，长文档摘要选 Gemini Flash，日常中文选 DeepSeek / GLM。
+      推荐理由和备选方案直接写在结果里，不需要你去翻跑分。
+    </p>
+    <h2>价格参考</h2>
+    <p>选完模型想知道贵不贵？去 <a href="/tools/model-prices/">模型价格表</a> 看单价，或者用 <a href="/tools/ai-price/">月成本计算器</a> 算一笔账。</p>
+  </section>
+</Base>
+
+<script>
+  const MODELS = [
+    {
+      id: 'claude', name: 'Claude Sonnet', emoji: '🟠',
+      best: ['写代码', 'Debug', '重构', '长文档理解'],
+      why: '代码质量和长上下文理解是强项，写复杂逻辑最稳',
+      alt: '写简单脚本可以换 DeepSeek，便宜 5 倍',
+    },
+    {
+      id: 'gpt', name: 'GPT 旗舰档', emoji: '🟢',
+      best: ['分析数据', '推理', '通用问答', '多语言'],
+      why: '推理和数据分析能力均衡，中文英文都行',
+      alt: '做中文分析可以试 GLM-4.6，国产便宜得多',
+    },
+    {
+      id: 'gemini', name: 'Gemini Flash', emoji: '🔵',
+      best: ['翻译', '摘要', '长文档快速浏览', '多模态'],
+      why: '速度快价格低，长文档摘要和翻译性价比高',
+      alt: '要求质量高时换 Claude 或 GPT',
+    },
+    {
+      id: 'deepseek', name: 'DeepSeek', emoji: '🐋',
+      best: ['日常问答', '写脚本', '中文任务', '批量处理'],
+      why: '价格便宜效果不差，日常中文任务首选',
+      alt: '复杂代码和推理换 Claude / GPT',
+    },
+    {
+      id: 'glm', name: 'GLM-4.6', emoji: '🔮',
+      best: ['中文写作', '文案', '摘要', '国内合规场景'],
+      why: '中文表达自然，国内 API 稳定不需要翻墙',
+      alt: '写代码换 Claude，多语言换 GPT',
+    },
+  ];
+  const RULES = [
+    { match: ['代码', 'debug', 'bug', '脚本', '重构'], model: 'claude' },
+    { match: ['分析', '数据', '报表', '推理', '洞察'], model: 'gpt' },
+    { match: ['翻译', '摘要', 'pdf', '文档', '报告', '长文'], model: 'gemini' },
+    { match: ['中文', '文案', '小红书', '公众号', '邮件'], model: 'glm' },
+    { match: ['批量', '标签', '分类', '便宜', '省钱'], model: 'deepseek' },
+  ];
+
+  function pick(task: string) {
+    const t = task.toLowerCase();
+    let chosen = 'deepseek';
+    for (const r of RULES) {
+      if (r.match.some((kw) => t.includes(kw))) { chosen = r.model; break; }
+    }
+    return MODELS.find((m) => m.id === chosen)!;
+  }
+
+  function render(model: typeof MODELS[number]) {
+    document.getElementById('picker-model')!.textContent = `${model.emoji} ${model.name}`;
+    document.getElementById('picker-why')!.textContent = `推荐理由：${model.why}`;
+    document.getElementById('picker-alt')!.textContent = `备选：${model.alt}`;
+    document.getElementById('picker-result')!.style.display = '';
+  }
+
+  const input = document.getElementById('task-input') as HTMLInputElement;
+  const goBtn = document.getElementById('picker-go')!;
+
+  function go() {
+    const task = input.value.trim();
+    if (!task) { input.focus(); return; }
+    render(pick(task));
+  }
+  goBtn.addEventListener('click', go);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+
+  document.querySelectorAll('.task-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      input.value = chip.textContent!;
+      go();
+    });
+  });
+
+  document.getElementById('picker-again')!.addEventListener('click', () => {
+    const task = input.value.trim();
+    if (!task) return;
+    const candidates = MODELS.filter((m) => m.id !== pick(task).id);
+    render(candidates[Math.floor(Math.random() * candidates.length)]!);
+  });
+</script>
+
+<style>
+  .task-chip {
+    padding: 4px 12px; border: 1px solid var(--line); border-radius: 20px;
+    background: var(--surface); font-size: 12.5px; cursor: pointer;
+    color: var(--ink-2); transition: all .15s;
+  }
+  .task-chip:hover { border-color: var(--brand); color: var(--brand); }
+  .picker-card {
+    padding: 20px 22px; border: 1px solid var(--brand); border-radius: 10px;
+    background: var(--brand-soft);
+  }
+  #picker-again {
+    padding: 8px 18px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--surface); cursor: pointer; font-size: 13.5px;
+  }
+  #picker-again:hover { border-color: var(--brand); color: var(--brand); }
+</style>

@@ -1,0 +1,203 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const title = 'AI 工具依赖图谱 · 用这个工具的人还在用什么 | 码得清';
+const description =
+  '可视化展示 AI 工具之间的关系：Claude 用户常用 VS Code，Notion 用户常用 ChatGPT。点击节点看连接，发现你的下一个工具。';
+
+const NODES = [
+  { id: 'chatgpt', name: 'ChatGPT', emoji: '🟢', type: 'model', desc: '通用问答、写作、分析' },
+  { id: 'claude', name: 'Claude', emoji: '🟠', type: 'model', desc: '代码、长文档、深度推理' },
+  { id: 'cursor', name: 'Cursor', emoji: '⌨️', type: 'dev', desc: 'AI 代码编辑器' },
+  { id: 'vscode', name: 'VS Code', emoji: '💻', type: 'dev', desc: '代码编辑器 + Copilot' },
+  { id: 'perplexity', name: 'Perplexity', emoji: '🔍', type: 'search', desc: 'AI 搜索引擎' },
+  { id: 'notion', name: 'Notion', emoji: '📓', type: 'productivity', desc: '笔记 + 知识库' },
+  { id: 'obsidian', name: 'Obsidian', emoji: '🔗', type: 'productivity', desc: '本地优先笔记' },
+  { id: 'midjourney', name: 'Midjourney', emoji: '🎨', type: 'creative', desc: 'AI 绘图' },
+  { id: 'runway', name: 'Runway', emoji: '🎬', type: 'creative', desc: 'AI 视频生成' },
+  { id: 'elevenlabs', name: 'ElevenLabs', emoji: '🎙️', type: 'creative', desc: 'AI 语音合成' },
+  { id: 'zapier', name: 'Zapier', emoji: '⚙️', type: 'automation', desc: '自动化工作流' },
+  { id: 'langchain', name: 'LangChain', emoji: '🦜', type: 'dev', desc: 'AI 应用开发框架' },
+];
+
+const EDGES = [
+  ['chatgpt', 'notion', 0.8], ['chatgpt', 'perplexity', 0.7], ['chatgpt', 'midjourney', 0.6],
+  ['chatgpt', 'zapier', 0.5], ['chatgpt', 'cursor', 0.5], ['chatgpt', 'vscode', 0.4],
+  ['claude', 'cursor', 0.9], ['claude', 'vscode', 0.8], ['claude', 'obsidian', 0.5],
+  ['claude', 'langchain', 0.5], ['claude', 'perplexity', 0.4],
+  ['cursor', 'vscode', 0.7], ['cursor', 'langchain', 0.4],
+  ['notion', 'obsidian', 0.4], ['notion', 'zapier', 0.5],
+  ['midjourney', 'runway', 0.6], ['midjourney', 'elevenlabs', 0.5],
+  ['perplexity', 'notion', 0.4], ['runway', 'elevenlabs', 0.4],
+] as const;
+
+const TYPE_COLORS: Record<string, string> = {
+  model: '#e05656', dev: '#4a90d9', search: '#f5a623',
+  productivity: '#2ecc71', creative: '#9b59b6', automation: '#1f6f54',
+};
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 自研工具 / AI 工具依赖图谱</nav>
+    <h1>🕸️ AI 工具依赖图谱</h1>
+    <p class="sub">
+      用某个 AI 工具的人，通常还会搭配哪些工具？点击节点看它的连接，
+      发现你工作流的下一个拼图。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div id="graph-container" style="position:relative;height:480px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)">
+      <svg id="graph-svg" viewBox="0 0 800 480" style="width:100%;height:100%"></svg>
+      <div id="graph-info" style="position:absolute;top:12px;right:12px;max-width:220px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;display:none"></div>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12.5px">
+      {Object.entries(TYPE_COLORS).map(([type, color]) => (
+        <span style="display:inline-flex;align-items:center;gap:6px">
+          <span style="width:10px;height:10px;border-radius:50%;background:{color}"></span>
+          {type === 'model' ? '模型' : type === 'dev' ? '开发' : type === 'search' ? '搜索' : type === 'productivity' ? '笔记' : type === 'creative' ? '创作' : '自动化'}
+        </span>
+      ))}
+    </div>
+    <p class="hint" style="margin-top:10px">
+      💡 线的粗细代表关联强度。这个图谱是编辑经验值，不是精确统计——
+      欢迎在 <a href="https://github.com/kwoker/it-tools" rel="noreferrer">GitHub</a> 提 PR 补充。
+    </p>
+  </div>
+</Base>
+
+<script>
+  const NODES = [
+    { id: 'chatgpt', name: 'ChatGPT', emoji: '🟢', type: 'model', desc: '通用问答、写作、分析' },
+    { id: 'claude', name: 'Claude', emoji: '🟠', type: 'model', desc: '代码、长文档、深度推理' },
+    { id: 'cursor', name: 'Cursor', emoji: '⌨️', type: 'dev', desc: 'AI 代码编辑器' },
+    { id: 'vscode', name: 'VS Code', emoji: '💻', type: 'dev', desc: '代码编辑器 + Copilot' },
+    { id: 'perplexity', name: 'Perplexity', emoji: '🔍', type: 'search', desc: 'AI 搜索引擎' },
+    { id: 'notion', name: 'Notion', emoji: '📓', type: 'productivity', desc: '笔记 + 知识库' },
+    { id: 'obsidian', name: 'Obsidian', emoji: '🔗', type: 'productivity', desc: '本地优先笔记' },
+    { id: 'midjourney', name: 'Midjourney', emoji: '🎨', type: 'creative', desc: 'AI 绘图' },
+    { id: 'runway', name: 'Runway', emoji: '🎬', type: 'creative', desc: 'AI 视频生成' },
+    { id: 'elevenlabs', name: 'ElevenLabs', emoji: '🎙️', type: 'creative', desc: 'AI 语音合成' },
+    { id: 'zapier', name: 'Zapier', emoji: '⚙️', type: 'automation', desc: '自动化工作流' },
+    { id: 'langchain', name: 'LangChain', emoji: '🦜', type: 'dev', desc: 'AI 应用开发框架' },
+  ];
+
+  const EDGES = [
+    ['chatgpt', 'notion', 0.8], ['chatgpt', 'perplexity', 0.7], ['chatgpt', 'midjourney', 0.6],
+    ['chatgpt', 'zapier', 0.5], ['chatgpt', 'cursor', 0.5], ['chatgpt', 'vscode', 0.4],
+    ['claude', 'cursor', 0.9], ['claude', 'vscode', 0.8], ['claude', 'obsidian', 0.5],
+    ['claude', 'langchain', 0.5], ['claude', 'perplexity', 0.4],
+    ['cursor', 'vscode', 0.7], ['cursor', 'langchain', 0.4],
+    ['notion', 'obsidian', 0.4], ['notion', 'zapier', 0.5],
+    ['midjourney', 'runway', 0.6], ['midjourney', 'elevenlabs', 0.5],
+    ['perplexity', 'notion', 0.4], ['runway', 'elevenlabs', 0.4],
+  ];
+
+  const TYPE_COLORS: Record<string, string> = {
+    model: '#e05656', dev: '#4a90d9', search: '#f5a623',
+    productivity: '#2ecc71', creative: '#9b59b6', automation: '#1f6f54',
+  };
+
+  const svg = document.getElementById('graph-svg')!;
+  const info = document.getElementById('graph-info')!;
+  const W = 800, H = 480;
+  const R = 190;
+  const cx = W / 2, cy = H / 2;
+
+  const positions = new Map<string, { x: number; y: number }>();
+  NODES.forEach((n, i) => {
+    const angle = (i / NODES.length) * Math.PI * 2 - Math.PI / 2;
+    positions.set(n.id, {
+      x: cx + Math.cos(angle) * R,
+      y: cy + Math.sin(angle) * R,
+    });
+  });
+
+  function highlight(id: string | null) {
+    const connected = new Set<string>();
+    if (id) {
+      connected.add(id);
+      for (const [a, b] of EDGES) {
+        if (a === id) connected.add(b);
+        if (b === id) connected.add(a);
+      }
+    }
+    svg.querySelectorAll('[data-node]').forEach((el) => {
+      const nid = (el as HTMLElement).dataset.node!;
+      (el as SVGElement).style.opacity = !id || connected.has(nid) ? '1' : '.15';
+    });
+    svg.querySelectorAll('[data-edge]').forEach((el) => {
+      const [a, b] = ((el as HTMLElement).dataset.edge!).split('|');
+      (el as SVGElement).style.opacity = id && (a === id || b === id) ? '1' : id ? '.08' : '.45';
+    });
+  }
+
+  function showInfo(id: string) {
+    const node = NODES.find((n) => n.id === id)!;
+    const links = EDGES
+      .filter(([a, b]) => a === id || b === id)
+      .map(([a, b, w]) => {
+        const other = a === id ? b : a;
+        const otherNode = NODES.find((n) => n.id === other)!;
+        return { name: otherNode.name, emoji: otherNode.emoji, weight: w };
+      })
+      .sort((a, b) => b.weight - a.weight);
+    info.innerHTML = `
+      <b>${node.emoji} ${node.name}</b>
+      <p style="margin:4px 0 10px;color:var(--ink-3)">${node.desc}</p>
+      ${links.map((l) => `<div style="margin:2px 0">${l.emoji} ${l.name} <span style="color:var(--ink-3)">(${Math.round(l.weight * 100)}%)</span></div>`).join('')}
+    `;
+    info.style.display = '';
+  }
+
+  // 画边
+  for (const [a, b, w] of EDGES) {
+    const pa = positions.get(a)!;
+    const pb = positions.get(b)!;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', String(pa.x)); line.setAttribute('y1', String(pa.y));
+    line.setAttribute('x2', String(pb.x)); line.setAttribute('y2', String(pb.y));
+    line.setAttribute('stroke', 'var(--ink-3)');
+    line.setAttribute('stroke-width', String(w * 3));
+    line.dataset.edge = `${a}|${b}`;
+    line.style.opacity = '.45';
+    line.style.transition = 'opacity .2s';
+    svg.appendChild(line);
+  }
+
+  // 画节点
+  for (const n of NODES) {
+    const p = positions.get(n.id)!;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.dataset.node = n.id;
+    g.style.cursor = 'pointer';
+    g.style.transition = 'opacity .2s';
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', String(p.x)); circle.setAttribute('cy', String(p.y));
+    circle.setAttribute('r', '24');
+    circle.setAttribute('fill', TYPE_COLORS[n.type]!);
+    circle.setAttribute('opacity', '.18');
+    g.appendChild(circle);
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', String(p.x)); text.setAttribute('y', String(p.y + 6));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('font-size', '20');
+    text.textContent = n.emoji;
+    g.appendChild(text);
+
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', String(p.x)); label.setAttribute('y', String(p.y + 42));
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('font-size', '12.5');
+    label.setAttribute('fill', 'var(--ink-2)');
+    label.textContent = n.name;
+    g.appendChild(label);
+
+    g.addEventListener('mouseenter', () => { highlight(n.id); showInfo(n.id); });
+    g.addEventListener('mouseleave', () => { highlight(null); info.style.display = 'none'; });
+    svg.appendChild(g);
+  }
+</script>

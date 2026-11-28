@@ -12,6 +12,8 @@ const CMDK_ITEMS = JSON.stringify([
     ['首页', '/'], ['分类', '/categories/'], ['搜索', '/search/'], ['玩具箱', '/toys/'],
     ['热榜', '/hot/'], ['AI 日报', '/daily/'], ['博客', '/blog/'], ['关于', '/about/'],
     ['AI 价格计算器', '/tools/ai-price/'], ['工具 VS 对比卡', '/vs/'], ['显卡选模型', '/tools/llm-vram/'],
+      ['Prompt 灵感库', '/prompts/'], ['模型价格表', '/tools/model-prices/'],
+      ['模型投票墙', '/vote/'], ['今天用哪个模型', '/model-picker/'], ['AI 工具依赖图谱', '/tools/graph/'],
   ].map(([n, u]) => ({ t: '页面', n, u })),
   ...CATEGORIES.map((c) => ({ t: '分类', n: c.name, u: `/category/${c.slug}/` })),
   ...TOOLS.map((t) => ({ t: '工具', n: t.name, u: `/tool/${t.slug}/`, d: t.desc })),
