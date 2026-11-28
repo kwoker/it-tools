@@ -19,13 +19,12 @@ const TOOL_ITEMS = [
   { href: '/prompts/', emoji: '✨', name: 'Prompt 灵感库', desc: '分场景的提示词模板' },
 ];
 
-/* 低频但值得存在的页面：更多下拉 */
+/* 低频但值得存在的页面：更多下拉（内容在前，站务收尾） */
 const MORE_ITEMS = [
   { href: '/toys/', emoji: '🧸', name: '玩具箱', desc: '摸鱼小玩具 · 七件套' },
-  { href: '/changelog/', emoji: '📜', name: '更新日志', desc: '全站功能一览 + 更新记录' },
   { href: '/hot/', emoji: '🔥', name: '热榜', desc: '中文热榜 + HN/GitHub 自动翻译' },
   { href: '/daily/', emoji: '📰', name: 'AI 日报', desc: '每天几分钟 AI 大事' },
-  { href: '/blog/', emoji: '📝', name: '博客', desc: '实测与选型长文' },
+  { href: '/changelog/', emoji: '📜', name: '更新日志', desc: '全站功能一览 + 更新记录' },
   { href: '/about/', emoji: '👋', name: '关于', desc: '收录标准与免责声明' },
 ];
 
@@ -33,7 +32,7 @@ const MORE_ITEMS = [
 const GROUP_OF: Record<string, string> = {
   categories: 'categories',
   tools: 'tools',
-  toys: 'more', hot: 'more', daily: 'more', changelog: 'more', blog: 'more', about: 'more', contact: 'more',
+  toys: 'more', hot: 'more', daily: 'more', changelog: 'more', about: 'more', contact: 'more',
 };
 const activeGroup = GROUP_OF[current] ?? '';
 ---
@@ -48,6 +47,7 @@ const activeGroup = GROUP_OF[current] ?? '';
     </div>
     <nav class="nav-links">
       <a href="/" class={current === 'home' ? 'on' : ''}>首页</a>
+      <a href="/blog/" class={current === 'blog' ? 'on' : ''}>博客</a>
 
       <div class="nav-dd" data-dd data-group="categories">
         <button type="button" class={`nav-dd-btn${activeGroup === 'categories' ? ' on' : ''}`} aria-expanded="false" aria-haspopup="true">

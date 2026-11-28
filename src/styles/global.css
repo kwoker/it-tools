@@ -729,3 +729,114 @@ body.fx .tiltable { will-change: transform; }
 
 /* ── 页脚彩蛋提示：低调一条，猎人不难找 ── */
 .egg-hint { font-size: 12px; color: var(--ink-3); margin-top: 8px; text-align: center; opacity: .8; }
+
+/* ── 博客布局：应用式三栏——左栏全高贴左（文档站式），中正文，右作者栏 ── */
+.blog-shell { display: flex; align-items: stretch; margin-left: calc(50% - 50vw); }
+.blog-toc-wrap {
+  flex: 0 0 auto;
+  /* 左内边距 = Logo 视觉左缘对齐线（内容线 -16px，同 header logo 破格量）；
+     总宽 = 对齐线 + 236px 内容区 + 12px 右内边距：背景始终贴视口左缘 */
+  --toc-inset: max(24px, calc(50vw - 632px));
+  width: calc(var(--toc-inset) + 248px);
+  position: sticky; top: 60px; height: calc(100vh - 60px);
+  background: var(--surface); border-right: 1px solid var(--line);
+  overflow-y: auto; scrollbar-width: thin;
+  padding: 18px 12px 24px var(--toc-inset);
+}
+/* ≥1650px：logo 整颗悬到内容线左侧（宽 ~164px + 12px 间距），目录跟随深探出 */
+@media (min-width: 1650px) {
+  .blog-toc-wrap { --toc-inset: calc(50vw - 792px); }
+}
+.blog-toc { min-height: 100%; }
+.bt-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12.5px; font-weight: 700; color: var(--ink-3);
+  padding: 2px 12px 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px;
+}
+.bt-count { font-family: var(--mono); font-size: 11px; background: var(--brand-soft); color: var(--brand); padding: 1px 7px; border-radius: 999px; }
+.bt-item { display: block; padding: 9px 12px; border-radius: 9px; border-left: 2px solid transparent; transition: background .15s, border-color .15s; }
+.bt-item b { display: block; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); font-weight: 600; }
+.bt-pin { font-size: 11px; margin-right: 5px; }
+.bt-item i { display: block; font-style: normal; font-size: 11px; color: var(--ink-3); margin-top: 3px; font-family: var(--mono); }
+.bt-item:hover { background: var(--brand-soft); text-decoration: none; }
+.bt-item:hover b { color: var(--brand); }
+.bt-item.on { background: var(--brand-soft); border-left-color: var(--brand); }
+.bt-item.on b { color: var(--brand); }
+.bt-feed { margin-top: 8px; border-top: 1px solid var(--line); border-radius: 0; padding-top: 12px; }
+.bt-new { font-family: var(--mono); font-size: 9.5px; font-weight: 800; letter-spacing: .5px; color: #fff; background: var(--brand); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+
+/* 博客首页：默认打开最新一篇的顶部提示条 */
+.latest-strip { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-3); margin-bottom: 14px; }
+.ls-chip { background: var(--brand); color: #fff; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; flex: none; }
+
+/* 中 + 右：内容区。右侧负 margin 探出内容线 16px，作者卡右缘与 header「联系我」
+   破格右缘（内容线 +16px）对齐；≥1480px「联系我」整颗悬出内容线
+   （间距 8px + 按钮宽 ~87px），作者卡跟进同样的探出量保持右缘对齐 */
+.blog-body {
+  flex: 1; min-width: 0; display: flex; gap: 26px; align-items: flex-start;
+  padding: 30px 0 64px 28px;
+  margin-right: -16px;
+}
+@media (min-width: 1480px) {
+  .blog-body { margin-right: calc(-8px - 87px); }
+}
+.blog-main { flex: 1; min-width: 0; max-width: 760px; margin-inline: auto; }
+
+/* 博客右栏：作者名片 + 站点数据。
+   margin-left:auto：宽屏正文限宽到 max 后，作者卡仍贴内容区右缘（右侧不留白）；
+   border-left：与正文之间的分隔线（≤1200px 竖排布局时去掉） */
+.blog-author-wrap { width: 272px; flex: 0 0 272px; margin-left: auto; border-left: 1px solid var(--line); padding-left: 20px; position: sticky; top: 86px; display: flex; flex-direction: column; gap: 12px; }
+.author-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px 20px 18px; text-align: center; }
+.ac-avatar { width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); display: block; margin: 0 auto; }
+.ac-name { font-size: 17px; font-weight: 800; margin-top: 12px; letter-spacing: -.3px; }
+.ac-bio { font-size: 13px; color: var(--ink-2); line-height: 1.75; margin: 8px 0 0; }
+.ac-free { font-size: 12.5px; color: var(--ink-3); margin: 10px 0 0; }
+.ac-links { display: flex; justify-content: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ac-links a {
+  width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 9px; font-size: 15px; color: var(--ink-2);
+  transition: color .15s, border-color .15s, background .15s, transform .15s;
+}
+.ac-links a:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); transform: translateY(-2px); }
+.author-stats { display: flex; flex-direction: column; gap: 10px; }
+.author-stats a {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 14px; font-size: 13.5px; color: var(--ink-2);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+}
+.author-stats a:hover { color: var(--brand); text-decoration: none; border-color: var(--brand); }
+.author-stats b { font-family: var(--mono); color: var(--brand); font-size: 14px; }
+
+@media (max-width: 1200px) {
+  .blog-body { flex-wrap: wrap; }
+  .blog-author-wrap { position: static; order: 3; width: 100%; flex: none; flex-direction: row; border-left: none; padding-left: 0; }
+  .author-card, .author-stats { flex: 1; }
+  .author-stats { align-self: flex-start; }
+}
+@media (max-width: 960px) {
+  .blog-shell { margin-left: 0; flex-direction: column; }
+  .blog-toc-wrap {
+    position: static; height: auto; width: auto; flex: none;
+    border-right: none; border-bottom: 1px solid var(--line);
+    padding: 12px 16px;
+  }
+  .blog-toc { display: flex; gap: 8px; overflow-x: auto; align-items: center; }
+  .bt-head, .bt-feed { display: none; }
+  .bt-item { flex: 0 0 auto; max-width: 240px; border-left: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
+  .bt-item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bt-item i { display: none; }
+  .bt-item.on { border-color: var(--brand); }
+  .bt-item.on b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .blog-body { padding: 22px 16px 48px; max-width: none; }
+  .blog-author-wrap { position: static; width: 100%; flex-direction: row; }
+  .author-card, .author-stats { flex: 1; }
+}
+
+/* 正文列：阅读字号（宽度约束在上面 .blog-main 主规则里） */
+.blog-main .prose { max-width: none; }
+.blog-main .prose p, .blog-main .prose li { font-size: 15.5px; line-height: 1.85; }
+.blog-main .prose h2 { font-size: 21.5px; }
+.blog-main .prose h3 { font-size: 18.5px; }
+.blog-main .prose code { font-size: 13.5px; }
+.blog-main .prose blockquote { font-size: 15px; }
+.blog-main .detail-hero { margin-top: 0; }

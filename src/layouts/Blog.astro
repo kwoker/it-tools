@@ -1,0 +1,71 @@
+---
+import Base from './Base.astro';
+import { getCollection } from 'astro:content';
+import { TOOLS } from '../data/tools';
+import { SITE } from '../data/site';
+import { sortPosts, PINNED_POST } from '../data/blog';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** 当前文章的 id，侧栏对应项高亮 */
+  active?: string;
+}
+
+const { title, description, active = '' } = Astro.props;
+// 置顶文恒排第一；NEW 徽标标在最新的非置顶文章上（置顶文不抢）
+const posts = sortPosts(await getCollection('blog'));
+const newestIdx = posts.findIndex((p) => p.id !== PINNED_POST);
+const fmtDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+---
+<Base title={title} description={description} nav="blog">
+  <div class="blog-shell">
+    <aside class="blog-toc-wrap">
+      <nav class="blog-toc" aria-label="文章目录">
+        <div class="bt-head">📝 全部文章 <span class="bt-count">{posts.length}</span></div>
+        {posts.map((p, i) => (
+          <a class:list={['bt-item', p.id === active && 'on']} href={`/blog/${p.id}/`}>
+            <b>{p.id === PINNED_POST && <span class="bt-pin" title="置顶">📌</span>}{p.data.title}{i === newestIdx && <span class="bt-new">NEW</span>}</b>
+            <i>{fmtDate(p.data.pubDate)}</i>
+          </a>
+        ))}
+        <a class="bt-item bt-feed" href="/feed.xml"><b>📡 RSS 订阅</b><i>追更新</i></a>
+      </nav>
+    </aside>
+
+    <div class="blog-body">
+      <div class="blog-main">
+        <slot />
+      </div>
+
+      <aside class="blog-author-wrap">
+      <div class="author-card">
+        <img class="ac-avatar" src="/kwoker-badge.png" alt="kwoker 徽章" width="440" height="440" loading="lazy" />
+        <div class="ac-name">{SITE.author}</div>
+        <p class="ac-bio">
+          一个喜欢折腾 AI、数码和效率工具的个人博主。<br />
+          分享 AI 实测、效率玩法和有趣的小作品，一起把新工具玩起来。
+        </p>
+        <p class="ac-free">✋ 无任何收费项目，放心食用。</p>
+        <div class="ac-links">
+          <a href={SITE.contact.github} target="_blank" rel="noreferrer" title="GitHub" aria-label="GitHub">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          </a>
+          <a href="/feed.xml" title="RSS 订阅" aria-label="RSS 订阅">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2v2.5c5.25 0 9.5 4.25 9.5 9.5H14C14 7.4 8.6 2 2 2Zm0 4.5V9c2.76 0 5 2.24 5 5h2.5c0-4.14-3.36-7.5-7.5-7.5Zm1.75 5.75a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Z"/></svg>
+          </a>
+          <a href={`mailto:${SITE.contact.email}`} title="邮件联系" aria-label="邮件联系">✉️</a>
+          <a href="/contact/" title="微信（联系页扫码）" aria-label="微信">💬</a>
+        </div>
+      </div>
+
+      <div class="author-stats">
+        <a href="/categories/"><span>📌 收录工具</span><b>{TOOLS.length}</b></a>
+        <a href="/blog/"><span>📝 实测文章</span><b>{posts.length}</b></a>
+        <a href="/toys/"><span>🧸 摸鱼玩具</span><b>8</b></a>
+      </div>
+      </aside>
+    </div>
+  </div>
+</Base>
