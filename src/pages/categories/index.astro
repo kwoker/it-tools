@@ -17,6 +17,12 @@ import { SITE } from '../../data/site';
     <p class="sub">共 {CATEGORIES.length} 个分类，按「你会拿它来干什么」组织，点进去每条都有选得清的详情页。</p>
   </section>
 
+  <nav class="cat-anchor" aria-label="分类快捷跳转">
+    {CATEGORIES.map((c) => (
+      <a href={`#${c.slug}`}>{c.icon} {c.name}<span>{toolsByCategory(c.slug).length}</span></a>
+    ))}
+  </nav>
+
   {CATEGORIES.map((c) => {
     const list = toolsByCategory(c.slug);
     return (
