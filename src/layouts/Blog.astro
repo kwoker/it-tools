@@ -23,14 +23,19 @@ const fmtDate = (d: Date) =>
   <div class="blog-shell">
     <aside class="blog-toc-wrap">
       <nav class="blog-toc" aria-label="文章目录">
-        <div class="bt-head">📝 全部文章 <span class="bt-count">{posts.length}</span></div>
-        {posts.map((p, i) => (
-          <a class:list={['bt-item', p.id === active && 'on']} href={`/blog/${p.id}/`}>
-            <b>{p.id === PINNED_POST && <span class="bt-pin" title="置顶">📌</span>}{p.data.title}{i === newestIdx && <span class="bt-new">NEW</span>}</b>
-            <i>{fmtDate(p.data.pubDate)}</i>
-          </a>
-        ))}
-        <a class="bt-item bt-feed" href="/feed.xml"><b>📡 RSS 订阅</b><i>追更新</i></a>
+        <button class="bt-head" id="bt-toggle" type="button" aria-expanded="false" aria-controls="bt-list">
+          📝 全部文章 <span class="bt-count">{posts.length}</span>
+          <i class="bt-caret" aria-hidden="true">▾</i>
+        </button>
+        <div class="bt-list" id="bt-list">
+          {posts.map((p, i) => (
+            <a class:list={['bt-item', p.id === active && 'on']} href={`/blog/${p.id}/`}>
+              <b>{p.id === PINNED_POST && <span class="bt-pin" title="置顶">📌</span>}{p.data.title}{i === newestIdx && <span class="bt-new">NEW</span>}</b>
+              <i>{fmtDate(p.data.pubDate)}</i>
+            </a>
+          ))}
+          <a class="bt-item bt-feed" href="/feed.xml"><b>📡 RSS 订阅</b><i>追更新</i></a>
+        </div>
       </nav>
     </aside>
 
@@ -69,3 +74,18 @@ const fmtDate = (d: Date) =>
     </div>
   </div>
 </Base>
+
+<script>
+  // 手机端文章列表折叠：≤960px 时 bt-list 默认收起，点标题展开（桌面恒展开，样式兜底）
+  const btToggle = document.getElementById('bt-toggle');
+  const btToc = document.querySelector('.blog-toc');
+  btToggle?.addEventListener('click', () => {
+    if (!btToc) return;
+    const open = btToc.classList.toggle('open');
+    btToggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      // 展开时把当前文章滚到可见位置
+      (btToc.querySelector('.bt-item.on') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+    }
+  });
+</script>

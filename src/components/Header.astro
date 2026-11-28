@@ -96,8 +96,44 @@ const activeGroup = GROUP_OF[current] ?? '';
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换夜间模式">🌙</button>
       <a href="/contact/" class:list={['nav-contact', current === 'contact' && 'on']} aria-label="联系我">✉️ 联系我</a>
     </nav>
+    <button id="menu-btn" class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
+      <span></span><span></span><span></span>
+    </button>
   </div>
 </header>
+
+<!-- 手机端全屏抽屉菜单：导航 + 分类 + 主题切换，≤768px 才可用（按钮与抽屉都在桌面隐藏） -->
+<div id="mobile-menu" aria-hidden="true">
+  <div class="mm-head">
+    <a class="logo" href="/"><span class="prompt">&gt;_</span>码得清 <em>· 选得清</em></a>
+    <button id="menu-close" class="menu-close" type="button" aria-label="关闭菜单">✕</button>
+  </div>
+  <div class="mm-body">
+    <button id="mm-search" class="mm-search" type="button">🔍 搜索工具、分类、页面…</button>
+    <nav class="mm-nav">
+      <a href="/">🏠 首页</a>
+      <a href="/blog/">📝 博客</a>
+      <a href="/categories/">📚 全部分类</a>
+      <a href="/toys/">🧸 玩具箱</a>
+      <a href="/hot/">🔥 热榜雷达</a>
+      <a href="/daily/">📰 AI 日报</a>
+      <a href="/changelog/">📜 更新日志</a>
+      <a href="/about/">👋 关于本站</a>
+    </nav>
+    <h4 class="mm-label">工具分类</h4>
+    <div class="mm-cats">
+      {CATEGORIES.map((c) => (
+        <a href={`/category/${c.slug}/`}>
+          <span>{c.icon}</span>{c.name}<i>{toolsByCategory(c.slug).length}</i>
+        </a>
+      ))}
+    </div>
+    <div class="mm-actions">
+      <button id="mm-theme" type="button">🌙 切夜间模式</button>
+      <a class="mm-contact" href="/contact/">✉️ 联系我</a>
+    </div>
+  </div>
+</div>
 
 <script>
   // 顶栏下拉：点击开合（触屏），桌面悬停即开；同组互斥，点外部 / Esc 关闭
@@ -158,4 +194,36 @@ const activeGroup = GROUP_OF[current] ?? '';
 
   document.addEventListener('click', () => closeAll());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+
+  // ── 手机端全屏抽屉：汉堡开合、锁滚动、点链接即关、搜索转命令面板、主题同步 ──
+  const menu = document.getElementById('mobile-menu');
+  const menuBtn = document.getElementById('menu-btn');
+  if (menu && menuBtn) {
+    const setMenu = (open: boolean) => {
+      menu.classList.toggle('open', open);
+      menu.setAttribute('aria-hidden', String(!open));
+      menuBtn.setAttribute('aria-expanded', String(open));
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (open) {
+        // 打开时同步主题按钮文案（桌面切过主题后抽屉文案要跟上）
+        const mmTheme = document.getElementById('mm-theme');
+        if (mmTheme) mmTheme.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️ 切日间模式' : '🌙 切夜间模式';
+      }
+    };
+    menuBtn.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+    document.getElementById('menu-close')?.addEventListener('click', () => setMenu(false));
+    menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setMenu(false)));
+    document.getElementById('mm-search')?.addEventListener('click', () => {
+      setMenu(false);
+      (window as any).__openCmdk?.();
+    });
+    document.getElementById('mm-theme')?.addEventListener('click', () => {
+      // 复用桌面切换按钮：行为（含圆形扩散动画）完全一致，图标由其监听器更新
+      (document.getElementById('theme-toggle') as HTMLElement | null)?.click();
+      setTimeout(() => {
+        const mmTheme = document.getElementById('mm-theme');
+        if (mmTheme) mmTheme.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️ 切日间模式' : '🌙 切夜间模式';
+      }, 60);
+    });
+  }
 </script>

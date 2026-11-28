@@ -79,9 +79,9 @@ const TYPE_LABELS: Record<string, string> = {
   </section>
 
   <div class="calc-panel">
-    <div id="graph-container" style="position:relative;aspect-ratio:16 / 8;min-height:480px;max-height:820px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)">
-      <svg id="graph-svg" viewBox="0 0 1600 800" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%"></svg>
-      <div id="graph-info" style="position:absolute;top:12px;right:12px;max-width:220px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;display:none"></div>
+    <div id="graph-container" class="graph-box">
+      <svg id="graph-svg" viewBox="0 0 1600 800" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="graph-info" class="graph-info"></div>
     </div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12.5px">
       {Object.entries(TYPE_COLORS).map(([type, color]) => (
@@ -109,21 +109,11 @@ const TYPE_LABELS: Record<string, string> = {
     TYPE_COLORS: Record<string, string>;
   };
 
+  const box = document.getElementById('graph-container')!;
   const svg = document.getElementById('graph-svg')!;
   const info = document.getElementById('graph-info')!;
-  const W = 1600, H = 800;
-  // 椭圆布点：横向拉满，宽视野下节点间距更大
-  const RX = 560, RY = 280;
-  const cx = W / 2, cy = H / 2;
 
-  const positions = new Map<string, { x: number; y: number }>();
-  NODES.forEach((n, i) => {
-    const angle = (i / NODES.length) * Math.PI * 2 - Math.PI / 2;
-    positions.set(n.id, {
-      x: cx + Math.cos(angle) * RX,
-      y: cy + Math.sin(angle) * RY,
-    });
-  });
+  let selected: string | null = null;
 
   function highlight(id: string | null) {
     const connected = new Set<string>();
@@ -151,64 +141,111 @@ const TYPE_LABELS: Record<string, string> = {
       .map(([a, b, w]) => {
         const other = a === id ? b : a;
         const otherNode = NODES.find((n) => n.id === other)!;
-        return { name: otherNode.name, emoji: otherNode.emoji, weight: w };
+        return { id: other, name: otherNode.name, emoji: otherNode.emoji, weight: w };
       })
       .sort((a, b) => b.weight - a.weight);
     info.innerHTML = `
       <b>${node.emoji} ${node.name}</b>
       <p style="margin:4px 0 10px;color:var(--ink-3)">${node.desc}</p>
-      ${links.map((l) => `<div style="margin:2px 0">${l.emoji} ${l.name} <span style="color:var(--ink-3)">(${Math.round(l.weight * 100)}%)</span></div>`).join('')}
+      ${links.map((l) => `<div style="margin:2px 0"><a href="/tool/${l.id}/" style="color:inherit;text-decoration:none">${l.emoji} ${l.name}</a> <span style="color:var(--ink-3)">(${Math.round(l.weight * 100)}%)</span></div>`).join('')}
     `;
-    info.style.display = '';
+    info.style.display = 'block';
   }
 
-  // 画边
-  for (const [a, b, w] of EDGES) {
-    const pa = positions.get(a)!;
-    const pb = positions.get(b)!;
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    line.setAttribute('x1', String(pa.x)); line.setAttribute('y1', String(pa.y));
-    line.setAttribute('x2', String(pb.x)); line.setAttribute('y2', String(pb.y));
-    line.setAttribute('stroke', 'var(--ink-3)');
-    line.setAttribute('stroke-width', String(w * 3));
-    line.dataset.edge = `${a}|${b}`;
-    line.style.opacity = '.45';
-    line.style.transition = 'opacity .2s';
-    svg.appendChild(line);
+  function clearInfo() {
+    info.style.display = 'none';
+    highlight(null);
+    selected = null;
   }
 
-  // 画节点
-  for (const n of NODES) {
-    const p = positions.get(n.id)!;
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.dataset.node = n.id;
-    g.style.cursor = 'pointer';
-    g.style.transition = 'opacity .2s';
+  // ── 渲染：viewBox 跟随容器实际尺寸（1:1 像素），节点/字号随屏宽缩放。
+  // 手机竖屏（~340px）下椭圆改用「上下拉伸」比例，节点落在可视区内、文字可读。
+  function renderGraph() {
+    svg.innerHTML = '';
+    const W = Math.max(300, Math.round(box.clientWidth));
+    const H = Math.max(300, Math.round(box.clientHeight));
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
-    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    circle.setAttribute('cx', String(p.x)); circle.setAttribute('cy', String(p.y));
-    circle.setAttribute('r', '32');
-    circle.setAttribute('fill', TYPE_COLORS[n.type]!);
-    circle.setAttribute('opacity', '.18');
-    g.appendChild(circle);
+    const s = Math.max(Math.min(W / 900, 1), 0.4); // 节点缩放系数：900px 宽为基准，窄屏下限 0.4
+    const RX = W * 0.355, RY = H * 0.355;
+    const cx = W / 2, cy = H / 2;
 
-    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    text.setAttribute('x', String(p.x)); text.setAttribute('y', String(p.y + 6));
-    text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('font-size', '26');
-    text.textContent = n.emoji;
-    g.appendChild(text);
+    const positions = new Map<string, { x: number; y: number }>();
+    NODES.forEach((n, i) => {
+      const angle = (i / NODES.length) * Math.PI * 2 - Math.PI / 2;
+      positions.set(n.id, {
+        x: cx + Math.cos(angle) * RX,
+        y: cy + Math.sin(angle) * RY,
+      });
+    });
 
-    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    label.setAttribute('x', String(p.x)); label.setAttribute('y', String(p.y + 56));
-    label.setAttribute('text-anchor', 'middle');
-    label.setAttribute('font-size', '17');
-    label.setAttribute('fill', 'var(--ink-2)');
-    label.textContent = n.name;
-    g.appendChild(label);
+    const makeLine = (a: string, b: string, w: number) => {
+      const pa = positions.get(a)!;
+      const pb = positions.get(b)!;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', String(pa.x)); line.setAttribute('y1', String(pa.y));
+      line.setAttribute('x2', String(pb.x)); line.setAttribute('y2', String(pb.y));
+      line.setAttribute('stroke', 'var(--ink-3)');
+      line.setAttribute('stroke-width', String(w * 3 * s));
+      line.dataset.edge = `${a}|${b}`;
+      line.style.opacity = '.45';
+      line.style.transition = 'opacity .2s';
+      svg.appendChild(line);
+    };
+    for (const [a, b, w] of EDGES) makeLine(a, b, w);
 
-    g.addEventListener('mouseenter', () => { highlight(n.id); showInfo(n.id); });
-    g.addEventListener('mouseleave', () => { highlight(null); info.style.display = 'none'; });
-    svg.appendChild(g);
+    const R = 32 * s;
+    for (const n of NODES) {
+      const p = positions.get(n.id)!;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.dataset.node = n.id;
+      g.style.cursor = 'pointer';
+      g.style.transition = 'opacity .2s';
+
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', String(p.x)); circle.setAttribute('cy', String(p.y));
+      circle.setAttribute('r', String(R));
+      circle.setAttribute('fill', TYPE_COLORS[n.type]!);
+      circle.setAttribute('opacity', '.18');
+      g.appendChild(circle);
+
+      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      text.setAttribute('x', String(p.x)); text.setAttribute('y', String(p.y + 6 * s));
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('font-size', String(26 * s));
+      text.textContent = n.emoji;
+      g.appendChild(text);
+
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', String(p.x)); label.setAttribute('y', String(p.y + R + 24 * s));
+      label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('font-size', String(17 * s));
+      label.setAttribute('fill', 'var(--ink-2)');
+      label.textContent = n.name;
+      g.appendChild(label);
+
+      const activate = (id: string) => {
+        if (selected === id) { clearInfo(); return; } // 再点同一个节点 = 取消选中
+        selected = id;
+        highlight(id);
+        showInfo(id);
+      };
+      g.addEventListener('mouseenter', () => { highlight(n.id); showInfo(n.id); });
+      g.addEventListener('mouseleave', () => { selected ? highlight(selected) : highlight(null); selected ? showInfo(selected) : (info.style.display = 'none'); });
+      g.addEventListener('click', (e) => { e.stopPropagation(); activate(n.id); });
+      svg.appendChild(g);
+    }
+
+    // 点空白处清除选中（触屏主要靠这个关闭高亮）
+    svg.addEventListener('click', clearInfo);
+    // 恢复选中态（resize 重渲染后）
+    if (selected) { highlight(selected); showInfo(selected); }
   }
+
+  renderGraph();
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(renderGraph, 150);
+  });
 </script>
