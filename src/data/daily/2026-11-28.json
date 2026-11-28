@@ -1,20 +1,20 @@
 {
   "day": "2026-11-28",
-  "generatedAt": "2026-11-28T13:48:34.957Z",
+  "generatedAt": "2026-11-28T13:59:48.506Z",
   "quip": "各家都在卷 Agent，你的 Bug 也在卷你。",
   "items": [
     {
       "title": "AI made self-hosting fun again",
       "url": "https://janlukas.blog/posts/ai-self-hosting",
       "source": "HN",
-      "meta": "▲1109 · 509评",
+      "meta": "▲1110 · 510评",
       "summary": ""
     },
     {
       "title": "Group chat where your AI talks behind your back",
       "url": "https://construct22.com/",
       "source": "HN",
-      "meta": "▲696 · 288评",
+      "meta": "▲697 · 288评",
       "summary": ""
     },
     {
@@ -28,7 +28,7 @@
       "title": "Woman evicted after landlord's AI assistant told her she could delay rent",
       "url": "https://drmahfouz.substack.com/p/woman-evicted-after-landlords-ai",
       "source": "HN",
-      "meta": "▲134 · 104评",
+      "meta": "▲139 · 112评",
       "summary": ""
     },
     {
@@ -49,7 +49,7 @@
       "title": "Prospero: Bloat-free, native AI coding harness with ImGui",
       "url": "https://github.com/skeeto/prospero",
       "source": "HN",
-      "meta": "▲51 · 13评",
+      "meta": "▲51 · 14评",
       "summary": ""
     },
     {
@@ -60,11 +60,46 @@
       "summary": ""
     },
     {
-      "title": "thebodytheory01-commits/final-round-ai-desktop ⭐115",
+      "title": "thebodytheory01-commits/final-round-ai-desktop ⭐116",
       "url": "https://github.com/thebodytheory01-commits/final-round-ai-desktop",
       "source": "GitHub",
-      "meta": "⭐115 · HTML",
+      "meta": "⭐116 · HTML",
       "summary": "Final Round AI Desktop: Real-Time Interview Coaching, Speech Transcription, and Response Suggestions"
+    },
+    {
+      "title": "thinkingmachines/Inkling-2-Mini",
+      "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+      "source": "HF",
+      "meta": "⬇️155,741 · ❤️6498",
+      "summary": "image-text-to-text"
+    },
+    {
+      "title": "unsloth/Inkling-2-Mini-GGUF",
+      "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
+      "source": "HF",
+      "meta": "⬇️3,302,340 · ❤️1621",
+      "summary": "image-text-to-text · 基座 thinkingmachines/Inkling-2-Mini · 基座 quantized:thinkingmachines/Inkling-2-Mini"
+    },
+    {
+      "title": "SulphurAI/Sulphur-3",
+      "url": "https://huggingface.co/SulphurAI/Sulphur-3",
+      "source": "HF",
+      "meta": "⬇️539,421 · ❤️1383",
+      "summary": " · 基座 MiniMaxAI/MiniMax-H3 · 基座 finetune:MiniMaxAI/MiniMax-H3"
+    },
+    {
+      "title": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+      "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+      "source": "HF",
+      "meta": "⬇️382,546 · ❤️649",
+      "summary": "text-generation · 基座 Qwen/Qwen3.8-27B · 基座 quantized:Qwen/Qwen3.8-27B"
+    },
+    {
+      "title": "AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
+      "url": "https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
+      "source": "HF",
+      "meta": "⬇️1,059,763 · ❤️1047",
+      "summary": "image-text-to-text · 基座 thinkingmachines/Inkling-2-Mini · 基座 adapter:thinkingmachines/Inkling-2-Mini"
     }
   ]
 }
