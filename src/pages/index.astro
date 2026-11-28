@@ -71,12 +71,38 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
     <p style="margin:20px 0 0">
       <a class="visit-btn" id="lucky" href="#">🎲 手气不错 · 随机去一个工具</a>
     </p>
+    <p class="daily-tip">💡 今日一技 <code id="tip-cmd"></code> <span id="tip-desc"></span></p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <img class="hero-brand" src="/logo-hero.webp" alt="" width="320" height="320" />
       </div>
     </div>
     <script type="application/json" id="all-slugs" set:html={JSON.stringify(TOOLS.map((t) => t.slug))} />
+    <script>
+      // 今日一技：按本地日期轮换，每天一条真实实用的技巧
+      const TIPS: { c: string; d: string }[] = [
+        { c: 'git stash', d: '改到一半要切分支？先 stash 存档，回来 stash pop 续上' },
+        { c: 'Ctrl + R', d: '终端反向搜索历史命令，输个关键词翻出上周那条长命令' },
+        { c: 'sudo !!', d: '忘了加 sudo？!! 代表上一条命令，权限秒补' },
+        { c: 'Win + V', d: 'Windows 剪贴板历史，别再翻聊天记录找刚复制的东西' },
+        { c: 'Ctrl + Shift + T', d: '手滑关掉的浏览器标签页，一键整组复活' },
+        { c: 'Ctrl + Shift + Esc', d: '直达任务管理器，比 Ctrl+Alt+Delete 少绕一步' },
+        { c: 'Ctrl + P', d: 'VSCode 按文件名秒开文件，鼠标可以退休了' },
+        { c: 'git commit --amend', d: '刚提交完发现漏了文件？amend 补进上一个 commit' },
+        { c: ':w !sudo tee %', d: 'vim 打开只读文件改完了？这行让 root 帮你保存' },
+        { c: 'Ctrl + L', d: '终端清屏，手不用离开键盘' },
+        { c: 'Alt + Shift + F', d: 'VSCode 一键格式化，代码乱就装作没发生过' },
+        { c: 'Win + .', d: 'Windows 自带 emoji 面板，写文档表情自由' },
+        { c: 'git log --oneline --graph', d: '分支图画出来，谁改的谁一目了然' },
+        { c: 'F12 关闭缓存', d: '改样式没生效？Network 面板勾 Disabled cache 再排查' },
+        { c: 'Ctrl + Shift + V', d: '无格式粘贴，不把网页的花里胡哨带进文档' },
+        { c: 'git switch -', d: '和上一个分支来回横跳，跟 cd - 一个手感' },
+      ];
+      const day = Math.floor(Date.now() / 86400000);
+      const t = TIPS[day % TIPS.length]!;
+      document.getElementById('tip-cmd')!.textContent = t.c;
+      document.getElementById('tip-desc')!.textContent = '— ' + t.d;
+    </script>
   </section>
 
   <div class="home-grid">
@@ -118,6 +144,11 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
           <h3>🗣️ 黑话翻译器</h3>
           <p>「对齐颗粒度」「赋能抓手」——摇一条黑话看人话翻译，周会幸存者互助。</p>
           <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">周会保命</span></div>
+        </a>
+        <a class="card" href="/toys/bugreport/">
+          <h3>🐛 Bug 报告翻译器</h3>
+          <p>「它就是不行」——一键翻译成复现步骤、期望结果、严重度俱全的正规 Bug Report。</p>
+          <div class="tags"><span class="tag">摸鱼</span><span class="tag plain">格式能救命</span></div>
         </a>
         <div class="card" style="cursor:default" title="就在本页试试">
           <h3>🕹️ 隐藏彩蛋</h3>
@@ -185,10 +216,15 @@ const fmtDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padS
       <p>Hacker News、GitHub 新星、V2EX 热帖，打开页面实时抓取，一屏看完。</p>
       <div class="tags"><span class="tag">实时</span><span class="tag plain">摸鱼资讯</span></div>
     </a>
-    <a class="card" href="/blog/local-llm-vram-guide/">
+    <a class="card" href="/vs/">
+      <h3>⚔️ 工具 VS 对比卡</h3>
+      <p>选两个工具生成毒舌对比卡片图，微信群里一张图吵完所有架。</p>
+      <div class="tags"><span class="tag">分享</span><span class="tag plain">一键出图</span></div>
+    </a>
+    <a class="card" href="/tools/llm-vram/">
       <h3>🖥️ 本地大模型配置选择器</h3>
-      <p>输入你的显卡型号，直接给出能跑的模型档位。筹备中，先看原理文章。</p>
-      <div class="tags"><span class="tag plain">筹备中</span></div>
+      <p>输入你的显卡显存，直接给出能跑哪些模型、什么量化档位、上下文给多大。</p>
+      <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
     </a>
     <a class="card" href="/blog/2026-ai-assistant-guide/">
       <h3>🤖 AI 助手怎么选？</h3>

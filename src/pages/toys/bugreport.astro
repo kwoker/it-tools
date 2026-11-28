@@ -1,0 +1,181 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const title = 'Bug 报告翻译器 · 把「它就是不行」翻译成正规 bug report | 码得清玩具箱';
+const description = '「它就是不行」「点一下就崩了」——输入人话描述，一键生成复现步骤、期望结果、实际结果、严重度俱全的正规 Bug 报告。本地运行，测试同学看了都点头。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / Bug 报告翻译器</nav>
+    <h1>🐛 Bug 报告翻译器</h1>
+    <p class="sub">把「它就是不行」翻译成测试同学挑不出毛病的正规 Bug Report。严重度帮你定好，锅甩得明明白白。</p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field" style="grid-column:1/-1">
+        <label for="raw">用人话描述这个 Bug</label>
+        <textarea id="raw" rows="3" placeholder="比如：点了一下按钮页面就白了，气死我了"></textarea>
+        <p class="hint">越随意越好，翻译器最擅长化腐朽为神奇</p>
+      </div>
+      <div class="field">
+        <label for="env">发生环境</label>
+        <select id="env">
+          <option>Chrome（最新版）</option>
+          <option>Edge（最新版）</option>
+          <option>Safari（macOS）</option>
+          <option>生产环境 · 用户侧</option>
+          <option>测试环境 · 预发一致</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="freq">复现频率</label>
+        <select id="freq">
+          <option value="必现">100% 必现</option>
+          <option value="大概">约 80% 复现</option>
+          <option value="玄学">偶现（约 5%，暂无稳定路径）</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn" id="gen">🔁 翻译成正规报告</button>
+      <button class="btn ghost" id="copy" disabled>复制报告</button>
+    </div>
+    <div class="term" style="max-width:100%;margin:18px 0 0">
+      <div class="term-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="term-title">bug-report.md</span>
+      </div>
+      <div class="term-body" id="out" style="min-height:150px;white-space:pre-wrap">> 等待翻译……</div>
+    </div>
+    <p class="toy-note" id="note"></p>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>使用须知</h2>
+    <ul>
+      <li>本工具产出的是「格式正规」的报告，内容仍需你补充真实细节——格式能救命，细节靠自己。</li>
+      <li>严重度默认从轻（P2），如需「P0 线上事故」级别，请先确认这不是你自己忘了清缓存。</li>
+      <li>附赠甩锅建议仅供参考，请酌情采用。</li>
+    </ul>
+  </section>
+</Base>
+
+<script>
+  const REPRO: Record<string, string[]> = {
+    front: ['打开目标页面，等待加载完成', '执行触发操作（点击/提交/切换）', '观察页面表现'],
+    api: ['携带有效凭证调用目标接口', '传入与线上一致的请求参数', '观察响应与状态码'],
+    data: ['准备一批常规数据（与历史口径一致）', '执行对应的写入/查询操作', '核对返回结果与预期'],
+    style: ['以 1440px 与 375px 两档宽度打开页面', '定位到目标模块', '对比设计稿逐项检查'],
+    general: ['登录并进入相关功能页', '按日常使用路径执行操作', '观察系统行为'],
+  };
+  const EXPECT = [
+    '页面保持可用，用户操作得到符合预期的反馈，无异常中断。',
+    '接口返回 200 与结构正确的业务数据，前端正常渲染。',
+    '计算结果与口径一致，无精度丢失与字段错位。',
+  ];
+  const SEVERITY: { s: string; why: string }[] = [
+    { s: 'P1 · 高（主流程受阻，存在临时绕行方案）', why: '先发出来占个位，免得升级时没排面。' },
+    { s: 'P2 · 中（功能受损，可重试恢复）', why: '默认档位：不高不低，进可攻退可守。' },
+    { s: 'P3 · 低（体验问题，可排期）', why: '给排期表一个面子，别占人家 P1 的坑。' },
+  ];
+  const BLAME = [
+    '甩锅建议：先查最近一次上线 diff，能定位到人就不叫甩锅，叫「快速归因」。',
+    '甩锅建议：附上「清缓存后恢复」截图，一半的玄学 Bug 会当场社死。',
+    '甩锅建议：声明「上游数据源波动」，把战场悄悄转移到隔壁团队。',
+    '甩锅建议：贴一段堆栈，哪怕看不懂——专业感本身就是战斗力。',
+  ];
+  const TITLE_FIX: [RegExp, string][] = [
+    [/白屏|空白/, '页面加载后渲染空白'],
+    [/崩|闪退/, '操作触发进程异常退出'],
+    [/超时|卡|慢/, '关键操作响应超时'],
+    [/数据|数字|金额/, '数据展示与预期不一致'],
+    [/样式|错位|歪|重叠/, '样式错位与设计稿不符'],
+    [/登录|登不上/, '登录流程异常'],
+    [/按钮|点击/, '交互操作未按预期响应'],
+  ];
+
+  const outEl = document.getElementById('out')!;
+  const noteEl = document.getElementById('note')!;
+  const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+  let current = '';
+
+  function pick<T>(arr: T[]): T {
+    return arr[Math.floor(Math.random() * arr.length)]!;
+  }
+
+  function esc(s: string) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  }
+
+  function classify(raw: string): keyof typeof REPRO {
+    if (/接口|请求|超时|后端|服务端/.test(raw)) return 'api';
+    if (/数据|数字|金额|统计|对不上/.test(raw)) return 'data';
+    if (/样式|错位|歪|重叠|颜色|字号/.test(raw)) return 'style';
+    if (/页面|白屏|空白|渲染/.test(raw)) return 'front';
+    return 'general';
+  }
+
+  document.getElementById('gen')!.addEventListener('click', () => {
+    const raw = (document.getElementById('raw') as HTMLTextAreaElement).value.trim();
+    if (!raw) {
+      noteEl.textContent = '📝 至少写一句人话，比如「点了一下就崩了」';
+      return;
+    }
+    const env = (document.getElementById('env') as HTMLSelectElement).value;
+    const freq = (document.getElementById('freq') as HTMLSelectElement).value;
+    const kind = classify(raw);
+    const steps = REPRO[kind] ?? REPRO.general;
+    const sev = freq === '必现' ? SEVERITY[0]! : freq === '大概' ? SEVERITY[1]! : SEVERITY[2]!;
+    const short = raw.replace(/[。！！~\s]+$/, '').slice(0, 24);
+    const titleFix = TITLE_FIX.find(([re]) => re.test(raw))?.[1];
+    const title = titleFix ?? short;
+
+    current = [
+      `## 标题`,
+      `[${freq === '玄学' ? '偶现' : '稳定复现'}] ${title}`,
+      ``,
+      `## 环境`,
+      `- 端：${env}`,
+      `- 账号：普通权限用户（非管理员）`,
+      ``,
+      `## 复现步骤`,
+      ...steps.map((s, i) => `${i + 1}. ${s}`),
+      `${steps.length + 1}. 问题按「${freq}」出现（用户描述：${short}）`,
+      ``,
+      `## 期望结果`,
+      pick(EXPECT),
+      ``,
+      `## 实际结果`,
+      `${raw}（用户原话，实际现象以录屏/截图为准）`,
+      ``,
+      `## 严重度`,
+      `${sev.s}——${sev.why}`,
+      ``,
+      `## 附加信息`,
+      pick(BLAME),
+    ].join('\n');
+
+    outEl.innerHTML = esc(current);
+    noteEl.textContent = '✅ 翻译完成。格式已正规，细节请自行补齐后再提交。';
+    copyBtn.disabled = false;
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(current);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = current;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const old = copyBtn.textContent;
+    copyBtn.textContent = '已复制 ✓';
+    setTimeout(() => { copyBtn.textContent = old; }, 1500);
+  });
+</script>

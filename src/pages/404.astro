@@ -11,6 +11,8 @@ import Base from '../layouts/Base.astro';
       </div>
       <div class="term-body"><span class="cmd">$ cd 这个页面</span>
 <span class="out">bash: cd: 这个页面: No such file or directory</span>
+<span class="cmd">$ <span id="notfound-cmd">curl 你访问的地址</span></span>
+<span class="out">zsh: command not found: <span id="notfound-path">/这个地址</span> —— 它连编译都没活过</span>
 <span class="cmd">$ git log --oneline 它的一生</span>
 <span class="out">(HEAD -> main) 404: 需求评审时被砍了，RIP</span></div>
     </div>
@@ -23,3 +25,10 @@ import Base from '../layouts/Base.astro';
     </p>
   </section>
 </Base>
+
+<script>
+  // 把用户实际访问的路径填进终端报错，404 也能对上暗号
+  const path = decodeURIComponent(location.pathname + location.search) || '/';
+  document.getElementById('notfound-path')!.textContent = path;
+  document.getElementById('notfound-cmd')!.textContent = `curl ${path}`;
+</script>

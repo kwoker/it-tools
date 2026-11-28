@@ -1,0 +1,192 @@
+---
+import Base from '../layouts/Base.astro';
+import { TOOLS } from '../data/tools';
+import { SITE } from '../data/site';
+
+const title = '工具 VS 对比卡 · 一张图吵完所有架 | 码得清';
+const description = '任意选两个收录工具，一键生成毒舌对比卡片图：优点、槽点、辣评同框，微信群里转发利器。纯前端出图，数据不出浏览器。';
+
+// 给前端的精简数据（画 canvas 用）
+const DATA = JSON.stringify(
+  TOOLS.map((t) => ({
+    n: t.name,
+    d: t.desc,
+    p: t.pros[0] ?? '',
+    c: t.cons[0] ?? '',
+    r: t.roast ?? '',
+    tags: t.tags.slice(0, 3),
+  }))
+);
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 工具 VS 对比卡</nav>
+    <h1>⚔️ 工具 VS 对比卡</h1>
+    <p class="sub">选两个收录过的工具，生成一张毒舌对比卡片：优点、槽点、辣评同框。转发、吵架、劝退、种草，一张图全办了。</p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field">
+        <label for="left">左边选手</label>
+        <select id="left"></select>
+      </div>
+      <div class="field">
+        <label for="right">右边选手</label>
+        <select id="right"></select>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn" id="swap">🔁 交换两侧</button>
+      <button class="btn" id="regen">🎲 随机一对</button>
+      <button class="btn ghost" id="download">⬇️ 下载卡片图</button>
+    </div>
+    <div style="margin-top:18px;text-align:center">
+      <canvas id="card" width="1200" height="630" style="max-width:100%;border-radius:14px;box-shadow:var(--shadow)"></canvas>
+      <p class="hint" style="margin-top:10px">1200×630 · 发微博/微信群/朋友圈尺寸刚好</p>
+    </div>
+  </div>
+</Base>
+
+<script type="application/json" id="vs-data" set:html={DATA} />
+
+<script>
+  const DATA: { n: string; d: string; p: string; c: string; r: string; tags: string[] }[] = JSON.parse(
+    document.getElementById('vs-data')!.textContent!
+  );
+  const canvas = document.getElementById('card') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const CREAM = '#EDE6D2';
+  const GOLD = '#D5B33F';
+  const NAVY = '#1C3540';
+  const SUB = '#A8B6C5';
+
+  // 填充下拉框（按收录顺序）
+  const left = document.getElementById('left') as HTMLSelectElement;
+  const right = document.getElementById('right') as HTMLSelectElement;
+  DATA.forEach((t, i) => {
+    left.add(new Option(t.n, String(i)));
+    right.add(new Option(t.n, String(i)));
+  });
+  right.selectedIndex = 1;
+  let li = 0;
+  let ri = 1;
+
+  function draw() {
+    const L = DATA[li]!;
+    const R = DATA[ri]!;
+    // 底：深藏青 + 细金框（与 OG 分享图同族）
+    ctx.fillStyle = NAVY;
+    ctx.fillRect(0, 0, 1200, 630);
+    ctx.strokeStyle = 'rgba(213, 179, 63, .8)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(28, 28, 1144, 574);
+
+    // 中央 VS 圆章
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(600, 315, 58, 0, Math.PI * 2);
+    ctx.fillStyle = '#12222d';
+    ctx.fill();
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = GOLD;
+    ctx.font = 'bold 44px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('VS', 600, 318);
+    ctx.restore();
+
+    // 左右两栏
+    const col = (t: typeof L, x: number, align: CanvasTextAlign, flip: boolean) => {
+      ctx.textAlign = align;
+      ctx.fillStyle = CREAM;
+      ctx.font = 'bold 54px system-ui, sans-serif';
+      ctx.fillText(t.n, x, 128);
+      ctx.fillStyle = SUB;
+      ctx.font = '24px system-ui, sans-serif';
+      ctx.fillText(t.tags.join(' · '), x, 172);
+      ctx.fillStyle = CREAM;
+      ctx.font = '600 27px system-ui, sans-serif';
+      ctx.fillText('✅ 优点', x, 240);
+      ctx.fillStyle = '#d8e2ec';
+      ctx.font = '24px system-ui, sans-serif';
+      wrapText(t.p, x, 276, 440, 36);
+      ctx.fillStyle = CREAM;
+      ctx.font = '600 27px system-ui, sans-serif';
+      ctx.fillText('❌ 槽点', x, 368);
+      ctx.fillStyle = '#d8e2ec';
+      ctx.font = '24px system-ui, sans-serif';
+      wrapText(t.c, x, 404, 440, 36);
+      ctx.fillStyle = flip ? '#7ee2a8' : GOLD;
+      ctx.font = '22px system-ui, sans-serif';
+      wrapText('🌶️ ' + t.r, x, 506, 460, 32);
+    };
+
+    ctx.clearRect(0, 0, 0, 0);
+    col(L, 110, 'left', false);
+    col(R, 1090, 'right', true);
+
+    // 底部品牌
+    ctx.textAlign = 'center';
+    ctx.fillStyle = SUB;
+    ctx.font = '24px system-ui, sans-serif';
+    ctx.fillText('码得清 · 每个工具，选得清', 600, 566);
+  }
+
+  function wrapText(text: string, x: number, y: number, maxW: number, lh: number) {
+    if (!text) return;
+    let line = '';
+    let yy = y;
+    for (const ch of text) {
+      if (ctx.measureText(line + ch).width > maxW) {
+        ctx.fillText(line, x, yy);
+        line = ch;
+        yy += lh;
+        if (yy > 480) break;
+      } else {
+        line += ch;
+      }
+    }
+    ctx.fillText(line, x, yy);
+  }
+
+  function syncFromSelect() {
+    li = Number(left.value);
+    ri = Number(right.value);
+    if (li === ri) {
+      ri = (ri + 1) % DATA.length;
+      right.selectedIndex = ri;
+    }
+    draw();
+  }
+
+  left.addEventListener('change', syncFromSelect);
+  right.addEventListener('change', syncFromSelect);
+  document.getElementById('swap')!.addEventListener('click', () => {
+    [li, ri] = [ri, li];
+    left.selectedIndex = li;
+    right.selectedIndex = ri;
+    draw();
+  });
+  document.getElementById('regen')!.addEventListener('click', () => {
+    // 随机换一对选手，重新出图
+    li = Math.floor(Math.random() * DATA.length);
+    do {
+      ri = Math.floor(Math.random() * DATA.length);
+    } while (ri === li);
+    left.selectedIndex = li;
+    right.selectedIndex = ri;
+    draw();
+  });
+  document.getElementById('download')!.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = `${DATA[li]!.n}-vs-${DATA[ri]!.n}-码得清.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  draw();
+</script>

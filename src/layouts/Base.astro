@@ -3,6 +3,19 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
 import { SITE } from '../data/site';
+import { TOOLS } from '../data/tools';
+import { CATEGORIES } from '../data/categories';
+
+// Ctrl+K 命令面板数据：静态页 + 分类 + 全部收录工具
+const CMDK_ITEMS = JSON.stringify([
+  ...[
+    ['首页', '/'], ['分类', '/categories/'], ['搜索', '/search/'], ['玩具箱', '/toys/'],
+    ['热榜', '/hot/'], ['博客', '/blog/'], ['关于', '/about/'],
+    ['AI 价格计算器', '/tools/ai-price/'], ['工具 VS 对比卡', '/vs/'], ['显卡选模型', '/tools/llm-vram/'],
+  ].map(([n, u]) => ({ t: '页面', n, u })),
+  ...CATEGORIES.map((c) => ({ t: '分类', n: c.name, u: `/category/${c.slug}/` })),
+  ...TOOLS.map((t) => ({ t: '工具', n: t.name, u: `/tool/${t.slug}/`, d: t.desc })),
+]);
 
 interface Props {
   title: string;
@@ -35,6 +48,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.jpg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" type="application/rss+xml" title="码得清博客" href="/feed.xml" />
     <meta property="og:site_name" content={SITE.name} />
@@ -215,6 +229,98 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
           showToast('🎉 彩蛋触发：工具选得清，头发掉得明。30 条命已到账，请查收。');
         }
       });
+
+      // PWA：Service Worker 注册（静默失败，不支持就算了）
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
+    <script type="application/json" id="cmdk-data" set:html={CMDK_ITEMS} />
+    <div id="cmdk" hidden>
+      <div class="cmdk-backdrop"></div>
+      <div class="cmdk-panel">
+        <input id="cmdk-input" type="text" placeholder="搜索工具、分类、页面…（↑↓ 选择，回车跳转，Esc 关闭）" autocomplete="off" />
+        <div id="cmdk-list"></div>
+      </div>
+    </div>
+    <script>
+      // ── Ctrl+K / Cmd+K 命令面板：键盘党全站直达 ──
+      {
+        const kEl = document.getElementById('cmdk')!;
+        const input = document.getElementById('cmdk-input') as HTMLInputElement;
+        const list = document.getElementById('cmdk-list')!;
+        const ITEMS: { t: string; n: string; u: string; d?: string }[] = JSON.parse(
+          document.getElementById('cmdk-data')!.textContent!
+        );
+        let visible: typeof ITEMS = [];
+        let sel = 0;
+
+        function render(q: string) {
+          const s = q.trim().toLowerCase();
+          visible = s
+            ? ITEMS.filter((it) => (it.n + ' ' + (it.d ?? '')).toLowerCase().includes(s)).slice(0, 12)
+            : ITEMS.slice(0, 12);
+          sel = 0;
+          list.innerHTML =
+            visible
+              .map(
+                (it, i) =>
+                  `<div class="cmdk-item${i === 0 ? ' on' : ''}" data-u="${it.u}"><span class="cmdk-type">${it.t}</span><b>${it.n}</b>${it.d ? `<i>${it.d.slice(0, 34)}</i>` : ''}</div>`
+              )
+              .join('') || '<div class="cmdk-empty">查无此项，换个关键词试试</div>';
+          list.querySelectorAll('.cmdk-item').forEach((el) =>
+            el.addEventListener('click', () => go((el as HTMLElement).dataset.u!))
+          );
+        }
+
+        function mark() {
+          list.querySelectorAll('.cmdk-item').forEach((el, i) => el.classList.toggle('on', i === sel));
+          (list.querySelector('.cmdk-item.on') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+        }
+
+        function open() {
+          kEl.hidden = false;
+          input.value = '';
+          render('');
+          input.focus();
+        }
+        function close() {
+          kEl.hidden = true;
+        }
+        function go(u: string) {
+          close();
+          location.href = u;
+        }
+
+        window.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            kEl.hidden ? open() : close();
+          } else if (e.key === 'Escape' && !kEl.hidden) {
+            close();
+          }
+        });
+        input.addEventListener('input', () => render(input.value));
+        input.addEventListener('keydown', (e) => {
+          if (!visible.length) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            sel = (sel + 1) % visible.length;
+            mark();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            sel = (sel - 1 + visible.length) % visible.length;
+            mark();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            go(visible[sel]!.u);
+          }
+        });
+        (kEl.querySelector('.cmdk-backdrop') as HTMLElement).addEventListener('click', close);
+        render('');
+      }
     </script>
   </body>
 </html>

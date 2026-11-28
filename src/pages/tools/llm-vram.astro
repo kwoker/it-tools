@@ -1,0 +1,148 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '本地大模型配置选择器 · 你的显卡能跑哪个模型 | 码得清';
+const description = '输入显卡显存（RTX 4060 到 H100 都有预置），一键算出本地能跑哪些开源大模型、Q4/Q8 量化档位显存占用与推荐上下文长度。纯本地估算，不上传。';
+---
+
+<Base title={title} description={description} nav="tools">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / 自研工具 / 本地大模型配置选择器</nav>
+    <h1>🖥️ 本地大模型配置选择器</h1>
+    <p class="sub">
+      「我的显卡到底能跑哪个模型？」选显存大小，常见开源模型逐个告诉你：<b>能不能跑、用什么量化、上下文开多大</b>。
+      估算在你的浏览器里完成，原理见 <a href="/blog/local-llm-vram-guide/">《本地跑大模型入门》</a>。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field">
+        <label for="gpu">显卡预置</label>
+        <select id="gpu">
+          <option value="8">RTX 4060 · 8G</option>
+          <option value="12">RTX 4070 · 12G</option>
+          <option value="16" selected>RTX 4080 / 5080 · 16G</option>
+          <option value="24">RTX 4090 / 3090 · 24G</option>
+          <option value="32">RTX 5090 · 32G</option>
+          <option value="48">A6000 · 48G</option>
+          <option value="80">A100 / H100 · 80G</option>
+          <option value="custom">自定义…</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="vram-custom">自定义显存（GB）</label>
+        <input id="vram-custom" type="number" min="2" max="256" step="1" value="16" disabled />
+        <p class="hint">选「自定义」后生效</p>
+      </div>
+      <div class="field">
+        <label for="ctx">目标上下文长度</label>
+        <select id="ctx">
+          <option value="4096">4K · 短对话</option>
+          <option value="8192" selected>8K · 日常使用</option>
+          <option value="16384">16K · 长文档</option>
+          <option value="32768">32K · 超长文本</option>
+        </select>
+        <p class="hint">上下文越长，KV Cache 吃显存越多</p>
+      </div>
+      <div class="field">
+        <label>用途建议</label>
+        <select disabled>
+          <option>按当前组合实时计算 ↓</option>
+        </select>
+      </div>
+    </div>
+
+    <h2 class="section-label" style="margin-top:22px">常见开源模型 · 逐个判断</h2>
+    <div id="model-table" style="display:flex;flex-direction:column;gap:8px"></div>
+
+    <div class="prose" style="margin-top:22px">
+      <p class="hint">
+        估算口径：Q4_K_M ≈ 0.58 GB / 1B 参数，Q8_0 ≈ 1.07 GB / 1B 参数，另加约 1.2GB 运行开销与按参数量估算的 KV Cache。
+        实际 GGUF 文件大小因模型词表与结构略有出入；MoE / 多模态模型不适用本表。想要更准，直接看模型发布页的量化文件体积。
+      </p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  // 显存估算（GB）：粗口径但方向准，够回答「能不能跑」
+  const MODELS: { n: string; b: number }[] = [
+    { n: 'Qwen2.5-0.5B', b: 0.5 },
+    { n: 'Qwen2.5-1.5B', b: 1.5 },
+    { n: 'Qwen2.5-3B', b: 3 },
+    { n: 'Qwen2.5-7B', b: 7 },
+    { n: 'DeepSeek-R1-Distill-7B', b: 7 },
+    { n: 'Llama-3-8B', b: 8 },
+    { n: 'GLM-4-9B', b: 9 },
+    { n: 'DeepSeek-R1-Distill-14B', b: 14 },
+    { n: 'Qwen2.5-14B', b: 14 },
+    { n: 'Qwen2.5-32B', b: 32 },
+    { n: 'DeepSeek-R1-Distill-32B', b: 32 },
+    { n: 'Yi-34B', b: 34 },
+    { n: 'Llama-3-70B', b: 70 },
+    { n: 'Qwen2.5-72B', b: 72 },
+  ];
+  const OVERHEAD = 1.2; // 推理运行时固定开销
+  const table = document.getElementById('model-table')!;
+  const gpu = document.getElementById('gpu') as HTMLSelectElement;
+  const vramCustom = document.getElementById('vram-custom') as HTMLInputElement;
+  const ctxSel = document.getElementById('ctx') as HTMLSelectElement;
+
+  function vram(): number {
+    return gpu.value === 'custom' ? Number(vramCustom.value) || 0 : Number(gpu.value);
+  }
+
+  function kv(b: number, ctx: number): number {
+    // 8K 上下文约 0.13GB/1B 参数（Q8 KV），线性换算
+    return b * 0.13 * (ctx / 8192);
+  }
+
+  function calc() {
+    const v = vram();
+    const ctx = Number(ctxSel.value);
+    const rows = MODELS.map((m) => {
+      const q4 = m.b * 0.58 + kv(m.b, ctx) + OVERHEAD;
+      const q8 = m.b * 1.07 + kv(m.b, ctx) + OVERHEAD;
+      let s: 'q8' | 'q4' | 'no';
+      if (q8 <= v) s = 'q8';
+      else if (q4 <= v) s = 'q4';
+      else s = 'no';
+      return { m, q4, q8, s };
+    });
+    const best = [...rows].reverse().find((r) => r.s !== 'no');
+    table.innerHTML = rows
+      .map((r) => {
+        const color = r.s === 'q8' ? '#2ecc71' : r.s === 'q4' ? GOLD : '#8a93a0';
+        const label =
+          r.s === 'q8'
+            ? `✅ 能跑，建议 Q8 量化（约 ${r.q8.toFixed(1)}GB），画质损失最小`
+            : r.s === 'q4'
+              ? `🟡 能跑，用 Q4 量化（约 ${r.q4.toFixed(1)}GB），速度优先推荐这个档`
+              : `❌ 跑不动：Q4 也要 ${r.q4.toFixed(1)}GB，超出 ${v}G 显存`;
+        return `<div style="display:flex;justify-content:space-between;gap:14px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">
+          <b style="flex:none">${r.m.n}</b>
+          <span style="color:${color};font-size:13.5px;text-align:right">${label}</span>
+        </div>`;
+      })
+      .join('');
+    const head = document.querySelector('.calc-panel .section-label') as HTMLElement | null;
+    if (head)
+      head.textContent =
+        v > 0
+          ? best
+            ? `常见开源模型 · ${v}G 显存 + ${Number(ctxSel.value) / 1024}K 上下文：最大能跑 ${best.m.n}`
+            : `常见开源模型 · ${v}G 显存 + ${Number(ctxSel.value) / 1024}K 上下文：表内模型都跑不动，选小参数或上云`
+          : '常见开源模型 · 逐个判断';
+  }
+
+  const GOLD = '#D5B33F';
+  gpu.addEventListener('change', () => {
+    vramCustom.disabled = gpu.value !== 'custom';
+    calc();
+  });
+  vramCustom.addEventListener('input', calc);
+  ctxSel.addEventListener('change', calc);
+  calc();
+</script>

@@ -404,6 +404,24 @@ html:not([data-theme="dark"]) .hero.v2 .term { box-shadow: var(--shadow), 0 0 0 
 html:not([data-theme="dark"]) .hero-float { color: rgba(23, 92, 62, .14); }
 html:not([data-theme="dark"]) #hero-rain { opacity: .38; }
 
+/* ── Ctrl+K 命令面板 ── */
+#cmdk { position: fixed; inset: 0; z-index: 90; }
+#cmdk[hidden] { display: none; }
+.cmdk-backdrop { position: absolute; inset: 0; background: rgba(10, 14, 18, .55); backdrop-filter: blur(2px); }
+.cmdk-panel { position: relative; max-width: 540px; margin: 12vh auto 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 80px rgba(0, 0, 0, .4); overflow: hidden; }
+#cmdk-input { width: 100%; border: 0; outline: 0; background: transparent; padding: 15px 18px; font-size: 15px; color: var(--ink); border-bottom: 1px solid var(--line); font-family: inherit; box-sizing: border-box; }
+#cmdk-list { max-height: 320px; overflow-y: auto; padding: 6px; }
+.cmdk-item { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--ink); }
+.cmdk-item b { font-weight: 600; flex: none; }
+.cmdk-item i { font-style: normal; color: var(--ink-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-item.on { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+.cmdk-type { font-size: 11px; color: var(--brand); border: 1px solid currentColor; border-radius: 5px; padding: 0 5px; flex: none; }
+.cmdk-empty { padding: 18px; text-align: center; color: var(--ink-3); font-size: 13px; }
+
+/* ── 今日一技 ── */
+.daily-tip { margin: 16px 0 0; font-size: 13px; color: var(--ink-3); }
+.daily-tip code { font-family: var(--mono); background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--brand); font-size: 12.5px; }
+
 /* ── 动效基础设施（JS 加 body.fx 后才启用，无 JS 时页面完整可见） ── */
 /* 入场动画：卡片/小组件进入视口时淡入上移 */
 body.fx .rv { opacity: 0; transform: translateY(16px); transition: opacity .55s ease, transform .55s cubic-bezier(.2,.7,.3,1); }
