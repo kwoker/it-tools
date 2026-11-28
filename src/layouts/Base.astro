@@ -10,7 +10,7 @@ import { CATEGORIES } from '../data/categories';
 const CMDK_ITEMS = JSON.stringify([
   ...[
     ['首页', '/'], ['分类', '/categories/'], ['搜索', '/search/'], ['玩具箱', '/toys/'],
-    ['热榜', '/hot/'], ['博客', '/blog/'], ['关于', '/about/'],
+    ['热榜', '/hot/'], ['AI 日报', '/daily/'], ['博客', '/blog/'], ['关于', '/about/'],
     ['AI 价格计算器', '/tools/ai-price/'], ['工具 VS 对比卡', '/vs/'], ['显卡选模型', '/tools/llm-vram/'],
   ].map(([n, u]) => ({ t: '页面', n, u })),
   ...CATEGORIES.map((c) => ({ t: '分类', n: c.name, u: `/category/${c.slug}/` })),

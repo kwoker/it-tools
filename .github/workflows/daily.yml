@@ -1,0 +1,32 @@
+name: daily
+on:
+  schedule:
+    - cron: '0 22 * * *' # UTC 22:00 = 北京时间每天 06:00
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-gen
+  cancel-in-progress: false
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 抓取并生成当日日报
+        run: node scripts/gen-daily.mjs
+
+      - name: 提交日报数据（触发站点重建）
+        run: |
+          git config user.name "daily-bot"
+          git config user.email "bot@kwoker.com"
+          git add src/data/daily/
+          git diff --cached --quiet || git commit -m "chore(daily): $(date -u +%F) AI 日报 [skip ci]"
+          git push
