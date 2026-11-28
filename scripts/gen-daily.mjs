@@ -37,6 +37,7 @@ async function hn() {
         source: 'HN',
         meta: `▲${h.points} · ${h.num_comments}评`,
         summary: h.story_text ? String(h.story_text).replace(/<[^>]+>/g, '').slice(0, 120) : '',
+        zh: '', // 中文摘要，抓取后统一翻译
       }));
   } catch (e) { return fail('HN', e); }
 }
@@ -143,10 +144,14 @@ async function zh(text) {
   return out;
 }
 
-/* GitHub 描述翻译 + HF 模型名生成中文一行 */
+/* 中文化：HN 标题 + GitHub 描述 + HF 模型条目全部生成中文行 */
 for (const it of items) {
-  if (it.source === 'GitHub' && it.summary) it.summary = await zh(it.summary);
-  if (it.source === 'HF') {
+  if (it.source === 'HN') {
+    it.zh = await zh(it.title); // 标题中文版放 zh 字段，原英文标题保留
+    if (it.summary) it.summary = await zh(it.summary);
+  } else if (it.source === 'GitHub' && it.summary) {
+    it.summary = await zh(it.summary);
+  } else if (it.source === 'HF') {
     const modelName = it.title;
     it.title = await zh(`AI model release: ${modelName} — ${it.summary}`);
     it.meta = `${modelName} · ${it.meta}`; // 原模型名挪到 meta 里保留可搜索性

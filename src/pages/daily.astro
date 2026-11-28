@@ -46,11 +46,13 @@ const description = current
       <p class="roast" style="margin-top:14px">🌶️ {current.data.quip}</p>
 
       <div class="daily-list">
-        {current.data.items.map((it: { title: string; url: string; source: string; meta: string; summary: string }) => (
+        {current.data.items.map((it: { title: string; url: string; source: string; meta: string; summary: string; zh?: string }) => (
           <a class="hot-item" href={it.url} target="_blank" rel="noreferrer">
             <div class="hi-title">
-              <span class="tag plain" style="margin-right:8px">{it.source}</span>{it.title}
+              <span class="tag plain" style="margin-right:8px">{it.source}</span>
+              {it.zh ?? it.title}
             </div>
+            {it.zh && it.zh !== it.title && <div class="hi-meta" style="font-family:var(--mono)">{it.title}</div>}
             {it.summary && <div class="hi-meta">{it.summary}</div>}
             <div class="hi-meta">{it.meta}</div>
           </a>
