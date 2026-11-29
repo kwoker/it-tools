@@ -27,9 +27,8 @@ const HOLIDAYS = [
   { name: '国庆节', date: '2027-10-01' },
 ];
 
-/* 搜索引擎：mqdq 站内走本站 /search/，其余新标签直达 */
+/* 搜索引擎：全部新标签直达（起始页保留在你面前） */
 const ENGINES: Record<string, { name: string; url: string; param: string }> = {
-  mqdq: { name: '码得清', url: '/search/', param: 'q' },
   baidu: { name: '百度', url: 'https://www.baidu.com/s', param: 'wd' },
   google: { name: 'Google', url: 'https://www.google.com/search', param: 'q' },
   bing: { name: 'Bing', url: 'https://www.bing.com/search', param: 'q' },
@@ -52,7 +51,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <button class:list={['engine', i === 0 && 'on']} data-e={k} type="button">{e.name}</button>
         ))}
       </div>
-      <form id="sform" class="search-bar" action="/search/" method="get">
+      <form id="sform" class="search-bar">
         <input id="sinput" type="search" name="q" placeholder="搜工具、搜问题、搜摸鱼……回车直达" autocomplete="off" />
         <button type="submit" aria-label="搜索">开搜 →</button>
       </form>
@@ -101,8 +100,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     </div>
 
     <div class="set-home">
-      <b>设成起始页：</b>浏览器 设置 → 启动/起始页 → 填 <code>https://it.kwoker.com/start/</code>
-      —— 以后每开一个新标签，都是一次合法摸鱼。
+      <b>设成起始页：</b>浏览器 设置 → 启动/起始页 → 填 <code>https://it.kwoker.com/start/</code>；
+      Chrome 的 <b>Ctrl+T</b> 新标签页要用扩展接管——应用商店搜 <b>Custom New Tab URL</b>，填同款链接。
     </div>
   </div>
 
@@ -120,9 +119,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     tickClock();
     setInterval(tickClock, 1000);
 
-    // ── 搜索引擎：记忆 + 分发 ──
-    const ENGINES: Record<string, { url: string; param: string; sameTab?: boolean }> = {
-      mqdq: { url: '/search/', param: 'q', sameTab: true },
+    // ── 搜索引擎：记忆 + 新标签直达 ──
+    const ENGINES: Record<string, { url: string; param: string }> = {
       baidu: { url: 'https://www.baidu.com/s', param: 'wd' },
       google: { url: 'https://www.google.com/search', param: 'q' },
       bing: { url: 'https://www.bing.com/search', param: 'q' },
@@ -130,32 +128,30 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       zhihu: { url: 'https://www.zhihu.com/search', param: 'q' },
       bili: { url: 'https://search.bilibili.com/all', param: 'keyword' },
     };
-    let engine = 'mqdq';
-    try { engine = localStorage.getItem('mqdq-start-engine') ?? 'mqdq'; } catch {}
+    let engine = 'baidu';
+    try { engine = localStorage.getItem('mqdq-start-engine') ?? 'baidu'; } catch {}
+    if (!(engine in ENGINES)) engine = 'baidu'; // 老访客存过已下线的引擎时回退
     const row = document.getElementById('engine-row')!;
     const form = document.getElementById('sform') as HTMLFormElement;
     const input = document.getElementById('sinput') as HTMLInputElement;
     function paintEngine() {
       row.querySelectorAll('.engine').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.e === engine));
-      const e = ENGINES[engine];
-      form.action = e.url;
-      input.name = e.param; // 始终改同一个输入框，别按 name 找（改名后就找不到了）
     }
     paintEngine();
     row.addEventListener('click', (ev) => {
       const b = (ev.target as HTMLElement).closest('.engine') as HTMLElement | null;
       if (!b) return;
-      engine = b.dataset.e ?? 'mqdq';
+      engine = b.dataset.e ?? 'baidu';
       try { localStorage.setItem('mqdq-start-engine', engine); } catch {}
       paintEngine();
       input.focus();
     });
     form.addEventListener('submit', (ev) => {
-      const q = input.value.trim();
-      if (!q) { ev.preventDefault(); return; }
-      if (ENGINES[engine].sameTab) return; // 站内搜索当前页跳转即可
       ev.preventDefault();
-      window.open(`${ENGINES[engine].url}?${ENGINES[engine].param}=${encodeURIComponent(q)}`, '_blank', 'noreferrer');
+      const q = input.value.trim();
+      if (!q) return;
+      const e = ENGINES[engine];
+      window.open(`${e.url}?${e.param}=${encodeURIComponent(q)}`, '_blank', 'noreferrer');
     });
 
     // ── 摸鱼钟（逻辑与首页一致）──
