@@ -19,6 +19,11 @@
     "code": 200,
     "at": "2026-11-29"
   },
+  "https://code.visualstudio.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
   "https://www.doubao.com/": {
     "s": "ok",
     "code": 200,
@@ -29,7 +34,7 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://claude.ai/": {
+  "https://tinypng.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -39,12 +44,7 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://tinypng.com/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://cloudconvert.com/": {
+  "https://quickref.me/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -54,12 +54,12 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://www.omnicalculator.com/": {
+  "https://claude.ai/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://learn.microsoft.com/zh-cn/windows/powertoys/": {
+  "https://cloudconvert.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -69,7 +69,12 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://code.visualstudio.com/": {
+  "https://learn.microsoft.com/zh-cn/windows/powertoys/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.omnicalculator.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -79,12 +84,7 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://developer.mozilla.org/zh-CN/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://www.freecodecamp.org/chinese/": {
+  "https://www.voidtools.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -94,17 +94,22 @@
     "code": 200,
     "at": "2026-11-29"
   },
+  "https://developer.mozilla.org/zh-CN/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
   "https://csdiy.wiki/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://bitwarden.com/": {
+  "https://www.freecodecamp.org/chinese/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://u.tools/": {
+  "https://bitwarden.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -119,12 +124,12 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://www.virustotal.com/": {
+  "https://u.tools/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://quickref.me/": {
+  "https://www.virustotal.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -135,11 +140,6 @@
     "at": "2026-11-29"
   },
   "https://lmstudio.ai/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://tosdr.org/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -159,7 +159,17 @@
     "code": 200,
     "at": "2026-11-29"
   },
+  "https://tosdr.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
   "https://tongyi.aliyun.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://localsend.org/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -169,24 +179,9 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://chatgpt.com/": {
-    "s": "dead",
-    "code": 0,
-    "at": "2026-11-29"
-  },
-  "https://www.perplexity.ai/": {
-    "s": "dead",
-    "code": 0,
-    "at": "2026-11-29"
-  },
   "https://metaso.cn/": {
     "s": "ok",
     "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://refactoring.guru/": {
-    "s": "dead",
-    "code": 0,
     "at": "2026-11-29"
   },
   "https://cursor.com/": {
@@ -199,12 +194,27 @@
     "code": 200,
     "at": "2026-11-29"
   },
+  "https://stackoverflow.com/": {
+    "s": "warn",
+    "code": 403,
+    "at": "2026-11-29"
+  },
   "https://godbolt.org/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://www.voidtools.com/": {
+  "https://chatgpt.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://refactoring.guru/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://www.perplexity.ai/": {
     "s": "dead",
     "code": 0,
     "at": "2026-11-29"
@@ -212,11 +222,6 @@
   "https://hoppscotch.io/": {
     "s": "ok",
     "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://stackoverflow.com/": {
-    "s": "warn",
-    "code": 403,
     "at": "2026-11-29"
   },
   "https://explainshell.com/": {
@@ -239,6 +244,11 @@
     "code": 200,
     "at": "2026-11-29"
   },
+  "https://downsub.com/": {
+    "s": "warn",
+    "code": 403,
+    "at": "2026-11-29"
+  },
   "https://www.canva.com/zh_cn/": {
     "s": "warn",
     "code": 403,
@@ -249,27 +259,17 @@
     "code": 0,
     "at": "2026-11-29"
   },
-  "https://jsoncrack.com/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
   "https://getsharex.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://downsub.com/": {
-    "s": "warn",
-    "code": 403,
-    "at": "2026-11-29"
-  },
-  "https://www.7-zip.org/": {
+  "https://syncthing.net/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://syncthing.net/": {
+  "https://www.7-zip.org/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -284,38 +284,7 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://localsend.org/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29",
-    "note": "本次检测超时，保留上次结果"
-  },
-  "https://www.photopea.com/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
   "https://roadmap.sh/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://www.icourse163.org/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://missing-semester-cn.github.io/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
-  "https://gemini.google.com/": {
-    "s": "dead",
-    "code": 0,
-    "at": "2026-11-29"
-  },
-  "https://learnxinyminutes.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -325,14 +294,29 @@
     "code": 403,
     "at": "2026-11-29"
   },
+  "https://gemini.google.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://www.icourse163.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
   "https://www.theodinproject.com/": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://keepassxc.org/": {
+  "https://missing-semester-cn.github.io/": {
     "s": "ok",
     "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://huggingface.co/": {
+    "s": "dead",
+    "code": 0,
     "at": "2026-11-29"
   },
   "https://suno.com/": {
@@ -340,9 +324,14 @@
     "code": 0,
     "at": "2026-11-29"
   },
-  "https://huggingface.co/": {
-    "s": "dead",
-    "code": 0,
+  "https://learnxinyminutes.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://keepassxc.org/": {
+    "s": "ok",
+    "code": 200,
     "at": "2026-11-29"
   },
   "https://simplelogin.io/": {
@@ -355,7 +344,17 @@
     "code": 200,
     "at": "2026-11-29"
   },
+  "https://jsoncrack.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
   "https://tuta.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://github.com/features/copilot": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -370,10 +369,11 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://devdocs.io/": {
+  "https://www.photopea.com/": {
     "s": "ok",
     "code": 200,
-    "at": "2026-11-29"
+    "at": "2026-11-29",
+    "note": "本次检测超时，保留上次结果"
   },
   "https://leetcode.cn/": {
     "s": "ok",
@@ -385,17 +385,22 @@
     "code": 403,
     "at": "2026-11-29"
   },
-  "https://juejin.cn/": {
-    "s": "ok",
-    "code": 200,
-    "at": "2026-11-29"
-  },
   "https://www.hello-algo.com/": {
     "s": "warn",
     "code": 429,
     "at": "2026-11-29"
   },
+  "https://juejin.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
   "https://www.iloveimg.com/zh-cn": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.deepl.com/translator": {
     "s": "ok",
     "code": 200,
     "at": "2026-11-29"
@@ -410,12 +415,12 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://www.deepl.com/translator": {
-    "s": "ok",
-    "code": 200,
+  "https://duckduckgo.com/": {
+    "s": "dead",
+    "code": 0,
     "at": "2026-11-29"
   },
-  "https://duckduckgo.com/": {
+  "https://notebooklm.google.com/": {
     "s": "dead",
     "code": 0,
     "at": "2026-11-29"
@@ -430,11 +435,6 @@
     "code": 0,
     "at": "2026-11-29"
   },
-  "https://notebooklm.google.com/": {
-    "s": "dead",
-    "code": 0,
-    "at": "2026-11-29"
-  },
   "https://www.ventoy.net/cn/": {
     "s": "ok",
     "code": 200,
@@ -445,12 +445,102 @@
     "code": 200,
     "at": "2026-11-29"
   },
-  "https://tailscale.com/": {
+  "https://klingai.kuaishou.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://ublockorigin.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://openrouter.ai/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.autohotkey.com/": {
     "s": "dead",
     "code": 0,
     "at": "2026-11-29"
   },
-  "https://github.com/features/copilot": {
+  "https://elevenlabs.io/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.docker.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.midjourney.com/": {
+    "s": "warn",
+    "code": 403,
+    "at": "2026-11-29"
+  },
+  "https://www.typescriptlang.org/play/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.nowcoder.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://git-scm.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.wappalyzer.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.processon.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://bundlephobia.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://wenshushu.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://sspai.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.huorong.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://apps.ankiweb.net/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://pixpin.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://github.com/zxiaofan/TrafficMonitor": {
+    "s": "dead",
+    "code": 404,
+    "at": "2026-11-29"
+  },
+  "https://tailscale.com/": {
     "s": "dead",
     "code": 0,
     "at": "2026-11-29"
@@ -460,12 +550,18 @@
     "code": 0,
     "at": "2026-11-29"
   },
-  "https://www.autohotkey.com/": {
+  "https://devdocs.io/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29",
+    "note": "本次检测超时，保留上次结果"
+  },
+  "https://windsurf.com/": {
     "s": "dead",
     "code": 0,
     "at": "2026-11-29"
   },
-  "https://ublockorigin.com/": {
+  "https://www.torproject.org/": {
     "s": "dead",
     "code": 0,
     "at": "2026-11-29"
