@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "码得清摸鱼起始页",
+  "version": "1.0.0",
+  "description": "新标签页直达码得清摸鱼起始页（it.kwoker.com/start/），并为它接通浏览器的书签和历史记录。数据全程留在本地。",
+  "icons": { "128": "icon.png" },
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "permissions": ["bookmarks", "history"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://it.kwoker.com/*", "http://localhost/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
