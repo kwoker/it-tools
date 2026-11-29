@@ -1,16 +1,14 @@
 ---
 import type { ToolEntry } from '../data/tools';
-import linkStatus from '../data/link-status.json';
 
 interface Props {
   tool: ToolEntry;
 }
 const { tool } = Astro.props;
-const st = (linkStatus as Record<string, { s?: string }>)[tool.url];
 ---
 
 <a class="card" href={`/tool/${tool.slug}/`}>
-  <h3>{tool.name}{st?.s === 'dead' && <span class="tag" style="margin-left:6px;border-color:#e05656;color:#e05656">⚠️ 已失联</span>}</h3>
+  <h3>{tool.name}</h3>
   <p>{tool.desc}</p>
   <div class="tags">
     {tool.tags.map((t) => <span class="tag">{t}</span>)}

@@ -4,7 +4,6 @@ import ToolCard from '../../components/ToolCard.astro';
 import { TOOLS, getTool, relatedTools } from '../../data/tools';
 import { getCategory } from '../../data/categories';
 import { SITE } from '../../data/site';
-import linkStatus from '../../data/link-status.json';
 
 export function getStaticPaths() {
   return TOOLS.map((t) => ({ params: { slug: t.slug }, props: { tool: t } }));
@@ -13,7 +12,6 @@ export function getStaticPaths() {
 const { tool } = Astro.props;
 const cat = getCategory(tool.category)!;
 const related = relatedTools(tool);
-const linkSt = (linkStatus as Record<string, { s?: string; code?: number }>)[tool.url];
 const title = `${tool.name} 怎么样？适合谁用、和谁比 | ${SITE.name}`;
 const description = `${tool.desc}。码得清收录：${tool.what.slice(0, 40)}…写清适合谁、优缺点、同类对比。`;
 ---
@@ -31,11 +29,6 @@ const description = `${tool.desc}。码得清收录：${tool.what.slice(0, 40)}�
       <a class="visit-btn" href={tool.url} target="_blank" rel="noreferrer nofollow">访问 {tool.name} ↗</a>
       <span style="color:var(--ink-3);font-size:12.5px;margin-left:12px">收录日期 {tool.added} · 外部链接与本站无关，请自行甄别</span>
     </div>
-    {linkSt?.s === 'dead' && (
-      <p class="roast" style="border-color:#e05656;margin-top:14px">
-        ⚠️ 每周巡检发现该链接当前无法访问（HTTP {linkSt.code ?? '超时'}）。站点可能临时抽风，也可能真跑了——若你有它的新地址，欢迎来 <a href="https://kwoker.com/" rel="noreferrer">万域笔记</a> 告诉我们。
-      </p>
-    )}
   </section>
 
   <div class="fact-grid prose">
