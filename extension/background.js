@@ -2,18 +2,16 @@
    内容脚本（bridge.js）通过 runtime 消息找它拿数据，再转给起始页。 */
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  // 书签树拍平：[{ t: 标题, u: 网址, f: 顶层文件夹名 }]，保持书签栏在前、原有顺序
+  // 书签树：嵌套结构 [{ t: 标题, u?: 网址, c?: 子节点 }]，前端渲染成可折叠树
   if (msg && msg.type === 'mqdq-bookmarks') {
     chrome.bookmarks.getTree((tree) => {
-      const out = [];
-      const walk = (nodes, folder) => {
-        for (const n of nodes || []) {
-          if (n.url) out.push({ t: n.title || n.url, u: n.url, f: folder || '书签' });
-          if (n.children) walk(n.children, folder || n.title || '书签');
-        }
-      };
-      walk(tree, '');
-      sendResponse({ ok: true, items: out });
+      const conv = (nodes) => (nodes || [])
+        .map((n) => n.url
+          ? { t: n.title || n.url, u: n.url }
+          : { t: n.title || '书签', c: conv(n.children) })
+        .filter((x) => x.u || (x.c && x.c.length));
+      // 根节点只是容器，取其孩子（书签栏 / 其他书签…）作为顶层
+      sendResponse({ ok: true, items: conv(tree && tree[0] ? tree[0].children : tree) });
     });
     return true; // 异步 sendResponse 必须挂起通道
   }

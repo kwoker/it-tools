@@ -430,49 +430,45 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <p class="bp-gd">不想装扩展？快捷键兜底：<b>Ctrl+Shift+O</b> 书签管理器 · <b>Ctrl+H</b> 历史记录。</p>`;
       }
 
-      // 书签：文件夹筛选 chips + 搜索框 + 列表（图标挂了露首字母）
-      let bmItems: { t: string; u: string; f: string }[] = [];
-      function paintBookmarks(items: { t: string; u: string; f: string }[]) {
-        bmItems = items;
-        bpTitle.textContent = `📑 书签 · ${items.length}`;
+      // 书签：树形折叠（点分组下拉出该组书签），搜索时平铺匹配结果
+      type BmNode = { t: string; u?: string; c?: BmNode[] };
+      const bmCnt = (n: BmNode): number => n.u ? 1 : (n.c ?? []).reduce((a, x) => a + bmCnt(x), 0);
+      function paintBookmarks(root: BmNode[]) {
+        const total = root.reduce((a, x) => a + bmCnt(x), 0);
+        bpTitle.textContent = `📑 书签 · ${total}`;
         bpBody.innerHTML = `
           <input id="bp-filter" class="bp-filter" type="search" placeholder="搜索书签（标题或网址）……" autocomplete="off" />
-          <div id="bp-chips" class="bp-chips"></div>
-          <div id="bm-list"></div>`;
-        let kw = ''; let folder = '';
-        const folders = [...new Set(items.map((x) => x.f))];
-        const chips = $('bp-chips');
-        const list = $('bm-list');
-        const paintChips = () => {
-          chips.innerHTML = ['全部', ...folders].map((f) =>
-            `<button class="bp-chip${(folder || '全部') === f ? ' on' : ''}" data-f="${esc(f)}" type="button">${esc(f)}</button>`
-          ).join('');
+          <div id="bm-tree"></div>`;
+        const tree = $('bm-tree');
+        const row = (x: BmNode) =>
+          `<a class="bp-item" href="${esc(x.u!)}" target="_blank" rel="noreferrer" title="${esc(x.u!)}">${ico(x.u!, x.t)}<span class="bp-t">${esc(x.t)}</span><span class="bp-h">${esc(hostOf(x.u!))}</span></a>`;
+        const render = () => {
+          let budget = 1500; // 巨量书签兜底，超了提示用搜索
+          const walk = (list: BmNode[]): string => {
+            let out = '';
+            for (const n of list) {
+              if (budget-- <= 0) { out += '<p class="bp-status">书签太多，只渲染前 1500 条，用搜索定位。</p>'; break; }
+              if (n.u) out += row(n);
+              else if (n.c?.length) {
+                out += `<details class="bp-fd"><summary><span class="bp-chev">▶</span><span class="bp-fn">${esc(n.t)}</span><span class="bp-cnt">${bmCnt(n)}</span></summary><div class="bp-kids">${walk(n.c)}</div></details>`;
+              }
+            }
+            return out;
+          };
+          tree.innerHTML = walk(root) || '<p class="bp-status">没有书签，去浏览器书签管理器加几个。</p>';
         };
-        const paintList = () => {
-          const k = kw.trim().toLowerCase();
-          const shown = bmItems.filter((x) =>
-            (!folder || x.f === folder) && (!k || (x.t + ' ' + x.u).toLowerCase().includes(k))
-          );
-          if (!shown.length) { list.innerHTML = '<p class="bp-status">没有匹配的书签。</p>'; return; }
-          let html = ''; let lastF = '';
-          for (const x of shown.slice(0, 500)) {
-            if (!folder && x.f !== lastF) { html += `<b class="bp-group">${esc(x.f)}</b>`; lastF = x.f; }
-            html += `<a class="bp-item" href="${esc(x.u)}" target="_blank" rel="noreferrer" title="${esc(x.u)}">${ico(x.u, x.t)}<span class="bp-t">${esc(x.t)}</span><span class="bp-h">${esc(hostOf(x.u))}</span></a>`;
-          }
-          if (shown.length > 500) html += '<p class="bp-status">只显示前 500 条，搜索或选文件夹缩小范围。</p>';
-          list.innerHTML = html;
-        };
-        paintChips();
-        paintList();
-        chips.addEventListener('click', (ev) => {
-          const c = (ev.target as HTMLElement).closest('[data-f]') as HTMLElement | null;
-          if (!c) return;
-          folder = c.dataset.f === '全部' ? '' : c.dataset.f ?? '';
-          paintChips();
-          paintList();
-        });
+        render();
         const filter = $('bp-filter') as HTMLInputElement;
-        filter.addEventListener('input', () => { kw = filter.value; paintList(); });
+        filter.addEventListener('input', () => {
+          const k = filter.value.trim().toLowerCase();
+          if (!k) { render(); return; }
+          const hits: BmNode[] = [];
+          const gather = (list: BmNode[]) => { for (const n of list) { if (n.u) { if ((n.t + ' ' + n.u).toLowerCase().includes(k)) hits.push(n); } else gather(n.c ?? []); } };
+          gather(root);
+          const flat = hits.slice(0, 300).map(row).join('');
+          const more = hits.length > 300 ? '<p class="bp-status">匹配太多，只显示前 300 条。</p>' : '';
+          tree.innerHTML = hits.length ? flat + more : '<p class="bp-status">没有匹配的书签。</p>';
+        });
         filter.focus();
       }
 
@@ -579,7 +575,16 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       padding: 5px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; font-family: inherit;
     }
     .tool-btn:hover { border-color: var(--brand); color: var(--brand); }
-    /* 右侧滑出抽屉（书签 / 历史记录专用竖列） */
+    @media (max-width: 720px) {
+      .clock { font-size: 40px; }
+      .quick-grid { grid-template-columns: repeat(4, 1fr); }
+      .start-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <style is:global>
+    /* 书签/历史抽屉：列表内容是运行时 innerHTML 注入的，Astro scoped 样式带
+       data-astro-cid 标记匹配不到运行时节点，所以这块必须 is:global（bp- 前缀防撞名） */
     .bp-back {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 70;
       opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
@@ -597,39 +602,44 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .bp-head b { font-size: 15.5px; }
     .bp-x { border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 14px; padding: 2px 6px; font-family: inherit; }
     .bp-x:hover { color: var(--ink); }
-    .bp-body { overflow-y: auto; padding: 12px 16px 16px; }
+    .bp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; }
     .bp-status { color: var(--ink-3); font-size: 13px; }
     .bp-filter {
       width: 100%; box-sizing: border-box; padding: 9px 12px; margin-bottom: 10px; font-size: 13.5px; font-family: inherit;
       color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); outline: none;
     }
     .bp-filter:focus { border-color: var(--brand); }
-    .bp-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
-    .bp-chip {
-      border: 1px solid var(--line); background: transparent; color: var(--ink-3);
-      padding: 3px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit;
-    }
-    .bp-chip:hover { border-color: var(--line-hover); color: var(--ink); }
-    .bp-chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
     .bp-group { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; margin: 12px 0 4px; }
+    /* 一行一条：图标锁死 20px，标题一行省略，右侧元信息 */
     .bp-item {
-      display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 9px;
-      text-decoration: none; cursor: pointer; font-size: 13.5px; color: var(--ink);
+      display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 9px;
+      text-decoration: none; cursor: pointer; font-size: 13.5px; color: var(--ink); min-width: 0;
     }
     .bp-item:hover { background: var(--brand-soft); }
     .bp-ico {
-      position: relative; width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      position: relative; width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--bg);
     }
     .bp-ico i {
-      font-style: normal; font-weight: 700; font-size: 12px; width: 100%; height: 100%;
+      font-style: normal; font-weight: 700; font-size: 11px; width: 100%; height: 100%;
       display: flex; align-items: center; justify-content: center;
       background: hsl(var(--h) 60% 90%); color: hsl(var(--h) 55% 32%);
     }
-    :global(html[data-theme='dark']) .bp-ico i { background: hsl(var(--h) 35% 24%); color: hsl(var(--h) 60% 80%); }
+    html[data-theme='dark'] .bp-ico i { background: hsl(var(--h) 35% 24%); color: hsl(var(--h) 60% 80%); }
     .bp-ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .bp-item .bp-t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bp-item .bp-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bp-item .bp-h { color: var(--ink-3); font-size: 11.5px; flex-shrink: 0; }
+    /* 书签树：点分组下拉出该组书签，竖线引导层级 */
+    .bp-fd > summary {
+      list-style: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+      border-radius: 9px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--ink); user-select: none;
+    }
+    .bp-fd > summary::-webkit-details-marker { display: none; }
+    .bp-fd > summary:hover { background: var(--brand-soft); }
+    .bp-chev { color: var(--ink-3); font-size: 10px; width: 12px; flex-shrink: 0; transition: transform 0.15s ease; }
+    .bp-fd[open] > summary .bp-chev { transform: rotate(90deg); }
+    .bp-cnt { margin-left: auto; color: var(--ink-3); font-size: 11px; font-weight: 400; flex-shrink: 0; }
+    .bp-kids { margin-left: 13px; padding-left: 9px; border-left: 1px solid var(--line); }
     .bp-gd { color: var(--ink-2); font-size: 13.5px; line-height: 1.8; margin: 0 0 8px; }
     .bp-gd b { color: var(--ink); }
     .bp-gd code, .bp-steps code {
@@ -638,10 +648,5 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     .bp-steps { margin: 0 0 10px; padding-left: 20px; color: var(--ink-2); font-size: 13.5px; line-height: 2; }
     .bp-warn { color: #e05656; }
-    @media (max-width: 720px) {
-      .clock { font-size: 40px; }
-      .quick-grid { grid-template-columns: repeat(4, 1fr); }
-      .start-grid { grid-template-columns: 1fr; }
-    }
   </style>
 </Base>
