@@ -284,6 +284,9 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           (selD === d ? ' sel' : '');
         html += `<span class="cal-d${cls}" data-d="${d}" title="${calY} 年 ${calM + 1} 月 ${d} 日"><b>${d}</b><i>${mark}</i></span>`;
       }
+      // 补齐到恒定 6 行（42 格）：任何月份高度一致，翻月不跳版
+      const fill = 42 - startDow - days;
+      for (let i = 0; i < fill; i++) html += '<span class="cal-empty"></span>';
       calEl.innerHTML = html + '</div><div class="cal-info" id="cal-info">点某天看农历/节日详情，‹ › 翻月</div>';
     }
     calEl.addEventListener('click', (ev) => {
@@ -680,10 +683,24 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       width: 100%; flex: 1; min-height: clamp(110px, 14dvh, 170px); display: block; border-radius: 10px; cursor: crosshair;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
     }
-    /* 标志性徽章：挂在右侧空白区（宽屏右缘），Base 的 hero-brand 跟随鼠标 3D 倾斜直接复用，点击回首页 */
-    .start-logo { position: fixed; right: 26px; top: 84px; z-index: 5; width: clamp(72px, 10dvh, 96px); height: clamp(72px, 10dvh, 96px); }
-    .start-logo img { width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28); }
-    @media (max-width: 900px) { .start-logo { display: none; } }
+    /* 标志性徽章：右缘悬挂，与首页 hero 同尺寸同光晕；Base 的鼠标跟随 3D 倾斜直接复用，点击回首页 */
+    .start-logo {
+      position: fixed; right: 30px; top: 50%; translate: 0 -50%; z-index: 5;
+      width: clamp(160px, 13vw, 300px); height: clamp(160px, 13vw, 300px); border-radius: 50%;
+    }
+    .start-logo img {
+      width: 100%; height: 100%; display: block; border-radius: 50%;
+      box-shadow: 0 0 0 4px rgba(126, 226, 168, 0.14), 0 18px 54px rgba(0, 0, 0, 0.5);
+    }
+    .start-logo::before {
+      content: ''; position: absolute; inset: -16%; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(126, 226, 168, 0.18) 0%, rgba(126, 226, 168, 0.06) 45%, transparent 72%);
+    }
+    :global(html:not([data-theme='dark'])) .start-logo img { box-shadow: 0 0 0 4px rgba(31, 111, 84, 0.12), 0 10px 30px rgba(31, 60, 47, 0.18); }
+    :global(html:not([data-theme='dark'])) .start-logo::before {
+      background: radial-gradient(circle, rgba(31, 111, 84, 0.14) 0%, rgba(31, 111, 84, 0.05) 45%, transparent 72%);
+    }
+    @media (max-width: 1280px) { .start-logo { display: none; } }
     .tool-row { display: flex; justify-content: center; gap: 8px; margin: 0; }
     .tool-btn {
       border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
