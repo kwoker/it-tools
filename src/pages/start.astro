@@ -84,10 +84,14 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     <div class="start-grid">
       <div class="widget">
         <h3>🐟 摸鱼钟</h3>
-        <div class="w-big" id="moyu-count">--:--:--</div>
-        <div class="w-sub" id="moyu-state">正在校准摸鱼钟……</div>
-        <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
-        <div class="w-sub">本周搬砖进度 <b id="week-pct">0%</b></div>
+        <div class="w-body">
+          <div class="w-big" id="moyu-count">--:--:--</div>
+          <div class="w-sub" id="moyu-state">正在校准摸鱼钟……</div>
+          <div class="w-track"><span class="w-fill" id="today-fill" style="width:0%"></span></div>
+          <div class="w-sub">今日搬砖进度 <b id="today-pct">0%</b></div>
+          <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
+          <div class="w-sub">本周搬砖进度 <b id="week-pct">0%</b></div>
+        </div>
       </div>
 
       <div class="widget">
@@ -97,13 +101,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 
       <div class="widget">
         <h3>🥣 毒鸡汤 <button class="w-act" id="quote-next" type="button">再来一碗</button></h3>
-        <p class="w-quote" id="quote">「」</p>
+        <div class="w-body"><p class="w-quote" id="quote">「」</p></div>
       </div>
 
       <div class="widget">
         <h3>🎆 烟花 <button class="w-act" id="fw-launch" type="button">放一发</button></h3>
-        <canvas id="fw-mini" class="fw-mini" aria-label="迷你烟花，点击画布在指尖发射"></canvas>
-        <a class="w-sub" href="/toys/fireworks/" style="display:block">全屏烟花 →</a>
+        <div class="w-body">
+          <canvas id="fw-mini" class="fw-mini" aria-label="迷你烟花，点击画布在指尖发射"></canvas>
+          <a class="w-sub" href="/toys/fireworks/" style="display:block">全屏烟花 →</a>
+        </div>
       </div>
     </div>
   </div>
@@ -176,6 +182,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     const stateEl = document.getElementById('moyu-state')!;
     const fillEl = document.getElementById('week-fill')!;
     const pctEl = document.getElementById('week-pct')!;
+    const todayFill = document.getElementById('today-fill')!;
+    const todayPct = document.getElementById('today-pct')!;
     function moyu() {
       const d = new Date();
       const day = d.getDay();
@@ -200,6 +208,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       const pct = Math.round(weekFrac * 100);
       fillEl.style.width = pct + '%';
       pctEl.textContent = pct + '%';
+      const todayFrac = isWeekend ? 1 : Math.min(1, secs / 86400);
+      const tp = Math.round(todayFrac * 100);
+      todayFill.style.width = tp + '%';
+      todayPct.textContent = tp + '%';
     }
     moyu();
     setInterval(moyu, 1000);
@@ -355,6 +367,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       }
       size();
       addEventListener('resize', size);
+      // 画布随 flex 布局变化（等高组件撑开）也要重设尺寸
+      if ('ResizeObserver' in window) new ResizeObserver(() => size()).observe(cv);
 
       function explode(x: number, y: number, c: string) {
         const n = Math.round(54 * (reduced ? 0.4 : 1));
@@ -658,9 +672,12 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .quick-grid a:hover { border-color: var(--line-hover); color: var(--ink); }
     .q-ico { font-size: 20px; }
     .start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .start-grid .widget { margin: 0; }
+    /* 四组件等高：日历撑起第一行，其余组件内容垂直居中填满，不留死空白 */
+    .start-grid .widget { margin: 0; display: flex; flex-direction: column; }
+    .w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+    .start-grid .w-quote { min-height: 0; font-size: 14px; text-align: center; }
     .fw-mini {
-      width: 100%; height: clamp(72px, 11dvh, 96px); display: block; border-radius: 10px; cursor: crosshair;
+      width: 100%; flex: 1; min-height: clamp(110px, 14dvh, 170px); display: block; border-radius: 10px; cursor: crosshair;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
     }
     /* 标志性徽章：挂在右侧空白区（宽屏右缘），Base 的 hero-brand 跟随鼠标 3D 倾斜直接复用，点击回首页 */
