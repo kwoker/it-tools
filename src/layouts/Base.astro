@@ -86,7 +86,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       <slot />
     </main>
     {!tight && <Footer />}
-    <button id="to-top" type="button" title="回顶部 · 摸鱼重来" aria-label="回到顶部">🚀</button>
+    <button id="to-top" type="button" title="回到顶部" aria-label="回到顶部">🚀</button>
     <script>
       // ── 动效基础设施：无 JS / 减弱动效时全部优雅退化 ──
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
