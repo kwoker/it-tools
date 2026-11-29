@@ -14,7 +14,7 @@ const QUICK_LINKS = [
   { emoji: '☁️', name: 'Cloudflare', url: 'https://dash.cloudflare.com/' },
   { emoji: '💬', name: 'V2EX', url: 'https://www.v2ex.com/' },
   { emoji: '📺', name: 'B站', url: 'https://www.bilibili.com/' },
-  { emoji: '🔍', name: '百度', url: 'https://www.baidu.com/' },
+  { emoji: '🗣️', name: '贴吧', url: 'https://tieba.baidu.com/' },
   { emoji: '📕', name: '知乎', url: 'https://www.zhihu.com/' },
   { emoji: '🪙', name: '掘金', url: 'https://juejin.cn/' },
   { emoji: '📗', name: 'CSDN', url: 'https://www.csdn.net/' },
@@ -48,6 +48,9 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 
 <Base title={title} description={description} tight>
   <div class="start-wrap">
+    <a href="/" class="hero-brand start-logo" title="码得清 · 万域矩阵" aria-label="码得清首页">
+      <img src="/kwoker-badge.png" alt="码得清 Logo" />
+    </a>
     <div class="clock-block">
       <div class="clock" id="clock">--:--:--</div>
       <div class="date-line" id="date-line">正在对时……</div>
@@ -88,9 +91,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       </div>
 
       <div class="widget">
-        <h3>🏖️ 下一个假期</h3>
-        <div class="w-big" id="holiday-days">--</div>
-        <div class="w-sub" id="holiday-name">假期数据装载中……</div>
+        <h3>📅 本月日历 <span class="w-act" id="holiday-mini" title="下一个假期">假期装载中…</span></h3>
         <div id="cal" class="cal" aria-label="本月日历"></div>
       </div>
 
@@ -131,13 +132,13 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     setInterval(tickClock, 1000);
 
     // ── 搜索引擎：记忆 + 新标签直达 ──
-    const ENGINES: Record<string, { url: string; param: string }> = {
-      baidu: { url: 'https://www.baidu.com/s', param: 'wd' },
-      google: { url: 'https://www.google.com/search', param: 'q' },
-      bing: { url: 'https://www.bing.com/search', param: 'q' },
-      github: { url: 'https://github.com/search', param: 'q' },
-      zhihu: { url: 'https://www.zhihu.com/search', param: 'q' },
-      bili: { url: 'https://search.bilibili.com/all', param: 'keyword' },
+    const ENGINES: Record<string, { url: string; param: string; home: string }> = {
+      baidu: { url: 'https://www.baidu.com/s', param: 'wd', home: 'https://www.baidu.com/' },
+      google: { url: 'https://www.google.com/search', param: 'q', home: 'https://www.google.com/' },
+      bing: { url: 'https://www.bing.com/search', param: 'q', home: 'https://www.bing.com/' },
+      github: { url: 'https://github.com/search', param: 'q', home: 'https://github.com/' },
+      zhihu: { url: 'https://www.zhihu.com/search', param: 'q', home: 'https://www.zhihu.com/' },
+      bili: { url: 'https://search.bilibili.com/all', param: 'keyword', home: 'https://www.bilibili.com/' },
     };
     let engine = 'baidu';
     try { engine = localStorage.getItem('mqdq-start-engine') ?? 'baidu'; } catch {}
@@ -160,7 +161,11 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const q = input.value.trim();
-      if (!q) return;
+      if (!q) { // 空回车/空点搜：直达当前引擎首页
+        const e = ENGINES[engine]!;
+        window.open(e.home, '_blank', 'noreferrer');
+        return;
+      }
       const e = ENGINES[engine];
       window.open(`${e.url}?${e.param}=${encodeURIComponent(q)}`, '_blank', 'noreferrer');
     });
@@ -206,16 +211,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       { name: '劳动节', date: '2027-05-01' },
       { name: '国庆节', date: '2027-10-01' },
     ];
-    const hDays = document.getElementById('holiday-days')!;
-    const hName = document.getElementById('holiday-name')!;
     function holiday() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const next = HOLIDAYS.map((h) => ({ ...h, days: Math.round((new Date(h.date + 'T00:00:00+08:00').getTime() - today.getTime()) / 86400000) }))
         .find((h) => h.days >= 0);
-      if (!next) { hDays.textContent = '--'; hName.textContent = '假期日历待续（年初更新）'; return; }
-      hDays.textContent = next.days === 0 ? '🎉 今天' : `${next.days} 天`;
-      hName.textContent = `距 ${next.name}（${next.date.slice(5)}）`;
+      const mini = document.getElementById('holiday-mini');
+      if (!next) { mini.textContent = '假期待续（年初更新）'; return; }
+      mini.textContent = next.days === 0 ? '🎉 今天放假' : `🏖️ ${next.name} ${next.days} 天`;
+      mini.title = `距 ${next.name}（${next.date.slice(5)}）`;
     }
     holiday();
 
@@ -555,6 +559,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         paintGuide();
       });
     }
+
+    input.focus(); // 进页光标直达搜索框
   </script>
 
   <style>
@@ -600,17 +606,12 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .start-grid .widget { margin: 0; }
     .fw-mini {
-      width: 100%; height: 96px; display: block; border-radius: 10px; cursor: crosshair;
+      width: 100%; height: clamp(72px, 11dvh, 96px); display: block; border-radius: 10px; cursor: crosshair;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
     }
-    .cal { margin-top: 8px; }
-    .cal-title { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-    .cal-grid span { text-align: center; font-size: 11.5px; line-height: 1; padding: 4px 0; border-radius: 6px; }
-    .cal-w { color: var(--ink-3); font-size: 10.5px; }
-    .cal-d.wk { color: var(--ink-3); }
-    .cal-d.hol { color: #e05656; font-weight: 600; }
-    .cal-d.today { background: var(--brand); color: #fff; font-weight: 700; }
+    /* 门口的标志性徽章：Base 的 hero-brand 跟随鼠标 3D 倾斜直接复用 */
+    .start-logo { display: inline-block; width: clamp(40px, 6.5dvh, 56px); height: clamp(40px, 6.5dvh, 56px); flex-shrink: 0; }
+    .start-logo img { width: 100%; height: 100%; display: block; border-radius: 50%; }
     .tool-row { display: flex; justify-content: center; gap: 8px; margin: 0; }
     .tool-btn {
       border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
@@ -632,6 +633,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   <style is:global>
     /* 一屏模式：锁死视口高度禁止整页滚动（矮窗口兜底在上方 scoped 样式里） */
     body.page-tight { height: 100dvh; overflow: hidden; }
+    /* 本月日历：运行时注入，同 bp-* 必须走 is:global */
+    .cal { margin-top: 6px; }
+    .cal-title { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .cal-grid span { text-align: center; font-size: 12.5px; line-height: 1; padding: clamp(3px, 0.8dvh, 6px) 0; border-radius: 7px; }
+    .cal-w { color: var(--ink-3); font-size: 11px; }
+    .cal-d.wk { color: var(--ink-3); }
+    .cal-d.hol { color: #e05656; font-weight: 600; }
+    .cal-d.today { background: var(--brand); color: #fff; font-weight: 700; }
     /* 书签/历史抽屉：列表内容是运行时 innerHTML 注入的，Astro scoped 样式带
        data-astro-cid 标记匹配不到运行时节点，所以这块必须 is:global（bp- 前缀防撞名） */
     .bp-back {
