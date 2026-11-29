@@ -2,9 +2,9 @@
 import Base from '../layouts/Base.astro';
 import { SITE } from '../data/site';
 
-const title = '摸鱼起始页 · 搜索倒计时毒鸡汤一页搞定 | 码得清';
+const title = '起始页 · 搜索热榜待办一页搞定 | 码得清';
 const description =
-  '把码得清设成浏览器起始页：多引擎搜索、摸鱼倒计时、节假日 countdown、毒鸡汤——开工先摸鱼，摸鱼先开工。';
+  '把码得清设成浏览器起始页：多引擎搜索带联想、掘金热榜、下班倒计时、今日待办、快捷直达——开一个标签页，常用入口全在手边。';
 
 /* 快捷直达：国内外高频入口两行八列，全在新标签页打开 */
 const QUICK_LINKS = [
@@ -24,6 +24,24 @@ const QUICK_LINKS = [
   { emoji: '🗺️', name: '高德地图', url: 'https://www.amap.com/' },
   { emoji: '🎵', name: '网易云', url: 'https://music.163.com/' },
   { emoji: '✉️', name: 'QQ邮箱', url: 'https://mail.qq.com/' },
+  { emoji: '📙', name: 'MDN', url: 'https://developer.mozilla.org/zh-CN/' },
+  { emoji: '📚', name: 'StackOverflow', url: 'https://stackoverflow.com/' },
+  { emoji: '🎬', name: '豆瓣', url: 'https://www.douban.com/' },
+  { emoji: '🧭', name: '少数派', url: 'https://sspai.com/' },
+  { emoji: '📓', name: '语雀', url: 'https://www.yuque.com/' },
+  { emoji: '🗂️', name: 'Notion', url: 'https://www.notion.so/' },
+  { emoji: '✈️', name: '飞书', url: 'https://www.feishu.cn/' },
+  { emoji: '🎧', name: '微信读书', url: 'https://weread.qq.com/' },
+];
+
+/* 开发小工具：日常最常开的一手工具，直接跳走，不用再搜 */
+const DEV_TOOLS = [
+  { emoji: '{ }', name: 'JSON 格式化', url: 'https://tool.lu/json/' },
+  { emoji: '⏱️', name: '时间戳转换', url: 'https://tool.lu/timestamp/' },
+  { emoji: '.*', name: '正则测试', url: 'https://regex101.com/' },
+  { emoji: '🔐', name: '哈希 / MD5', url: 'https://tool.lu/hash/' },
+  { emoji: '🔗', name: 'URL 编解码', url: 'https://tool.lu/urlconvert/' },
+  { emoji: '🔳', name: '二维码生成', url: 'https://cli.im/' },
 ];
 
 /* 法定节假日（只放有把握的公历/春节日期，每年年初人工续一次） */
@@ -62,17 +80,29 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <button class:list={['engine', i === 0 && 'on']} data-e={k} type="button">{e.name}</button>
         ))}
       </div>
-      <form id="sform" class="search-bar">
-        <input id="sinput" type="search" name="q" placeholder="搜工具、搜问题、搜摸鱼……回车直达" autocomplete="off" />
+      <form id="sform" class="search-bar" autocomplete="off">
+        <div class="s-field">
+          <input
+            id="sinput" type="search" name="q" placeholder="搜工具、搜问题、搜站点……回车直达" autocomplete="off"
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug" aria-label="搜索"
+          />
+          <div id="sug" class="sug" role="listbox" aria-label="搜索建议" hidden></div>
+        </div>
         <button type="submit" aria-label="搜索">开搜 →</button>
       </form>
-      <p class="search-hint">引擎选择记在你本地 · 按 <b>B</b> 触发老板键 · <a href="/hot/">完整热榜</a> · <a href="/toys/">玩具箱</a></p>
+      <p class="search-hint">回车直接搜索 · <b>↑↓</b> 选联想项 · 按 <b>B</b> 触发老板键 · <a href="/hot/">完整热榜</a> · <a href="/toys/">玩具箱</a></p>
     </div>
 
     <div class="tool-row">
-      <button class="tool-btn" id="bm-open" type="button" title="装了「码得清摸鱼起始页」扩展后显示真实书签">📑 浏览器书签</button>
-      <button class="tool-btn" id="his-open" type="button" title="装了「码得清摸鱼起始页」扩展后显示真实历史">🕘 历史记录</button>
-      <button class="tool-btn" id="ext-open" type="button" title="下载扩展包：接管新标签页 + 打通书签和历史">⬇️ 起始页扩展</button>
+      <button class="tool-btn" id="bm-open" type="button" title="装了「码得清起始页」扩展后显示真实书签">
+        <span class="tb-ico">📑</span><span class="tb-tx"><b>浏览器书签</b><i>点开看全部收藏</i></span>
+      </button>
+      <button class="tool-btn" id="his-open" type="button" title="装了「码得清起始页」扩展后显示真实历史">
+        <span class="tb-ico">🕘</span><span class="tb-tx"><b>历史记录</b><i>近 14 天足迹</i></span>
+      </button>
+      <button class="tool-btn" id="ext-open" type="button" title="下载扩展包：接管新标签页 + 打通书签和历史">
+        <span class="tb-ico">⬇️</span><span class="tb-tx"><b>起始页扩展</b><i>新标签页直达</i></span>
+      </button>
     </div>
 
     <nav class="quick-grid" aria-label="快捷直达">
@@ -83,10 +113,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 
     <div class="start-grid">
       <div class="widget">
-        <h3>🐟 摸鱼钟</h3>
+        <h3>⏰ 下班倒计时 <span class="w-act" id="holiday-mini" title="下一个假期">假期装载中…</span></h3>
         <div class="w-body">
-          <div class="w-big" id="moyu-count">--:--:--</div>
-          <div class="w-sub" id="moyu-state">正在校准摸鱼钟……</div>
+          <div class="w-big" id="offwork-count">--:--:--</div>
+          <div class="w-sub" id="offwork-state">正在校准时钟……</div>
           <div class="w-track"><span class="w-fill" id="today-fill" style="width:0%"></span></div>
           <div class="w-sub">今日搬砖进度 <b id="today-pct">0%</b></div>
           <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
@@ -95,26 +125,50 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       </div>
 
       <div class="widget">
-        <h3>📅 本月日历 <span class="w-act" id="holiday-mini" title="下一个假期">假期装载中…</span></h3>
-        <div id="cal" class="cal" aria-label="本月日历"></div>
+        <h3>🔥 掘金热榜 <a class="w-act" href="/hot/">全部 →</a></h3>
+        <ol id="hot-list" class="hot-list"><li class="hot-status">正在抓取…</li></ol>
       </div>
 
       <div class="widget">
-        <h3>🥣 毒鸡汤 <button class="w-act" id="quote-next" type="button">再来一碗</button></h3>
-        <div class="w-body"><p class="w-quote" id="quote">「」</p></div>
+        <h3>✅ 今日待办 <span class="w-act" id="todo-count"></span></h3>
+        <div class="w-body todo-body">
+          <form id="todo-form" class="todo-form">
+            <input id="todo-input" placeholder="加一件今天要做的事…" maxlength="60" autocomplete="off" />
+            <button type="submit" aria-label="添加待办">＋</button>
+          </form>
+          <ul id="todo-list" class="todo-list"></ul>
+        </div>
+      </div>
+
+      <div class="widget">
+        <h3>📌 便签 <span class="w-act" id="note-state"></span></h3>
+        <div class="w-body">
+          <textarea id="note" class="note" placeholder="随手记点什么：会议结论、临时命令、待查链接……自动保存" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <div class="widget">
+        <h3>🧰 开发小工具 <a class="w-act" href="/tools/">更多 →</a></h3>
+        <div class="dev-grid">
+          {DEV_TOOLS.map((d) => (
+            <a href={d.url} target="_blank" rel="noreferrer" title={d.name}>
+              <span class="dev-ico">{d.emoji}</span><span>{d.name}</span>
+            </a>
+          ))}
+        </div>
       </div>
 
       <div class="widget">
         <h3>🎆 烟花 <button class="w-act" id="fw-launch" type="button">放一发</button></h3>
         <div class="w-body">
-          <canvas id="fw-mini" class="fw-mini" aria-label="迷你烟花，点击画布在指尖发射"></canvas>
+          <div class="fw-box"><canvas id="fw-mini" class="fw-mini" aria-label="迷你烟花，点击画布在指尖发射"></canvas></div>
           <a class="w-sub" href="/toys/fireworks/" style="display:block">全屏烟花 →</a>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 浏览器书签 / 历史记录：右侧滑出抽屉（真实数据经「码得清摸鱼起始页」扩展转交） -->
+  <!-- 浏览器书签 / 历史记录：右侧滑出抽屉（真实数据经「码得清起始页」扩展转交） -->
   <div id="bp">
     <div class="bp-back"></div>
     <div class="bp-card">
@@ -124,7 +178,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   </div>
 
   <script>
-    import solarlunar from 'solarlunar';
     // ── 时钟 ──
     const clockEl = document.getElementById('clock')!;
     const dateEl = document.getElementById('date-line')!;
@@ -165,41 +218,143 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       paintEngine();
       input.focus();
     });
+    function searchWith(q: string) {
+      const e = ENGINES[engine]!;
+      if (!q) { window.open(e.home, '_blank', 'noreferrer'); return; } // 空回车：直达引擎首页
+      window.open(`${e.url}?${e.param}=${encodeURIComponent(q)}`, '_blank', 'noreferrer');
+    }
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const q = input.value.trim();
-      if (!q) { // 空回车/空点搜：直达当前引擎首页
-        const e = ENGINES[engine]!;
-        window.open(e.home, '_blank', 'noreferrer');
-        return;
-      }
-      const e = ENGINES[engine];
-      window.open(`${e.url}?${e.param}=${encodeURIComponent(q)}`, '_blank', 'noreferrer');
+      if (sugActive >= 0) { runSug(sugActive); return; }
+      searchWith(input.value.trim());
     });
 
-    // ── 摸鱼钟（逻辑与首页一致）──
-    const countEl = document.getElementById('moyu-count')!;
-    const stateEl = document.getElementById('moyu-state')!;
+    // ── 搜索联想：只取百度热词（JSONP，跨域不受限；超时/被墙静默隐藏）──
+    const sugEl = document.getElementById('sug')!;
+    let sugItems: string[] = [];
+    let sugActive = -1;
+    let sugToken = 0;
+
+    const esc0 = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    // 命中片段加粗，其余转义后拼接
+    const markText = (text: string, k: string) => {
+      const i = text.toLowerCase().indexOf(k);
+      if (i < 0 || !k) return esc0(text);
+      return esc0(text.slice(0, i)) + '<b>' + esc0(text.slice(i, i + k.length)) + '</b>' + esc0(text.slice(i + k.length));
+    };
+
+    let suSeq = 0;
+    function baiduSuggest(q: string): Promise<string[]> {
+      return new Promise((resolve) => {
+        const cb = `__mqsu${++suSeq}`;
+        const s = document.createElement('script');
+        const done = (v: string[]) => { try { delete (window as any)[cb]; } catch {} s.remove(); resolve(v); };
+        (window as any)[cb] = (d: any) => {
+          // sugrec 回 { g: [{ q }] }，老接口回 { s: [...] }，两种都认
+          const list = Array.isArray(d?.s) ? d.s : Array.isArray(d?.g) ? d.g.map((x: any) => x?.q).filter(Boolean) : [];
+          done(list.slice(0, 8));
+        };
+        s.src = `https://www.baidu.com/sugrec?prod=pc&wd=${encodeURIComponent(q)}&cb=${cb}&ie=utf-8&oe=utf-8`;
+        s.onerror = () => done([]);
+        document.head.appendChild(s);
+        setTimeout(() => done([]), 3500);
+      });
+    }
+
+    function paintSug() {
+      if (!sugItems.length) { sugEl.hidden = true; sugEl.innerHTML = ''; input.setAttribute('aria-expanded', 'false'); return; }
+      sugEl.innerHTML = sugItems.map((w, i) =>
+        `<div class="sug-i${i === sugActive ? ' on' : ''}" role="option" data-i="${i}"${i === sugActive ? ' aria-selected="true"' : ''}>
+          <span class="sug-ico">🔍</span><span class="sug-t">${markText(w, input.value.trim())}</span>
+        </div>`).join('');
+      sugEl.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    function runSug(i: number) {
+      if (i < 0 || i >= sugItems.length) return;
+      searchWith(sugItems[i]!);
+      hideSug();
+      input.focus();
+    }
+    function hideSug() { sugItems = []; sugActive = -1; sugEl.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+
+    let sugTimer = 0;
+    function refreshSug() {
+      const q = input.value.trim();
+      const token = ++sugToken;
+      clearTimeout(sugTimer);
+      sugActive = -1;
+      if (!q) { hideSug(); return; }
+      sugTimer = window.setTimeout(async () => {
+        const words = await baiduSuggest(q);
+        if (token !== sugToken || input.value.trim() !== q) return; // 用户已经继续输入
+        sugItems = words.filter((w) => w && w !== q).slice(0, 8);
+        sugActive = -1;
+        paintSug();
+      }, 180);
+    }
+
+    input.addEventListener('input', refreshSug);
+    input.addEventListener('focus', () => { if (input.value.trim()) refreshSug(); });
+    input.addEventListener('keydown', (ev) => {
+      if (sugEl.hidden) return;
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        const n = sugItems.length;
+        sugActive = ev.key === 'ArrowDown' ? (sugActive + 1) % n : (sugActive - 1 + n) % n;
+        paintSug();
+        sugEl.querySelector('.sug-i.on')?.scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Escape') {
+        hideSug();
+      } else if (ev.key === 'Enter' && sugActive >= 0) {
+        ev.preventDefault();
+        runSug(sugActive);
+      }
+    });
+    // mousedown 早于 blur，避免「点联想项时面板先被收起」
+    sugEl.addEventListener('mousedown', (ev) => {
+      const el = (ev.target as HTMLElement).closest('.sug-i') as HTMLElement | null;
+      if (!el) return;
+      ev.preventDefault();
+      runSug(Number(el.dataset.i));
+    });
+    sugEl.addEventListener('mousemove', (ev) => {
+      const el = (ev.target as HTMLElement).closest('.sug-i') as HTMLElement | null;
+      if (!el) return;
+      const i = Number(el.dataset.i);
+      if (i === sugActive) return;
+      sugActive = i;
+      paintSug();
+    });
+    document.addEventListener('pointerdown', (ev) => {
+      const t = ev.target as Node;
+      if (!sugEl.hidden && !form.contains(t)) hideSug();
+    });
+
+    // ── 下班倒计时（逻辑与首页一致）──
+    const countEl = document.getElementById('offwork-count')!;
+    const stateEl = document.getElementById('offwork-state')!;
     const fillEl = document.getElementById('week-fill')!;
     const pctEl = document.getElementById('week-pct')!;
     const todayFill = document.getElementById('today-fill')!;
     const todayPct = document.getElementById('today-pct')!;
-    function moyu() {
+    function offwork() {
       const d = new Date();
       const day = d.getDay();
       const isWeekend = day === 0 || day === 6;
       const secs = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
       if (isWeekend) {
         countEl.textContent = 'OFF';
-        stateEl.textContent = day === 6 ? '周六 · 假日模式：摸鱼是正经事' : '周日 · 且摸且珍惜，明天搬砖';
+        stateEl.textContent = day === 6 ? '周六 · 假日模式：休息是正经事' : '周日 · 且休且珍惜，明天开工';
       } else if (secs < 9 * 3600) {
         const left = 9 * 3600 - secs;
         countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
-        stateEl.textContent = '距上班 · 最后的疯狂（摸鱼黄金期）';
+        stateEl.textContent = '距上班 · 最后的自由时光';
       } else if (secs < 18 * 3600) {
         const left = 18 * 3600 - secs;
         countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
-        stateEl.textContent = left < 3600 ? '距下班 · 最后冲刺，谁都别拦我' : '距下班 · 搬砖中，摸鱼勿扰';
+        stateEl.textContent = left < 3600 ? '距下班 · 最后冲刺，谁都别拦我' : '距下班 · 专注中，勿扰';
       } else {
         countEl.textContent = 'FREE';
         stateEl.textContent = '已下班 · 自由人的夜晚';
@@ -213,8 +368,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       todayFill.style.width = tp + '%';
       todayPct.textContent = tp + '%';
     }
-    moyu();
-    setInterval(moyu, 1000);
+    offwork();
+    setInterval(offwork, 1000);
 
     // ── 下一个假期 ──
     const HOLIDAYS = [
@@ -236,120 +391,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     holiday();
 
-    // ── 完整月历：‹ › 翻历史/未来，公历+农历双行，节日/节气标红，点日期看详情 ──
-    // 农历用 solarlunar（MIT，纯本地离线计算，零网络请求）；法定调休表官方每年才公布，HOLIDAYS 人工维护
-    const solar2lunar = solarlunar.solar2lunar;
-    const calEl = document.getElementById('cal')!;
-    let calY = new Date().getFullYear();
-    let calM = new Date().getMonth(); // 0 起
-    let selD = 0;
-    function lunarFest(mCn: string, dCn: string): string {
-      const F: Record<string, string> = {
-        正月初一: '春节', 正月十五: '元宵', 二月初二: '龙抬头', 五月初五: '端午',
-        七月初七: '七夕', 九月初九: '重阳', 腊月初八: '腊八', 八月十五: '中秋',
-      };
-      return F[mCn + dCn] ?? '';
-    }
-    function renderCal() {
-      const startDow = (new Date(calY, calM, 1).getDay() + 6) % 7; // 周一=0
-      const days = new Date(calY, calM + 1, 0).getDate();
-      const now = new Date();
-      const thisMonth = now.getFullYear() === calY && now.getMonth() === calM;
-      const holSet = new Set(HOLIDAYS.map((h) => h.date));
-      let html = `
-        <div class="cal-nav">
-          <button class="cal-btn" id="cal-prev" type="button" aria-label="上个月">‹</button>
-          <b class="cal-title">${calY} 年 ${calM + 1} 月</b>
-          <button class="cal-btn" id="cal-next" type="button" aria-label="下个月">›</button>
-          <button class="cal-btn ghost" id="cal-today" type="button" title="回到本月">今</button>
-        </div>
-        <div class="cal-grid">`;
-      html += ['一', '二', '三', '四', '五', '六', '日'].map((d) => `<span class="cal-w">${d}</span>`).join('');
-      for (let i = 0; i < startDow; i++) html += '<span class="cal-empty"></span>';
-      for (let d = 1; d <= days; d++) {
-        const dow = new Date(calY, calM, d).getDay();
-        const iso = `${calY}-${p2(calM + 1)}-${p2(d)}`;
-        const sl = solar2lunar(calY, calM + 1, d);
-        // 除夕：农历次日是正月初一；清明既是节气也是节日
-        const nd = new Date(calY, calM, d + 1);
-        const nl = solar2lunar(nd.getFullYear(), nd.getMonth() + 1, nd.getDate());
-        const fest = lunarFest(sl.monthCn, sl.dayCn)
-          || (nl.monthCn === '正月' && nl.dayCn === '初一' ? '除夕' : '')
-          || (sl.term === '清明' ? '清明' : '');
-        const mark = fest || sl.term || (sl.dayCn === '初一' ? sl.monthCn : sl.dayCn);
-        const cls =
-          (thisMonth && d === now.getDate() ? ' today' : '') +
-          (holSet.has(iso) || fest ? ' hol' : '') +
-          (dow === 0 || dow === 6 ? ' wk' : '') +
-          (selD === d ? ' sel' : '');
-        html += `<span class="cal-d${cls}" data-d="${d}" title="${calY} 年 ${calM + 1} 月 ${d} 日"><b>${d}</b><i>${mark}</i></span>`;
-      }
-      // 补齐到恒定 6 行（42 格）：任何月份高度一致，翻月不跳版
-      const fill = 42 - startDow - days;
-      for (let i = 0; i < fill; i++) html += '<span class="cal-empty"></span>';
-      calEl.innerHTML = html + '</div><div class="cal-info" id="cal-info">点某天看农历/节日详情，‹ › 翻月</div>';
-    }
-    calEl.addEventListener('click', (ev) => {
-      const t = ev.target as HTMLElement;
-      if (t.closest('#cal-prev')) { selD = 0; calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); return; }
-      if (t.closest('#cal-next')) { selD = 0; calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); return; }
-      if (t.closest('#cal-today')) { selD = 0; calY = new Date().getFullYear(); calM = new Date().getMonth(); renderCal(); return; }
-      const cell = t.closest('[data-d]') as HTMLElement | null;
-      if (!cell) return;
-      selD = Number(cell.dataset.d);
-      renderCal();
-      const d = selD;
-      const sl = solar2lunar(calY, calM + 1, d);
-      const fest = lunarFest(sl.monthCn, sl.dayCn);
-      const dow = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(calY, calM, d).getDay()];
-      const diff = Math.round((new Date(calY, calM, d).getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000);
-      const ago = diff === 0 ? '就是今天' : diff > 0 ? `距今 ${diff} 天` : `已过去 ${-diff} 天`;
-      const bits = [`${calY} 年 ${calM + 1} 月 ${d} 日 · ${dow}`, `农历${sl.monthCn}${sl.dayCn}`];
-      if (sl.term) bits.push(sl.term);
-      if (fest) bits.push(fest);
-      bits.push(ago);
-      const info = document.getElementById('cal-info');
-      if (info) info.textContent = bits.join(' · ');
-    });
-    renderCal();
-
-    // ── 毒鸡汤：按日期轮换打底，可手摇 ──
-    const QUOTES = [
-      '「代码能跑就别动它。它不知道自己为什么能跑，你也不知道。」',
-      '「你的代码没有 Bug，只是没写完的功能在排队。」',
-      '「删一行代码 = 减少 100% 潜在 Bug。今天你删了吗？」',
-      '「需求不会消失，只会转移。」',
-      '「老板说很简单：意思是他也做不出来。」',
-      '「上线日期是死的，你是活的。活得久一点。」',
-      '「重构一时爽，一直重构一直爽——直到明天要演示。」',
-      '「最好的代码是没写的代码，第二好的是抄的。」',
-      '「写注释是给三个月后的自己写遗书。」',
-      '「今天也是被「小小改动一下」毁掉的一天呢。」',
-      '「CPU 都会降频保命，你为什么不会？」',
-      '「睡了，代码会自己好的。（不会）」',
-      '「你的密码比你的恋爱关系稳定，这算好消息吧？」',
-      '「产品说下次一定改，和你说明天一定早睡，是同一句话。」',
-      '「面试造火箭，入职拧螺丝，离职修火箭。」',
-      '「如果你觉得 OKR 完不成，说明你诚实。恭喜。」',
-      '「你写的是代码，背的是锅，拿的是绩效 B。」',
-      '「估算工时的时候你是工程师，验收的时候你是魔法师。」',
-      '「环境问题、网络问题、玄学问题——反正是你的问题。」',
-      '「文档更新的速度，永远追不上需求变得速度。」',
-      '「你的日历上一半的会，是在对齐另一半会的时间。」',
-      '「代码评审通过的那一刻，你也失去了对这段代码的最后解释权。」',
-    ];
-    const quoteEl = document.getElementById('quote')!;
-    let qi = -1;
-    function serveQuote() {
-      qi = (qi + 1) % QUOTES.length;
-      quoteEl.textContent = QUOTES[qi];
-    }
-    const daySeed = Number(`${new Date().getFullYear()}${p2(new Date().getMonth() + 1)}${p2(new Date().getDate())}`);
-    qi = daySeed % QUOTES.length - 1;
-    serveQuote();
-    document.getElementById('quote-next')?.addEventListener('click', serveQuote);
-
-    // ── 迷你烟花：全屏烟花页的袖珍版。没粒子时自动停帧，起始页常开也不烧 CPU ──
+    // ── 浏览器书签 / 历史：经「码得清起始页」扩展桥接，数据全程留在本地 ──
     {
       const cv = document.getElementById('fw-mini') as HTMLCanvasElement;
       const ctx = cv.getContext('2d')!;
@@ -440,7 +482,103 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       });
     }
 
-    // ── 浏览器书签 / 历史：经「码得清摸鱼起始页」扩展桥接，数据全程留在本地 ──
+    // ── 掘金热榜：Worker 代理客户端抓取（同源→CF 线），10 分钟 sessionStorage 缓存，挂了给兜底 ──
+    {
+      const box = document.getElementById('hot-list')!;
+      const hesc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const CACHE = 'mqdq-start-hot';
+      const render = (items: { title: string; url: string }[]) => {
+        box.innerHTML = items.slice(0, 6).map((it, i) =>
+          `<li><a href="${hesc(it.url)}" target="_blank" rel="noreferrer" title="${hesc(it.title)}"><b class="rk${i < 3 ? ' rk-top' : ''}">${i + 1}</b><span>${hesc(it.title)}</span></a></li>`
+        ).join('');
+      };
+      (async () => {
+        try {
+          const c = JSON.parse(sessionStorage.getItem(CACHE) ?? 'null');
+          if (c && Date.now() - c.ts < 600000 && c.items?.length) { render(c.items); return; }
+        } catch { /* 无痕模式可能禁存，直接抓 */ }
+        for (const base of ['', 'https://it-cf.kwoker.com']) {
+          try {
+            const r = await fetch(base + '/api/hot/juejin', { signal: AbortSignal.timeout(7000) });
+            if (!r.ok) continue;
+            const data = await r.json();
+            if (!data?.items?.length) continue;
+            render(data.items);
+            try { sessionStorage.setItem(CACHE, JSON.stringify({ ts: Date.now(), items: data.items.slice(0, 6) })); } catch {}
+            return;
+          } catch { /* 换下一级 */ }
+        }
+        box.innerHTML = '<li class="hot-fail">热榜开小差了 · <a href="/hot/">去热点雷达看全部 →</a></li>';
+      })();
+    }
+
+    // ── 今日待办：localStorage 本地存储，刷新/重开浏览器都不丢 ──
+    {
+      const form = document.getElementById('todo-form') as HTMLFormElement;
+      const input = document.getElementById('todo-input') as HTMLInputElement;
+      const list = document.getElementById('todo-list')!;
+      const countEl = document.getElementById('todo-count')!;
+      const KEY = 'mqdq-start-todos';
+      type Todo = { t: string; done: boolean };
+      let todos: Todo[] = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+        if (Array.isArray(raw)) todos = raw.filter((x) => x && typeof x.t === 'string').slice(0, 50);
+      } catch { /* 坏数据当没有 */ }
+      const tesc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(todos.slice(0, 50))); } catch {} };
+      function paint() {
+        const left = todos.filter((x) => !x.done).length;
+        countEl.textContent = todos.length ? `${left}/${todos.length} 待完成` : '';
+        if (!todos.length) { list.innerHTML = '<li class="todo-empty">今天没有待办，工作顺利 ✅</li>'; return; }
+        list.innerHTML = todos.map((td, i) =>
+          `<li class="${td.done ? 'done' : ''}" data-i="${i}"><label><input type="checkbox" ${td.done ? 'checked' : ''}/><span>${tesc(td.t)}</span></label><button class="del" type="button" title="删除">✕</button></li>`
+        ).join('');
+      }
+      list.addEventListener('click', (ev) => {
+        const target = ev.target as HTMLElement;
+        const li = target.closest('li[data-i]') as HTMLElement | null;
+        if (!li) return;
+        const i = Number(li.dataset.i);
+        if (target.classList.contains('del')) todos.splice(i, 1);
+        else if ((target as HTMLInputElement).type === 'checkbox') todos[i]!.done = (target as HTMLInputElement).checked;
+        else return;
+        save();
+        paint();
+      });
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const t = input.value.trim();
+        if (!t) return;
+        todos.unshift({ t, done: false });
+        input.value = '';
+        save();
+        paint();
+      });
+      paint();
+    }
+
+    // ── 便签：localStorage 自动保存，防抖 300ms，右上角提示保存状态 ──
+    {
+      const note = document.getElementById('note') as HTMLTextAreaElement;
+      const state = document.getElementById('note-state')!;
+      const KEY = 'mqdq-start-note';
+      try { note.value = localStorage.getItem(KEY) ?? ''; } catch { /* 无痕模式忽略 */ }
+      let t = 0;
+      const save = () => {
+        try { localStorage.setItem(KEY, note.value); state.textContent = '已保存'; } catch { state.textContent = '无法保存'; }
+        clearTimeout(t);
+        t = window.setTimeout(() => { state.textContent = ''; }, 1400);
+      };
+      note.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(save, 300); });
+      note.addEventListener('blur', save);
+      // Ctrl/Cmd + Enter 立刻保存
+      note.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); clearTimeout(t); save(); }
+      });
+    }
+
+    // ── 浏览器书签 / 历史：经「码得清起始页」扩展桥接，数据全程留在本地 ──
     // 浏览器安全沙箱不允许网页直读书签/历史，装了扩展才有真数据；没装则给安装引导
     {
       const $ = (id: string) => document.getElementById(id)!;
@@ -518,7 +656,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         bpBody.innerHTML = `
           ${where}
           <p class="bp-gd">浏览器不允许网页直接读书签和历史（安全沙箱，谁都绕不开），装上我们的小扩展才能看到<b>真实数据</b>——它还会接管新标签页：<b>Ctrl+T</b> 直接进起始页。数据全程留在你电脑里，不上传任何东西。</p>
-          <a class="bp-dl" href="/downloads/moyu-start-ext.zip" download>⬇️ 下载扩展包 moyu-start-ext.zip</a>
+          <a class="bp-dl" href="/downloads/start-ext.zip" download>⬇️ 下载扩展包 start-ext.zip</a>
           <ol class="bp-steps">
             <li>下载上面的 zip，解压到任意文件夹</li>
             <li>地址栏输入 <code>chrome://extensions</code>（Edge 输 <code>edge://extensions</code>）</li>
@@ -526,7 +664,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
             <li>点<b>加载已解压的扩展程序</b>，选解压出来的文件夹</li>
             <li>刷新起始页，「📑 浏览器书签」「🕘 历史记录」从此是真数据</li>
           </ol>
-          ${extReady ? '<p class="bp-ok">✅ 已连接扩展——新标签页已是摸鱼起始页，书签/历史随时可看。</p>' : ''}
+          ${extReady ? '<p class="bp-ok">✅ 已连接扩展——新标签页已是起始页，书签/历史随时可看。</p>' : ''}
           ${extra ? `<p class="bp-gd bp-warn">${esc(extra)}</p>` : ''}
           <p class="bp-gd">以后扩展有更新：重新下载解压覆盖，再到扩展管理页点 ↻。</p>
           <p class="bp-gd">不想装扩展？快捷键兜底：<b>Ctrl+Shift+O</b> 书签管理器 · <b>Ctrl+H</b> 历史记录。</p>`;
@@ -637,80 +775,162 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   <style>
     /* 一屏模式：page-tight 锁死视口高度，内容纵向居中、间距随窗口高度压缩 */
     .start-wrap {
-      height: 100%; max-width: 920px; margin: 0 auto;
-      padding: clamp(8px, 1.5dvh, 20px) 20px clamp(6px, 1.2dvh, 16px);
+      height: 100%; max-width: 1860px; margin: 0 auto;
+      padding: clamp(4px, 0.8dvh, 10px) clamp(20px, 2vw, 44px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: clamp(8px, 1.6dvh, 20px);
+      gap: clamp(6px, 0.9dvh, 14px);
     }
     .clock-block { text-align: center; }
-    .clock { font: 700 clamp(34px, 6dvh, 54px)/1.1 var(--mono); letter-spacing: 2px; color: var(--ink); }
-    .date-line { color: var(--ink-3); margin-top: 4px; font-size: 14px; }
-    .search-block { width: 100%; max-width: 640px; }
-    .engine-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    /* 宽屏放大，但用 vh 上限兜住，矮屏不会把整页顶出视口 */
+    .clock { font: 700 clamp(42px, min(3.25vw, 5.6dvh), 70px)/1.1 var(--mono); letter-spacing: 2px; color: var(--ink); }
+    .date-line { color: var(--ink-3); margin-top: 4px; font-size: clamp(14px, 0.85vw, 17px); }
+    .search-block { width: 100%; max-width: 900px; }
+    .engine-row { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-bottom: 9px; }
     .engine {
       border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
-      padding: 5px 13px; border-radius: 999px; font-size: 13.5px; cursor: pointer; font-family: inherit;
+      padding: 7px 19px; border-radius: 999px; font-size: clamp(13.5px, 0.8vw, 15.5px); cursor: pointer; font-family: inherit;
     }
     .engine:hover { border-color: var(--line-hover); color: var(--ink); }
     .engine.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
-    .search-bar { display: flex; gap: 8px; }
+    .search-bar { display: flex; gap: 10px; }
+    /* 联想面板的锚点：输入框外层，面板绝对定位挂在下面（面板样式在全局块，节点是运行时注入的） */
+    .s-field { position: relative; flex: 1; min-width: 0; display: flex; }
+    .s-field input { width: 100%; }
     .search-bar input {
-      flex: 1; padding: clamp(9px, 1.5dvh, 13px) 16px; font-size: 16px; font-family: inherit; color: var(--ink);
-      border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); outline: none;
+      flex: 1; padding: clamp(13px, 1.8dvh, 17px) 20px; font-size: clamp(16px, 0.95vw, 19px);
+      font-family: inherit; color: var(--ink);
+      border: 1.5px solid var(--line); border-radius: 13px; background: var(--surface); outline: none;
     }
-    .search-bar input:focus { border-color: var(--brand); }
+    .search-bar input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
     .search-bar button {
-      padding: 0 20px; border: none; border-radius: 12px; background: var(--brand); color: #fff;
-      font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit;
+      padding: 0 clamp(24px, 1.8vw, 38px); border: none; border-radius: 13px; background: var(--brand); color: #fff;
+      font-size: clamp(15px, 0.85vw, 17px); font-weight: 600; cursor: pointer; font-family: inherit;
     }
     .search-bar button:hover { background: var(--brand-deep); }
-    .search-hint { text-align: center; color: var(--ink-3); font-size: 12.5px; margin: 10px 0 0; }
+    .search-hint { text-align: center; color: var(--ink-3); font-size: 13.5px; margin: 10px 0 0; }
     .search-hint b { color: var(--ink-2); }
-    .quick-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; width: 100%; max-width: 780px; }
+    /* 快捷直达：12 列两行，图标大字大，一眼能点 */
+    .quick-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; width: 100%; }
     .quick-grid a {
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
-      padding: 8px 4px 7px; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 10px; font-size: 12.5px; color: var(--ink-2); text-decoration: none;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 7px 6px 6px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 11px; font-size: clamp(12.5px, 0.78vw, 14.5px); color: var(--ink-2); text-decoration: none;
     }
-    .quick-grid a:hover { border-color: var(--line-hover); color: var(--ink); }
-    .q-ico { font-size: 20px; }
-    .start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    /* 四组件等高：日历撑起第一行，其余组件内容垂直居中填满，不留死空白 */
-    .start-grid .widget { margin: 0; display: flex; flex-direction: column; }
-    .w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
-    .start-grid .w-quote { min-height: 0; font-size: 14px; text-align: center; }
-    .fw-mini {
-      width: 100%; flex: 1; min-height: clamp(110px, 14dvh, 170px); display: block; border-radius: 10px; cursor: crosshair;
+    .quick-grid a:hover { border-color: var(--brand); color: var(--ink); background: var(--brand-soft); }
+    .q-ico { font-size: clamp(22px, 1.5vw, 30px); line-height: 1.2; }
+    /* 六卡一行 */
+    .start-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; width: 100%; }
+    .start-grid .widget { margin: 0; display: flex; flex-direction: column; padding: 12px 15px; min-width: 0; }
+    .w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+    /* 起始页组件字号整体比侧栏小卡大一档 */
+    .start-grid .widget h3 { font-size: 14px; }
+    .start-grid .w-big { font-size: clamp(32px, 2.1vw, 40px); line-height: 1.15; }
+    .start-grid .w-sub { font-size: 13.5px; }
+    .todo-body { gap: 8px; }
+    /* 便签：撑满卡片高度，等宽字体，无边框融入卡片 */
+    .note {
+      flex: 1; min-height: 120px; width: 100%; box-sizing: border-box; resize: none;
+      border: none; outline: none; background: transparent; color: var(--ink);
+      font: 13.5px/1.75 var(--mono); padding: 0;
+    }
+    .note::placeholder { color: var(--ink-3); font-family: inherit; }
+    /* 开发小工具：3×2 网格 */
+    .dev-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; align-content: center; }
+    .dev-grid a {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      padding: 9px 4px; border: 1px solid var(--line); border-radius: 9px;
+      font-size: 11.5px; color: var(--ink-2); text-decoration: none; text-align: center; min-width: 0;
+    }
+    .dev-grid a:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+    .dev-ico { font-size: 17px; font-family: var(--mono); font-weight: 700; color: var(--brand); }
+    /* 画布绝对定位：canvas 自带 300×150 内在比例，流内布局会把行高撑到 ~190px，
+       包一层相对定位容器让行高只由 min-height 决定 */
+    .fw-box {
+      position: relative; flex: 1; min-height: clamp(110px, 14dvh, 170px); border-radius: 10px; overflow: hidden;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
     }
-    /* 标志性徽章：右缘悬挂，与首页 hero 同尺寸同光晕；Base 的鼠标跟随 3D 倾斜直接复用，点击回首页 */
+    .fw-mini {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair;
+    }
+    /* 标志性徽章：居中挂在时钟上方，小尺寸点到为止；Base 的鼠标跟随 3D 倾斜直接复用，点击回首页 */
     .start-logo {
-      position: fixed; right: 30px; top: 50%; translate: 0 -50%; z-index: 5;
-      width: clamp(160px, 13vw, 300px); height: clamp(160px, 13vw, 300px); border-radius: 50%;
+      position: relative; /* ::before 光晕的定位基准，缺了它会铺满整个页面容器 */
+      width: clamp(92px, min(12dvh, 9vw), 158px); height: clamp(92px, min(12dvh, 9vw), 158px); border-radius: 50%;
+      flex-shrink: 0;
     }
     .start-logo img {
       width: 100%; height: 100%; display: block; border-radius: 50%;
-      box-shadow: 0 0 0 4px rgba(126, 226, 168, 0.14), 0 18px 54px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 0 0 3px rgba(126, 226, 168, 0.16), 0 8px 26px rgba(0, 0, 0, 0.45);
     }
     .start-logo::before {
-      content: ''; position: absolute; inset: -16%; border-radius: 50%; pointer-events: none;
-      background: radial-gradient(circle, rgba(126, 226, 168, 0.18) 0%, rgba(126, 226, 168, 0.06) 45%, transparent 72%);
+      content: ''; position: absolute; inset: -14%; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(126, 226, 168, 0.16) 0%, rgba(126, 226, 168, 0.05) 45%, transparent 72%);
     }
-    :global(html:not([data-theme='dark'])) .start-logo img { box-shadow: 0 0 0 4px rgba(31, 111, 84, 0.12), 0 10px 30px rgba(31, 60, 47, 0.18); }
+    :global(html:not([data-theme='dark'])) .start-logo img { box-shadow: 0 0 0 3px rgba(31, 111, 84, 0.12), 0 6px 18px rgba(31, 60, 47, 0.16); }
     :global(html:not([data-theme='dark'])) .start-logo::before {
-      background: radial-gradient(circle, rgba(31, 111, 84, 0.14) 0%, rgba(31, 111, 84, 0.05) 45%, transparent 72%);
+      background: radial-gradient(circle, rgba(31, 111, 84, 0.12) 0%, rgba(31, 111, 84, 0.04) 45%, transparent 72%);
     }
-    @media (max-width: 1280px) { .start-logo { display: none; } }
-    .tool-row { display: flex; justify-content: center; gap: 8px; margin: 0; }
+    /* 书签/历史/扩展：做成三张醒目的入口卡，不要再挤成小胶囊 */
+    .tool-row { display: flex; justify-content: center; gap: 14px; margin: 0; }
     .tool-btn {
-      border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
-      padding: 5px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; font-family: inherit;
+      display: flex; align-items: center; gap: 11px; text-align: left;
+      border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+      padding: 9px 20px 9px 16px; border-radius: 13px; cursor: pointer; font-family: inherit;
+      transition: border-color .15s, box-shadow .15s, transform .15s;
     }
-    .tool-btn:hover { border-color: var(--brand); color: var(--brand); }
+    .tool-btn:hover {
+      border-color: var(--brand); box-shadow: 0 6px 18px rgba(31, 111, 84, 0.13); transform: translateY(-1px);
+    }
+    .tb-ico { font-size: 22px; line-height: 1; flex-shrink: 0; }
+    .tb-tx { display: flex; flex-direction: column; gap: 1px; }
+    .tb-tx b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+    .tb-tx i { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
+    /* 中等窗口：六卡压成三列两行；快捷区保持 12 列，窄了再逐级降，别把一屏顶得太长 */
+    @media (max-width: 1500px) {
+      .start-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 1100px) {
+      .quick-grid { grid-template-columns: repeat(8, 1fr); }
+    }
+    @media (max-width: 900px) {
+      .start-grid { grid-template-columns: repeat(2, 1fr); }
+      .quick-grid { grid-template-columns: repeat(6, 1fr); }
+      .tool-row { flex-wrap: wrap; }
+    }
+    @media (max-width: 720px) {
+      .quick-grid { grid-template-columns: repeat(4, 1fr); }
+    }
     @media (max-width: 720px) {
       .clock { font-size: 40px; }
-      .quick-grid { grid-template-columns: repeat(4, 1fr); }
       .start-grid { grid-template-columns: 1fr; }
+    }
+    /* 三列布局下把快捷卡再压矮一点（内容同屏多看到一些） */
+    /* 矮屏紧凑模式：1280×800 / 1366×768 这类笔记本屏，压缩间距字号保住一屏 */
+    @media (max-height: 900px) {
+      .clock { font: 700 clamp(38px, 2.9vw, 54px)/1.1 var(--mono); }
+      .date-line { font-size: 13.5px; }
+      .start-wrap { gap: 6px; }
+      .quick-grid a { padding: 6px 4px 5px; }
+      .q-ico { font-size: 21px; }
+      .start-grid .widget { padding: 11px 13px; }
+      .start-grid .w-big { font-size: 30px; }
+      .fw-box { min-height: 96px; }
+      .start-logo { width: 88px; height: 88px; }
+      .engine { padding: 5px 14px; font-size: 13px; }
+      .search-bar input { padding: 10px 16px; font-size: 15.5px; }
+      .search-hint { margin-top: 6px; }
+      .tool-btn { padding: 6px 14px 6px 12px; }
+      .tb-ico { font-size: 18px; }
+      .tb-tx b { font-size: 13px; }
+      .tb-tx i { display: none; }
+      .note { min-height: 90px; font-size: 12.5px; }
+      .dev-grid a { padding: 6px 3px; font-size: 11px; }
+      .dev-ico { font-size: 15px; }
+    }
+    /* 三列卡片 / 两列卡片会把页面撑高，放开滚动，别裁内容 */
+    @media (max-width: 1500px), (max-height: 820px) {
+      :global(body.page-tight) { overflow-y: auto; height: auto; min-height: 100dvh; }
+      .start-wrap { justify-content: flex-start; }
     }
     /* 矮窗口兜底：正常一屏放得下，极端矮的窗口才放开滚动 */
     @media (max-height: 660px) {
@@ -722,38 +942,70 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   <style is:global>
     /* 一屏模式：锁死视口高度禁止整页滚动（矮窗口兜底在上方 scoped 样式里） */
     body.page-tight { height: 100dvh; overflow: hidden; }
-    /* 完整月历：翻月导航 + 公历/农历双行，运行时注入同 bp-* 必须走 is:global */
-    .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .cal-title { flex: 1; text-align: center; font-size: 13px; color: var(--ink); }
-    .cal-btn {
-      border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
-      border-radius: 8px; width: 26px; height: 24px; font-size: 13px; line-height: 1;
-      cursor: pointer; font-family: inherit; padding: 0;
+    /* 起始页要铺满宽屏：放开全站 .wrap 的 1280 限制 */
+    body.page-tight main.wrap { max-width: 1900px; padding: 0 clamp(12px, 1.6vw, 40px); }
+    /* 搜索联想面板：条目是运行时 innerHTML 注入的，必须全局（cursor 也在此保证是箭头不是文本光标） */
+    .sug {
+      position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40;
+      background: var(--surface); border: 1px solid var(--line-hover); border-radius: 12px;
+      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.18); padding: 6px;
+      max-height: 330px; overflow-y: auto; text-align: left; cursor: default;
     }
-    .cal-btn:hover { border-color: var(--brand); color: var(--brand); }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-    .cal-grid span {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: clamp(2px, 0.5dvh, 4px) 0; border-radius: 7px; min-width: 0;
+    .sug-i {
+      display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px;
+      cursor: pointer; font-size: 13.5px; color: var(--ink-2); min-width: 0; user-select: none;
     }
-    .cal-w { color: var(--ink-3); font-size: 10.5px; cursor: default; }
-    .cal-d { cursor: pointer; }
-    .cal-d:hover { background: var(--brand-soft); }
-    .cal-d b { font-size: 12.5px; line-height: 1.2; font-weight: 600; color: var(--ink); }
-    .cal-d i {
-      font-style: normal; font-size: 9.5px; line-height: 1.2; color: var(--ink-3);
-      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    .sug-i.on { background: var(--brand-soft); color: var(--ink); }
+    .sug-ico { flex-shrink: 0; width: 16px; text-align: center; font-size: 12px; opacity: .55; }
+    .sug-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+    .sug-t b { color: var(--brand); font-weight: 700; }
+    /* 热榜/待办：列表内容是运行时 innerHTML 注入的，Astro scoped 样式匹配不到，必须全局 */
+    /* 掘金热榜：名次 + 单行标题，前三名标红 */
+    .hot-list { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; }
+    .hot-list li { border-bottom: 1px dashed var(--line); }
+    .hot-list li:last-child { border-bottom: none; }
+    .hot-list a {
+      display: flex; align-items: center; gap: 8px; padding: 4px 2px; min-width: 0;
+      font-size: 13px; color: var(--ink-2); text-decoration: none;
     }
-    .cal-d.wk b { color: var(--ink-3); }
-    .cal-d.hol b { color: #e05656; }
-    .cal-d.hol i { color: #e05656; font-weight: 600; }
-    .cal-d.today { background: var(--brand); }
-    .cal-d.today b, .cal-d.today i { color: #fff; }
-    .cal-d.sel { box-shadow: inset 0 0 0 1.5px var(--brand); }
-    .cal-info {
-      margin-top: 6px; font-size: 11.5px; color: var(--ink-3); text-align: center;
-      min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    .hot-list a:hover { color: var(--brand); }
+    .hot-list a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-height: 900px) { .hot-list a { padding: 3px 2px; } }
+    .hot-list .rk { width: 18px; flex-shrink: 0; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+    .hot-list .rk-top { color: #e05656; font-weight: 700; }
+    .hot-status, .hot-fail { color: var(--ink-3); font-size: 13px; padding: 6px 2px; list-style: none; border-bottom: none; }
+    .hot-fail a { color: var(--brand); text-decoration: none; }
+    .hot-fail a:hover { text-decoration: underline; }
+    /* 今日待办：输入行 + 可滚动列表，完成的划线置灰 */
+    .todo-body { justify-content: flex-start; }
+    .todo-form { display: flex; gap: 6px; flex-shrink: 0; }
+    .todo-form input {
+      flex: 1; min-width: 0; padding: 7px 10px; font-size: 13px; font-family: inherit; color: var(--ink);
+      border: 1.5px solid var(--line); border-radius: 9px; background: var(--bg); outline: none;
     }
+    .todo-form input:focus { border-color: var(--brand); }
+    .todo-form button {
+      border: none; border-radius: 9px; background: var(--brand); color: #fff; width: 34px; flex-shrink: 0;
+      font-size: 16px; cursor: pointer; font-family: inherit;
+    }
+    .todo-form button:hover { background: var(--brand-deep); }
+    .todo-list { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; }
+    .todo-list li {
+      display: flex; align-items: center; gap: 6px; padding: 4px 2px; font-size: 13px; color: var(--ink);
+      border-bottom: 1px dashed var(--line);
+    }
+    .todo-list li:last-child { border-bottom: none; }
+    .todo-list label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; cursor: pointer; }
+    .todo-list label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .todo-list li.done label span { color: var(--ink-3); text-decoration: line-through; }
+    .todo-list input[type='checkbox'] { accent-color: var(--brand); flex-shrink: 0; margin: 0; }
+    .todo-list .del {
+      border: none; background: none; color: var(--ink-3); cursor: pointer; font-size: 11px; padding: 2px 4px;
+      opacity: 0; transition: opacity .15s; font-family: inherit; flex-shrink: 0;
+    }
+    .todo-list li:hover .del { opacity: 1; }
+    .todo-list .del:hover { color: #e05656; }
+    .todo-empty { color: var(--ink-3); font-size: 13px; padding: 8px 2px; list-style: none; border-bottom: none; }
     /* 书签/历史抽屉：列表内容是运行时 innerHTML 注入的，Astro scoped 样式带
        data-astro-cid 标记匹配不到运行时节点，所以这块必须 is:global（bp- 前缀防撞名） */
     .bp-back {
@@ -762,69 +1014,69 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     .bp-card {
       position: fixed; z-index: 71; top: 0; right: 0; bottom: 0;
-      width: min(380px, 94vw); display: flex; flex-direction: column;
+      width: min(480px, 96vw); display: flex; flex-direction: column;
       background: var(--surface); border-left: 1px solid var(--line-hover);
       box-shadow: -18px 0 50px rgba(0, 0, 0, 0.18);
       transform: translateX(105%); transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
     }
     #bp.open .bp-back { opacity: 1; pointer-events: auto; }
     #bp.open .bp-card { transform: none; }
-    .bp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
-    .bp-head b { font-size: 15.5px; }
-    .bp-x { border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 14px; padding: 2px 6px; font-family: inherit; }
+    .bp-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 15px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
+    .bp-head b { font-size: 18px; }
+    .bp-x { border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 17px; padding: 2px 8px; font-family: inherit; }
     .bp-x:hover { color: var(--ink); }
-    .bp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; }
-    .bp-status { color: var(--ink-3); font-size: 13px; }
+    .bp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 22px; }
+    .bp-status { color: var(--ink-3); font-size: 14.5px; }
     .bp-filter {
-      width: 100%; box-sizing: border-box; padding: 9px 12px; margin-bottom: 10px; font-size: 13.5px; font-family: inherit;
-      color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); outline: none;
+      width: 100%; box-sizing: border-box; padding: 12px 14px; margin-bottom: 12px; font-size: 15px; font-family: inherit;
+      color: var(--ink); border: 1.5px solid var(--line); border-radius: 11px; background: var(--bg); outline: none;
     }
     .bp-filter:focus { border-color: var(--brand); }
     .bp-dl {
-      display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 12px;
-      padding: 10px 12px; border-radius: 10px; background: var(--brand); color: #fff;
-      font-weight: 600; text-decoration: none; font-size: 13.5px;
+      display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 0 14px;
+      padding: 13px 14px; border-radius: 11px; background: var(--brand); color: #fff;
+      font-weight: 600; text-decoration: none; font-size: 15px;
     }
     .bp-dl:hover { background: var(--brand-deep); }
-    .bp-ok { color: #1f6f54; font-weight: 600; font-size: 13px; margin: 0 0 8px; }
-    .bp-group { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; margin: 12px 0 4px; }
-    /* 一行一条：图标锁死 20px，标题一行省略，右侧元信息 */
+    .bp-ok { color: #1f6f54; font-weight: 600; font-size: 14.5px; margin: 0 0 8px; }
+    .bp-group { display: block; color: var(--ink-3); font-size: 13px; font-weight: 600; margin: 14px 0 5px; }
+    /* 一行一条：图标锁死 24px，标题一行省略，右侧元信息 */
     .bp-item {
-      display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 9px;
-      text-decoration: none; cursor: pointer; font-size: 13.5px; color: var(--ink); min-width: 0;
+      display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 10px;
+      text-decoration: none; cursor: pointer; font-size: 15px; color: var(--ink); min-width: 0;
     }
     .bp-item:hover { background: var(--brand-soft); }
     .bp-ico {
-      position: relative; width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0;
+      position: relative; width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--bg);
     }
     .bp-ico i {
-      font-style: normal; font-weight: 700; font-size: 11px; width: 100%; height: 100%;
+      font-style: normal; font-weight: 700; font-size: 13px; width: 100%; height: 100%;
       display: flex; align-items: center; justify-content: center;
       background: hsl(var(--h) 60% 90%); color: hsl(var(--h) 55% 32%);
     }
     html[data-theme='dark'] .bp-ico i { background: hsl(var(--h) 35% 24%); color: hsl(var(--h) 60% 80%); }
     .bp-ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .bp-item .bp-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bp-item .bp-h { color: var(--ink-3); font-size: 11.5px; flex-shrink: 0; }
+    .bp-item .bp-h { color: var(--ink-3); font-size: 12.5px; flex-shrink: 0; }
     /* 书签树：点分组下拉出该组书签，竖线引导层级 */
     .bp-fd > summary {
-      list-style: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px;
-      border-radius: 9px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--ink); user-select: none;
+      list-style: none; display: flex; align-items: center; gap: 9px; padding: 9px 10px;
+      border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--ink); user-select: none;
     }
     .bp-fd > summary::-webkit-details-marker { display: none; }
     .bp-fd > summary:hover { background: var(--brand-soft); }
-    .bp-chev { color: var(--ink-3); font-size: 10px; width: 12px; flex-shrink: 0; transition: transform 0.15s ease; }
+    .bp-chev { color: var(--ink-3); font-size: 11px; width: 13px; flex-shrink: 0; transition: transform 0.15s ease; }
     .bp-fd[open] > summary .bp-chev { transform: rotate(90deg); }
-    .bp-cnt { margin-left: auto; color: var(--ink-3); font-size: 11px; font-weight: 400; flex-shrink: 0; }
-    .bp-kids { margin-left: 13px; padding-left: 9px; border-left: 1px solid var(--line); }
-    .bp-gd { color: var(--ink-2); font-size: 13.5px; line-height: 1.8; margin: 0 0 8px; }
+    .bp-cnt { margin-left: auto; color: var(--ink-3); font-size: 12px; font-weight: 400; flex-shrink: 0; }
+    .bp-kids { margin-left: 14px; padding-left: 10px; border-left: 1px solid var(--line); }
+    .bp-gd { color: var(--ink-2); font-size: 14.5px; line-height: 1.8; margin: 0 0 9px; }
     .bp-gd b { color: var(--ink); }
     .bp-gd code, .bp-steps code {
-      font-family: var(--mono); font-size: 12.5px; color: var(--brand-deep);
+      font-family: var(--mono); font-size: 13.5px; color: var(--brand-deep);
       background: var(--brand-soft); padding: 1px 6px; border-radius: 6px;
     }
-    .bp-steps { margin: 0 0 10px; padding-left: 20px; color: var(--ink-2); font-size: 13.5px; line-height: 2; }
+    .bp-steps { margin: 0 0 10px; padding-left: 20px; color: var(--ink-2); font-size: 14.5px; line-height: 2; }
     .bp-warn { color: #e05656; }
   </style>
 </Base>

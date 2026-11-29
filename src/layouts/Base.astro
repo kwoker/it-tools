@@ -25,7 +25,7 @@ interface Props {
   description?: string;
   /** 当前导航高亮 */
   nav?: string;
-  /** 紧凑一屏模式：保留页头但隐藏页脚，body 挂 page-tight 类锁死视口高度（摸鱼起始页用） */
+  /** 紧凑一屏模式：保留页头但隐藏页脚，body 挂 page-tight 类锁死视口高度（起始页用） */
   tight?: boolean;
 }
 
@@ -167,7 +167,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       // Hero 大徽章：跟随鼠标滑动位置的 3D 倾斜，鼠标移到哪边就朝哪边倾
       const brand = document.querySelector('.hero-brand') as HTMLElement | null;
       if (brand && !reduced && fine) {
-        const R = 22; // 最大倾角（度）
+        const R = 34; // 最大倾角（度）
         let bRaf = 0;
         brand.addEventListener('mousemove', (ev) => {
           if (bRaf) return;
@@ -176,7 +176,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
             const px = (ev.clientX - r.left) / r.width - 0.5; // -0.5 ~ 0.5
             const py = (ev.clientY - r.top) / r.height - 0.5;
             brand.style.transition = 'transform .08s ease-out';
-            brand.style.transform = `perspective(760px) rotateX(${(-py * 2 * R).toFixed(2)}deg) rotateY(${(px * 2 * R).toFixed(2)}deg) scale(1.05)`;
+            brand.style.transform = `perspective(760px) rotateX(${(-py * 2 * R).toFixed(2)}deg) rotateY(${(px * 2 * R).toFixed(2)}deg) scale(1.08)`;
             bRaf = 0;
           });
         });
