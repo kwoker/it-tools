@@ -1,7 +1,7 @@
 /* 码得清 Service Worker
    策略：HTML 网络优先（保证拿到最新版，离线才回退缓存）；
    /_astro/* 带内容哈希，永久缓存；其余同源资源缓存优先。 */
-var CACHE = 'mdqw-v1';
+var CACHE = 'mdqw-v2'; /* v2: 图标补全 + manifest 更新 */
 var PRECACHE = ['/', '/manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
