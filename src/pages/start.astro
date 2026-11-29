@@ -118,6 +118,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   </div>
 
   <script>
+    import solarlunar from 'solarlunar';
     // ── 时钟 ──
     const clockEl = document.getElementById('clock')!;
     const dateEl = document.getElementById('date-line')!;
@@ -223,26 +224,79 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     holiday();
 
-    // ── 本月日历：今天高亮，已知节假日标红（法定调休不在此列，只标 HOLIDAYS 里的日期）──
-    (function renderCal() {
-      const el = document.getElementById('cal');
-      if (!el) return;
+    // ── 完整月历：‹ › 翻历史/未来，公历+农历双行，节日/节气标红，点日期看详情 ──
+    // 农历用 solarlunar（MIT，纯本地离线计算，零网络请求）；法定调休表官方每年才公布，HOLIDAYS 人工维护
+    const solar2lunar = solarlunar.solar2lunar;
+    const calEl = document.getElementById('cal')!;
+    let calY = new Date().getFullYear();
+    let calM = new Date().getMonth(); // 0 起
+    let selD = 0;
+    function lunarFest(mCn: string, dCn: string): string {
+      const F: Record<string, string> = {
+        正月初一: '春节', 正月十五: '元宵', 二月初二: '龙抬头', 五月初五: '端午',
+        七月初七: '七夕', 九月初九: '重阳', 腊月初八: '腊八', 八月十五: '中秋',
+      };
+      return F[mCn + dCn] ?? '';
+    }
+    function renderCal() {
+      const startDow = (new Date(calY, calM, 1).getDay() + 6) % 7; // 周一=0
+      const days = new Date(calY, calM + 1, 0).getDate();
       const now = new Date();
-      const y = now.getFullYear(), m = now.getMonth();
-      const startDow = (new Date(y, m, 1).getDay() + 6) % 7; // 周一=0
-      const days = new Date(y, m + 1, 0).getDate();
-      const hol = new Set(HOLIDAYS.map((h) => h.date));
-      let html = `<div class="cal-title">${y} 年 ${m + 1} 月</div><div class="cal-grid">`;
+      const thisMonth = now.getFullYear() === calY && now.getMonth() === calM;
+      const holSet = new Set(HOLIDAYS.map((h) => h.date));
+      let html = `
+        <div class="cal-nav">
+          <button class="cal-btn" id="cal-prev" type="button" aria-label="上个月">‹</button>
+          <b class="cal-title">${calY} 年 ${calM + 1} 月</b>
+          <button class="cal-btn" id="cal-next" type="button" aria-label="下个月">›</button>
+          <button class="cal-btn ghost" id="cal-today" type="button" title="回到本月">今</button>
+        </div>
+        <div class="cal-grid">`;
       html += ['一', '二', '三', '四', '五', '六', '日'].map((d) => `<span class="cal-w">${d}</span>`).join('');
-      for (let i = 0; i < startDow; i++) html += '<span></span>';
+      for (let i = 0; i < startDow; i++) html += '<span class="cal-empty"></span>';
       for (let d = 1; d <= days; d++) {
-        const dow = new Date(y, m, d).getDay();
-        const iso = `${y}-${p2(m + 1)}-${p2(d)}`;
-        const cls = d === now.getDate() ? ' today' : hol.has(iso) ? ' hol' : dow === 0 || dow === 6 ? ' wk' : '';
-        html += `<span class="cal-d${cls}">${d}</span>`;
+        const dow = new Date(calY, calM, d).getDay();
+        const iso = `${calY}-${p2(calM + 1)}-${p2(d)}`;
+        const sl = solar2lunar(calY, calM + 1, d);
+        // 除夕：农历次日是正月初一；清明既是节气也是节日
+        const nd = new Date(calY, calM, d + 1);
+        const nl = solar2lunar(nd.getFullYear(), nd.getMonth() + 1, nd.getDate());
+        const fest = lunarFest(sl.monthCn, sl.dayCn)
+          || (nl.monthCn === '正月' && nl.dayCn === '初一' ? '除夕' : '')
+          || (sl.term === '清明' ? '清明' : '');
+        const mark = fest || sl.term || (sl.dayCn === '初一' ? sl.monthCn : sl.dayCn);
+        const cls =
+          (thisMonth && d === now.getDate() ? ' today' : '') +
+          (holSet.has(iso) || fest ? ' hol' : '') +
+          (dow === 0 || dow === 6 ? ' wk' : '') +
+          (selD === d ? ' sel' : '');
+        html += `<span class="cal-d${cls}" data-d="${d}" title="${calY} 年 ${calM + 1} 月 ${d} 日"><b>${d}</b><i>${mark}</i></span>`;
       }
-      el.innerHTML = html + '</div>';
-    })();
+      calEl.innerHTML = html + '</div><div class="cal-info" id="cal-info">点某天看农历/节日详情，‹ › 翻月</div>';
+    }
+    calEl.addEventListener('click', (ev) => {
+      const t = ev.target as HTMLElement;
+      if (t.closest('#cal-prev')) { selD = 0; calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); return; }
+      if (t.closest('#cal-next')) { selD = 0; calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); return; }
+      if (t.closest('#cal-today')) { selD = 0; calY = new Date().getFullYear(); calM = new Date().getMonth(); renderCal(); return; }
+      const cell = t.closest('[data-d]') as HTMLElement | null;
+      if (!cell) return;
+      selD = Number(cell.dataset.d);
+      renderCal();
+      const d = selD;
+      const sl = solar2lunar(calY, calM + 1, d);
+      const fest = lunarFest(sl.monthCn, sl.dayCn);
+      const dow = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(calY, calM, d).getDay()];
+      const diff = Math.round((new Date(calY, calM, d).getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000);
+      const ago = diff === 0 ? '就是今天' : diff > 0 ? `距今 ${diff} 天` : `已过去 ${-diff} 天`;
+      const bits = [`${calY} 年 ${calM + 1} 月 ${d} 日 · ${dow}`, `农历${sl.monthCn}${sl.dayCn}`];
+      if (sl.term) bits.push(sl.term);
+      if (fest) bits.push(fest);
+      bits.push(ago);
+      const info = document.getElementById('cal-info');
+      if (info) info.textContent = bits.join(' · ');
+    });
+    renderCal();
 
     // ── 毒鸡汤：按日期轮换打底，可手摇 ──
     const QUOTES = [
@@ -609,9 +663,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       width: 100%; height: clamp(72px, 11dvh, 96px); display: block; border-radius: 10px; cursor: crosshair;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
     }
-    /* 门口的标志性徽章：Base 的 hero-brand 跟随鼠标 3D 倾斜直接复用 */
-    .start-logo { display: inline-block; width: clamp(40px, 6.5dvh, 56px); height: clamp(40px, 6.5dvh, 56px); flex-shrink: 0; }
-    .start-logo img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+    /* 标志性徽章：挂在右侧空白区（宽屏右缘），Base 的 hero-brand 跟随鼠标 3D 倾斜直接复用，点击回首页 */
+    .start-logo { position: fixed; right: 26px; top: 84px; z-index: 5; width: clamp(72px, 10dvh, 96px); height: clamp(72px, 10dvh, 96px); }
+    .start-logo img { width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28); }
+    @media (max-width: 900px) { .start-logo { display: none; } }
     .tool-row { display: flex; justify-content: center; gap: 8px; margin: 0; }
     .tool-btn {
       border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
@@ -633,15 +688,38 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   <style is:global>
     /* 一屏模式：锁死视口高度禁止整页滚动（矮窗口兜底在上方 scoped 样式里） */
     body.page-tight { height: 100dvh; overflow: hidden; }
-    /* 本月日历：运行时注入，同 bp-* 必须走 is:global */
-    .cal { margin-top: 6px; }
-    .cal-title { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+    /* 完整月历：翻月导航 + 公历/农历双行，运行时注入同 bp-* 必须走 is:global */
+    .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .cal-title { flex: 1; text-align: center; font-size: 13px; color: var(--ink); }
+    .cal-btn {
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+      border-radius: 8px; width: 26px; height: 24px; font-size: 13px; line-height: 1;
+      cursor: pointer; font-family: inherit; padding: 0;
+    }
+    .cal-btn:hover { border-color: var(--brand); color: var(--brand); }
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-    .cal-grid span { text-align: center; font-size: 12.5px; line-height: 1; padding: clamp(3px, 0.8dvh, 6px) 0; border-radius: 7px; }
-    .cal-w { color: var(--ink-3); font-size: 11px; }
-    .cal-d.wk { color: var(--ink-3); }
-    .cal-d.hol { color: #e05656; font-weight: 600; }
-    .cal-d.today { background: var(--brand); color: #fff; font-weight: 700; }
+    .cal-grid span {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: clamp(2px, 0.5dvh, 4px) 0; border-radius: 7px; min-width: 0;
+    }
+    .cal-w { color: var(--ink-3); font-size: 10.5px; cursor: default; }
+    .cal-d { cursor: pointer; }
+    .cal-d:hover { background: var(--brand-soft); }
+    .cal-d b { font-size: 12.5px; line-height: 1.2; font-weight: 600; color: var(--ink); }
+    .cal-d i {
+      font-style: normal; font-size: 9.5px; line-height: 1.2; color: var(--ink-3);
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .cal-d.wk b { color: var(--ink-3); }
+    .cal-d.hol b { color: #e05656; }
+    .cal-d.hol i { color: #e05656; font-weight: 600; }
+    .cal-d.today { background: var(--brand); }
+    .cal-d.today b, .cal-d.today i { color: #fff; }
+    .cal-d.sel { box-shadow: inset 0 0 0 1.5px var(--brand); }
+    .cal-info {
+      margin-top: 6px; font-size: 11.5px; color: var(--ink-3); text-align: center;
+      min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     /* 书签/历史抽屉：列表内容是运行时 innerHTML 注入的，Astro scoped 样式带
        data-astro-cid 标记匹配不到运行时节点，所以这块必须 is:global（bp- 前缀防撞名） */
     .bp-back {
