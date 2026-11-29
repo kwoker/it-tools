@@ -1,0 +1,370 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../data/site';
+
+const title = '摸鱼起始页 · 搜索热榜倒计时一页搞定 | 码得清';
+const description =
+  '把码得清设成浏览器起始页：多引擎搜索、HN/掘金/IT之家热榜、摸鱼倒计时、节假日 countdown、毒鸡汤——开工先摸鱼，摸鱼先开工。';
+
+/* 快捷直达：开发者的高频入口，全在新标签页打开 */
+const QUICK_LINKS = [
+  { emoji: '🐙', name: 'GitHub', url: 'https://github.com/' },
+  { emoji: '🤖', name: 'ChatGPT', url: 'https://chatgpt.com/' },
+  { emoji: '🐋', name: 'DeepSeek', url: 'https://chat.deepseek.com/' },
+  { emoji: '📖', name: 'MDN', url: 'https://developer.mozilla.org/zh-CN/' },
+  { emoji: '📦', name: 'npm', url: 'https://www.npmjs.com/' },
+  { emoji: '☁️', name: 'Cloudflare', url: 'https://dash.cloudflare.com/' },
+  { emoji: '💬', name: 'V2EX', url: 'https://www.v2ex.com/' },
+  { emoji: '📺', name: 'B站', url: 'https://www.bilibili.com/' },
+];
+
+/* 法定节假日（只放有把握的公历/春节日期，每年年初人工续一次） */
+const HOLIDAYS = [
+  { name: '元旦', date: '2027-01-01' },
+  { name: '春节', date: '2027-02-06' },
+  { name: '清明', date: '2027-04-05' },
+  { name: '劳动节', date: '2027-05-01' },
+  { name: '国庆节', date: '2027-10-01' },
+];
+
+/* 搜索引擎：mqdq 站内走本站 /search/，其余新标签直达 */
+const ENGINES: Record<string, { name: string; url: string; param: string }> = {
+  mqdq: { name: '码得清', url: '/search/', param: 'q' },
+  baidu: { name: '百度', url: 'https://www.baidu.com/s', param: 'wd' },
+  google: { name: 'Google', url: 'https://www.google.com/search', param: 'q' },
+  bing: { name: 'Bing', url: 'https://www.bing.com/search', param: 'q' },
+  github: { name: 'GitHub', url: 'https://github.com/search', param: 'q' },
+  zhihu: { name: '知乎', url: 'https://www.zhihu.com/search', param: 'q' },
+  bili: { name: 'B站', url: 'https://search.bilibili.com/all', param: 'keyword' },
+};
+---
+
+<Base title={title} description={description}>
+  <div class="start-wrap">
+    <div class="clock-block">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="date-line" id="date-line">正在对时……</div>
+    </div>
+
+    <div class="search-block">
+      <div class="engine-row" id="engine-row" role="tablist" aria-label="搜索引擎">
+        {Object.entries(ENGINES).map(([k, e], i) => (
+          <button class:list={['engine', i === 0 && 'on']} data-e={k} type="button">{e.name}</button>
+        ))}
+      </div>
+      <form id="sform" class="search-bar" action="/search/" method="get">
+        <input id="sinput" type="search" name="q" placeholder="搜工具、搜问题、搜摸鱼……回车直达" autocomplete="off" />
+        <button type="submit" aria-label="搜索">开搜 →</button>
+      </form>
+      <p class="search-hint">引擎选择记在你本地 · 按 <b>B</b> 触发老板键 · <a href="/hot/">完整热榜</a> · <a href="/toys/">玩具箱</a></p>
+    </div>
+
+    <nav class="quick-grid" aria-label="快捷直达">
+      {QUICK_LINKS.map((q) => (
+        <a href={q.url} target="_blank" rel="noreferrer"><span class="q-ico">{q.emoji}</span>{q.name}</a>
+      ))}
+    </nav>
+
+    <div class="start-grid">
+      <div class="widget">
+        <h3>🐟 摸鱼钟</h3>
+        <div class="w-big" id="moyu-count">--:--:--</div>
+        <div class="w-sub" id="moyu-state">正在校准摸鱼钟……</div>
+        <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
+        <div class="w-sub">本周搬砖进度 <b id="week-pct">0%</b></div>
+      </div>
+
+      <div class="widget">
+        <h3>🏖️ 下一个假期</h3>
+        <div class="w-big" id="holiday-days">--</div>
+        <div class="w-sub" id="holiday-name">假期数据装载中……</div>
+        <div class="w-sub">节假日是老板给的，摸鱼是自己挣的</div>
+      </div>
+
+      <div class="widget">
+        <h3>🥣 毒鸡汤 <button class="w-act" id="quote-next" type="button">再来一碗</button></h3>
+        <p class="w-quote" id="quote">「」</p>
+      </div>
+
+      <div class="widget hot-widget">
+        <h3>
+          🔥 热榜
+          <span class="hot-tabs" role="tablist" aria-label="热榜切换">
+            <button class="htab on" data-h="hn" type="button">HN</button>
+            <button class="htab" data-h="juejin" type="button">掘金</button>
+            <button class="htab" data-h="ithome" type="button">IT之家</button>
+          </span>
+        </h3>
+        <div id="hot-list" class="hot-list"><div class="hot-empty">热榜加载中……</div></div>
+        <a class="w-sub" href="/hot/" style="display:block">完整热榜雷达 →</a>
+      </div>
+    </div>
+
+    <div class="set-home">
+      <b>设成起始页：</b>浏览器 设置 → 启动/起始页 → 填 <code>https://it.kwoker.com/start/</code>
+      —— 以后每开一个新标签，都是一次合法摸鱼。
+    </div>
+  </div>
+
+  <script>
+    // ── 时钟 ──
+    const clockEl = document.getElementById('clock')!;
+    const dateEl = document.getElementById('date-line')!;
+    const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    function tickClock() {
+      const d = new Date();
+      clockEl.textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+      dateEl.textContent = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 · 星期${WEEK[d.getDay()]}`;
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    // ── 搜索引擎：记忆 + 分发 ──
+    const ENGINES: Record<string, { url: string; param: string; sameTab?: boolean }> = {
+      mqdq: { url: '/search/', param: 'q', sameTab: true },
+      baidu: { url: 'https://www.baidu.com/s', param: 'wd' },
+      google: { url: 'https://www.google.com/search', param: 'q' },
+      bing: { url: 'https://www.bing.com/search', param: 'q' },
+      github: { url: 'https://github.com/search', param: 'q' },
+      zhihu: { url: 'https://www.zhihu.com/search', param: 'q' },
+      bili: { url: 'https://search.bilibili.com/all', param: 'keyword' },
+    };
+    let engine = 'mqdq';
+    try { engine = localStorage.getItem('mqdq-start-engine') ?? 'mqdq'; } catch {}
+    const row = document.getElementById('engine-row')!;
+    const form = document.getElementById('sform') as HTMLFormElement;
+    const input = document.getElementById('sinput') as HTMLInputElement;
+    function paintEngine() {
+      row.querySelectorAll('.engine').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.e === engine));
+      const e = ENGINES[engine];
+      form.action = e.url;
+      input.name = e.param; // 始终改同一个输入框，别按 name 找（改名后就找不到了）
+    }
+    paintEngine();
+    row.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('.engine') as HTMLElement | null;
+      if (!b) return;
+      engine = b.dataset.e ?? 'mqdq';
+      try { localStorage.setItem('mqdq-start-engine', engine); } catch {}
+      paintEngine();
+      input.focus();
+    });
+    form.addEventListener('submit', (ev) => {
+      const q = input.value.trim();
+      if (!q) { ev.preventDefault(); return; }
+      if (ENGINES[engine].sameTab) return; // 站内搜索当前页跳转即可
+      ev.preventDefault();
+      window.open(`${ENGINES[engine].url}?${ENGINES[engine].param}=${encodeURIComponent(q)}`, '_blank', 'noreferrer');
+    });
+
+    // ── 摸鱼钟（逻辑与首页一致）──
+    const countEl = document.getElementById('moyu-count')!;
+    const stateEl = document.getElementById('moyu-state')!;
+    const fillEl = document.getElementById('week-fill')!;
+    const pctEl = document.getElementById('week-pct')!;
+    function moyu() {
+      const d = new Date();
+      const day = d.getDay();
+      const isWeekend = day === 0 || day === 6;
+      const secs = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+      if (isWeekend) {
+        countEl.textContent = 'OFF';
+        stateEl.textContent = day === 6 ? '周六 · 假日模式：摸鱼是正经事' : '周日 · 且摸且珍惜，明天搬砖';
+      } else if (secs < 9 * 3600) {
+        const left = 9 * 3600 - secs;
+        countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
+        stateEl.textContent = '距上班 · 最后的疯狂（摸鱼黄金期）';
+      } else if (secs < 18 * 3600) {
+        const left = 18 * 3600 - secs;
+        countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
+        stateEl.textContent = left < 3600 ? '距下班 · 最后冲刺，谁都别拦我' : '距下班 · 搬砖中，摸鱼勿扰';
+      } else {
+        countEl.textContent = 'FREE';
+        stateEl.textContent = '已下班 · 自由人的夜晚';
+      }
+      const weekFrac = isWeekend ? 1 : Math.min(1, ((day === 0 ? 7 : day) - 1 + secs / 86400) / 5);
+      const pct = Math.round(weekFrac * 100);
+      fillEl.style.width = pct + '%';
+      pctEl.textContent = pct + '%';
+    }
+    moyu();
+    setInterval(moyu, 1000);
+
+    // ── 下一个假期 ──
+    const HOLIDAYS = [
+      { name: '元旦', date: '2027-01-01' },
+      { name: '春节', date: '2027-02-06' },
+      { name: '清明', date: '2027-04-05' },
+      { name: '劳动节', date: '2027-05-01' },
+      { name: '国庆节', date: '2027-10-01' },
+    ];
+    const hDays = document.getElementById('holiday-days')!;
+    const hName = document.getElementById('holiday-name')!;
+    function holiday() {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const next = HOLIDAYS.map((h) => ({ ...h, days: Math.round((new Date(h.date + 'T00:00:00+08:00').getTime() - today.getTime()) / 86400000) }))
+        .find((h) => h.days >= 0);
+      if (!next) { hDays.textContent = '--'; hName.textContent = '假期日历待续（年初更新）'; return; }
+      hDays.textContent = next.days === 0 ? '🎉 今天' : `${next.days} 天`;
+      hName.textContent = `距 ${next.name}（${next.date.slice(5)}）`;
+    }
+    holiday();
+
+    // ── 毒鸡汤：按日期轮换打底，可手摇 ──
+    const QUOTES = [
+      '「代码能跑就别动它。它不知道自己为什么能跑，你也不知道。」',
+      '「你的代码没有 Bug，只是没写完的功能在排队。」',
+      '「删一行代码 = 减少 100% 潜在 Bug。今天你删了吗？」',
+      '「需求不会消失，只会转移。」',
+      '「老板说很简单：意思是他也做不出来。」',
+      '「上线日期是死的，你是活的。活得久一点。」',
+      '「重构一时爽，一直重构一直爽——直到明天要演示。」',
+      '「最好的代码是没写的代码，第二好的是抄的。」',
+      '「写注释是给三个月后的自己写遗书。」',
+      '「今天也是被「小小改动一下」毁掉的一天呢。」',
+      '「CPU 都会降频保命，你为什么不会？」',
+      '「睡了，代码会自己好的。（不会）」',
+      '「你的密码比你的恋爱关系稳定，这算好消息吧？」',
+      '「产品说下次一定改，和你说明天一定早睡，是同一句话。」',
+      '「面试造火箭，入职拧螺丝，离职修火箭。」',
+      '「如果你觉得 OKR 完不成，说明你诚实。恭喜。」',
+      '「你写的是代码，背的是锅，拿的是绩效 B。」',
+      '「估算工时的时候你是工程师，验收的时候你是魔法师。」',
+      '「环境问题、网络问题、玄学问题——反正是你的问题。」',
+      '「文档更新的速度，永远追不上需求变得速度。」',
+      '「你的日历上一半的会，是在对齐另一半会的时间。」',
+      '「代码评审通过的那一刻，你也失去了对这段代码的最后解释权。」',
+    ];
+    const quoteEl = document.getElementById('quote')!;
+    let qi = -1;
+    function serveQuote() {
+      qi = (qi + 1) % QUOTES.length;
+      quoteEl.textContent = QUOTES[qi];
+    }
+    const daySeed = Number(`${new Date().getFullYear()}${p2(new Date().getMonth() + 1)}${p2(new Date().getDate())}`);
+    qi = daySeed % QUOTES.length - 1;
+    serveQuote();
+    document.getElementById('quote-next')?.addEventListener('click', serveQuote);
+
+    // ── 热榜：HN 直连 + 掘金/IT之家走 Worker（同源优先，回退 it-cf）──
+    const WORKER_BASES = ['', 'https://it-cf.kwoker.com'];
+    async function apiGet(path: string): Promise<any | null> {
+      for (const base of WORKER_BASES) {
+        try {
+          const r = await fetch(base + path, { signal: AbortSignal.timeout(7000) });
+          if (r.ok) return await r.json();
+        } catch { /* 换下一级 */ }
+      }
+      return null;
+    }
+    const listEl = document.getElementById('hot-list')!;
+    let hotCache: Record<string, { title: string; url: string; meta: string }[]> = {};
+    function paint(key: string) {
+      const items = hotCache[key] ?? [];
+      if (!items.length) { listEl.innerHTML = '<div class="hot-empty">这个榜暂时抓不到，换个试试。</div>'; return; }
+      listEl.innerHTML = items
+        .slice(0, 8)
+        .map((it, i) => `<a class="hot-item" href="${it.url}" ${key === 'hn' ? 'target="_blank" rel="noreferrer"' : ''}>
+          <span class="hot-rank">${i + 1}</span><span class="hot-title">${it.title}</span>
+          <span class="hot-meta">${it.meta}</span></a>`)
+        .join('');
+    }
+    async function hn() {
+      try {
+        const ids: number[] = await (await fetch('https://hacker-news.firebaseio.com/v0/topstories.json')).json();
+        const items = await Promise.all(
+          ids.slice(0, 8).map((id) => fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then((r) => r.json()))
+        );
+        hotCache.hn = items.filter(Boolean).map((it: any) => ({
+          title: it.title ?? '',
+          url: it.url || `https://news.ycombinator.com/item?id=${it.id}`,
+          meta: `▲${it.score ?? 0}`,
+        }));
+      } catch { hotCache.hn = []; }
+    }
+    async function workerBoard(key: string) {
+      const data = await apiGet(`/api/hot/${key}`);
+      hotCache[key] = data?.items ?? [];
+    }
+    async function switchHot(key: string) {
+      document.querySelectorAll('.htab').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.h === key));
+      if (hotCache[key]) { paint(key); return; }
+      listEl.innerHTML = '<div class="hot-empty">加载中……</div>';
+      await (key === 'hn' ? hn() : workerBoard(key));
+      paint(key);
+    }
+    document.getElementById('hot-list')!.closest('.widget')!.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('.htab') as HTMLElement | null;
+      if (b) switchHot(b.dataset.h ?? 'hn');
+    });
+    switchHot('hn');
+  </script>
+
+  <style>
+    .start-wrap { max-width: 880px; margin: 0 auto; padding: 26px 18px 40px; }
+    .clock-block { text-align: center; margin-bottom: 22px; }
+    .clock { font: 700 56px/1.15 var(--mono); letter-spacing: 2px; color: var(--ink); }
+    .date-line { color: var(--ink-3); margin-top: 6px; font-size: 14.5px; }
+    .search-block { margin-bottom: 20px; }
+    .engine-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .engine {
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+      padding: 5px 13px; border-radius: 999px; font-size: 13.5px; cursor: pointer; font-family: inherit;
+    }
+    .engine:hover { border-color: var(--line-hover); color: var(--ink); }
+    .engine.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+    .search-bar { display: flex; gap: 8px; }
+    .search-bar input {
+      flex: 1; padding: 13px 16px; font-size: 16.5px; font-family: inherit; color: var(--ink);
+      border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); outline: none;
+    }
+    .search-bar input:focus { border-color: var(--brand); }
+    .search-bar button {
+      padding: 0 20px; border: none; border-radius: 12px; background: var(--brand); color: #fff;
+      font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .search-bar button:hover { background: var(--brand-deep); }
+    .search-hint { text-align: center; color: var(--ink-3); font-size: 12.5px; margin: 10px 0 0; }
+    .search-hint b { color: var(--ink-2); }
+    .quick-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 22px; }
+    .quick-grid a {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 10px 4px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 10px; font-size: 12.5px; color: var(--ink-2); text-decoration: none;
+    }
+    .quick-grid a:hover { border-color: var(--line-hover); color: var(--ink); }
+    .q-ico { font-size: 20px; }
+    .start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .start-grid .widget { margin: 0; }
+    .hot-widget { grid-column: 1 / -1; }
+    .hot-tabs { display: inline-flex; gap: 4px; margin-left: 8px; }
+    .htab {
+      border: 1px solid var(--line); background: transparent; color: var(--ink-3);
+      padding: 2px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit;
+    }
+    .htab.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+    .hot-list { display: flex; flex-direction: column; margin-top: 8px; }
+    .hot-item {
+      display: flex; align-items: baseline; gap: 8px; padding: 7px 0;
+      border-bottom: 1px dashed var(--line); text-decoration: none; color: var(--ink-2); font-size: 14px;
+    }
+    .hot-item:last-child { border-bottom: none; }
+    .hot-item:hover .hot-title { color: var(--brand); }
+    .hot-rank { font: 700 13px var(--mono); color: var(--accent-ink); min-width: 18px; }
+    .hot-title { flex: 1; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hot-meta { color: var(--ink-3); font-size: 12px; flex-shrink: 0; }
+    .hot-empty { color: var(--ink-3); font-size: 13.5px; padding: 10px 0; }
+    .set-home {
+      margin-top: 22px; text-align: center; color: var(--ink-3); font-size: 13px;
+      background: var(--brand-soft); border: 1px dashed var(--line-hover); border-radius: 10px; padding: 12px 16px;
+    }
+    .set-home code { font-family: var(--mono); font-size: 12.5px; color: var(--brand-deep); }
+    @media (max-width: 720px) {
+      .clock { font-size: 40px; }
+      .quick-grid { grid-template-columns: repeat(4, 1fr); }
+      .start-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</Base>
