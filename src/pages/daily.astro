@@ -85,6 +85,26 @@ const description = current
       <li>和 <a href="/hot/">热点雷达</a> 是兄弟关系：雷达是「此刻实况」（打开页面实时抓），日报是「昨天的存档」（可分享、可考古）。</li>
     </ul>
   </section>
+
+  <!-- 结构化数据：日报合集 + 条目列表 -->
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description,
+    url: `${SITE.domain}/daily/`,
+    datePublished: current?.day,
+    inLanguage: 'zh-CN',
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: (current?.data.items ?? []).slice(0, 20).map((it: { title: string; url: string }, i: number) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: it.title,
+        url: it.url,
+      })),
+    },
+  })} />
 </Base>
 
 <script>

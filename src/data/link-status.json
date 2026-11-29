@@ -1,1 +1,372 @@
-{}
+{
+  "https://chat.deepseek.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://kimi.moonshot.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://github.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://regex101.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.doubao.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://claude.ai/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://tinypng.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://quickref.me/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://caniuse.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://excalidraw.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://cloudconvert.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.ilovepdf.com/zh-cn": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://zh.snipaste.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://learn.microsoft.com/zh-cn/windows/powertoys/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.omnicalculator.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://code.visualstudio.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://developer.mozilla.org/zh-CN/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://diskanalyzer.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.runoob.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://csdiy.wiki/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.freecodecamp.org/chinese/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://bitwarden.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://haveibeenpwned.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://explorabl.es/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://u.tools/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.virustotal.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://ollama.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://lmstudio.ai/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://obsidian.md/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://squoosh.app/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://app.diagrams.net/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://tosdr.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://localsend.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://tongyi.aliyun.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://metaso.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://chatglm.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://cursor.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://chatgpt.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://www.perplexity.ai/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://siliconflow.cn/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://refactoring.guru/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://hoppscotch.io/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://stackoverflow.com/": {
+    "s": "warn",
+    "code": 403,
+    "at": "2026-11-29"
+  },
+  "https://godbolt.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.voidtools.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://explainshell.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.remove.bg/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://tools.pdf24.org/zh/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.tldraw.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.canva.com/zh_cn/": {
+    "s": "warn",
+    "code": 403,
+    "at": "2026-11-29"
+  },
+  "https://downsub.com/": {
+    "s": "warn",
+    "code": 403,
+    "at": "2026-11-29"
+  },
+  "https://proton.me/mail": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://syncthing.net/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://getsharex.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.7-zip.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.flowlauncher.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.raycast.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://ditto-cp.sourceforge.io/": {
+    "s": "warn",
+    "code": 403,
+    "at": "2026-11-29"
+  },
+  "https://roadmap.sh/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://missing-semester-cn.github.io/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://gemini.google.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://jsoncrack.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.icourse163.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.theodinproject.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://huggingface.co/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://learnxinyminutes.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://suno.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://simplelogin.io/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://tuta.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://privacytests.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://keepassxc.org/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://www.photopea.com/": {
+    "s": "ok",
+    "code": 200,
+    "at": "2026-11-29"
+  },
+  "https://duckduckgo.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  },
+  "https://www.autohotkey.com/": {
+    "s": "dead",
+    "code": 0,
+    "at": "2026-11-29"
+  }
+}

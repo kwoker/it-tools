@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import ToolCard from '../../components/ToolCard.astro';
 import { CATEGORIES, getCategory } from '../../data/categories';
 import { toolsByCategory } from '../../data/tools';
+import { SITE } from '../../data/site';
 
 export function getStaticPaths() {
   return CATEGORIES.map((c) => ({ params: { slug: c.slug }, props: { category: c } }));
@@ -10,11 +11,12 @@ export function getStaticPaths() {
 
 const { category } = Astro.props;
 const list = toolsByCategory(category.slug);
+const pageDescription = `${category.name}分类收录：${list.map((t) => t.name).join('、')}。每条都写清是什么、解决什么、适不适合你，帮你选得清。`;
 ---
 
 <Base
   title={`${category.icon} ${category.name} · ${list.length} 个精选工具怎么选 | 码得清`}
-  description={`${category.name}分类收录：${list.map((t) => t.name).join('、')}。每条都写清是什么、解决什么、适不适合你，帮你选得清。`}
+  description={pageDescription}
   nav="categories"
 >
   <section class="detail-hero">
@@ -31,6 +33,34 @@ const list = toolsByCategory(category.slug);
     {list.map((t) => <ToolCard tool={t} />)}
   </div>
   <p id="empty-tip" style="display:none;color:var(--ink-3)">没有匹配的工具，换个关键词试试。</p>
+
+  <!-- 结构化数据：分类合集 + 收录条目 + 面包屑 -->
+  <script type="application/ld+json" set:html={JSON.stringify([
+    {
+      '@type': 'CollectionPage',
+      name: `${category.name} · 精选工具收录`,
+      url: new URL(`/category/${category.slug}/`, SITE.domain).toString(),
+      description: pageDescription,
+      inLanguage: 'zh-CN',
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: list.map((t, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: t.name,
+          url: new URL(`/tool/${t.slug}/`, SITE.domain).toString(),
+        })),
+      },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: SITE.domain },
+        { '@type': 'ListItem', position: 2, name: '分类', item: `${SITE.domain}/categories/` },
+        { '@type': 'ListItem', position: 3, name: category.name },
+      ],
+    },
+  ])} />
 </Base>
 
 <script>

@@ -31,4 +31,20 @@ const minutes = Math.max(1, Math.round((latest.body ?? '').replace(/\s/g, '').le
       往期文章在<b>左侧目录</b>里直接点。觉得有用？<a href="/categories/">去分类页</a>看看收录的工具，或 <a href="/feed.xml">订阅 RSS</a> 追更。
     </p>
   </article>
+
+  <!-- 结构化数据：博客 + 文章列表 -->
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: '码得清博客',
+    url: `${SITE.domain}/blog/`,
+    description: '码得清的原创实测与选型指南：AI 助手怎么选、本地大模型入门、效率工具盘点。',
+    inLanguage: 'zh-CN',
+    blogPost: posts.map((p) => ({
+      '@type': 'BlogPosting',
+      headline: p.data.title,
+      url: `${SITE.domain}/blog/${p.id}/`,
+      datePublished: p.data.pubDate.toISOString(),
+    })),
+  })} />
 </Blog>

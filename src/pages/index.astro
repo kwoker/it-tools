@@ -270,6 +270,22 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
       </div>
     ))}
   </div>
+
+  <!-- 结构化数据：站点 + 站内搜索直达 -->
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE.name,
+    alternateName: SITE.fullName,
+    url: SITE.domain,
+    description: SITE.description,
+    inLanguage: 'zh-CN',
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: { '@type': 'EntryPoint', urlTemplate: `${SITE.domain}/search/?q={search_term_string}` },
+      'query-input': 'required name=search_term_string',
+    },
+  })} />
 </Base>
 
 <script>

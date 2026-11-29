@@ -35,4 +35,23 @@ import { SITE } from '../../data/site';
       </section>
     );
   })}
+
+  <!-- 结构化数据：分类导航 -->
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `全部工具分类 | ${SITE.name}`,
+    url: `${SITE.domain}/categories/`,
+    description: `码得清按场景把精选工具分成 ${CATEGORIES.length} 类，每类都写清是什么、适合谁、怎么选。`,
+    inLanguage: 'zh-CN',
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: CATEGORIES.map((c, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: c.name,
+        url: `${SITE.domain}/category/${c.slug}/`,
+      })),
+    },
+  })} />
 </Base>
