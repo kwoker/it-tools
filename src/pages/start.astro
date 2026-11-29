@@ -125,8 +125,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       </div>
 
       <div class="widget">
-        <h3>🔥 掘金热榜 <a class="w-act" href="/hot/">全部 →</a></h3>
-        <ol id="hot-list" class="hot-list"><li class="hot-status">正在抓取…</li></ol>
+        <h3>📌 便签 <span class="w-act" id="note-state"></span></h3>
+        <div class="w-body">
+          <textarea id="note" class="note" placeholder="随手记点什么：会议结论、临时命令、待查链接……自动保存" spellcheck="false"></textarea>
+        </div>
       </div>
 
       <div class="widget">
@@ -141,10 +143,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       </div>
 
       <div class="widget">
-        <h3>📌 便签 <span class="w-act" id="note-state"></span></h3>
-        <div class="w-body">
-          <textarea id="note" class="note" placeholder="随手记点什么：会议结论、临时命令、待查链接……自动保存" spellcheck="false"></textarea>
-        </div>
+        <h3>🔥 掘金热榜 <a class="w-act" href="/hot/">全部 →</a></h3>
+        <ol id="hot-list" class="hot-list"><li class="hot-status">正在抓取…</li></ol>
       </div>
 
       <div class="widget">
