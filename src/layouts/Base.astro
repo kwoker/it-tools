@@ -95,8 +95,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       // 入场动画：自动给常见块元素打 .rv，进入视口加 .rv-in（按序小阶梯）
       const RV_SEL = '.card, .widget, .fact, .post-card, .hot-card, .cat-nav > a, .calc-panel, .detail-hero, .daily, .toy-out';
       const rvs = Array.from(document.querySelectorAll(RV_SEL));
-      if (reduced) {
-        // 减弱动效：不加类，内容直接可见（CSS 已兜底）
+      // 起始页（page-tight 一屏模式）跳过入场动画：每次刷新七卡整体淡入一次就是「闪屏」
+      if (reduced || document.body.classList.contains('page-tight')) {
+        // 不打 .rv，内容直接可见（CSS 已兜底）
       } else {
         rvs.forEach((el) => el.classList.add('rv'));
         const io = new IntersectionObserver(

@@ -19,7 +19,10 @@ export default {
     //    前端在同源拿不到时自动回退到本 CF 线（it-cf.kwoker.com / workers.dev）──
     if (path === '/api/hot/juejin') return apiJuejin(url);
     if (path === '/api/hot/ithome') return apiIthome(url);
+    if (path === '/api/hot/v2ex') return apiV2ex(url);
+    if (path === '/api/hot/github') return apiGithub(url);
     if (path === '/api/t') return apiTranslate(url);
+    if (path === '/api/sync') return apiSync(request, env, url);
 
     /* 重建"干净"请求查资产——严禁把原请求当 init 传给 new Request：
        会继承浏览器导航的 mode/sec-fetch-* 头，ASSETS 层对 navigate 请求一律 404
@@ -129,6 +132,126 @@ async function apiIthome(origin) {
       return apiJson({ items: [], error: String(e?.message ?? e) }, 30);
     }
   });
+}
+
+/* V2EX 热帖：官方公开 API，无鉴权；按回复数重排一次 */
+async function apiV2ex(origin) {
+  const key = new URL('/api/hot/v2ex', origin);
+  return edgeCache(key, async () => {
+    try {
+      const r = await fetch('https://www.v2ex.com/api/topics/hot.json', {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; madeqing-hot/1.0; +https://it.kwoker.com)' },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) throw new Error('v2ex ' + r.status);
+      const arr = await r.json();
+      const items = (Array.isArray(arr) ? arr : [])
+        .filter((t) => t && t.title && t.url)
+        .sort((a, b) => (b.replies ?? 0) - (a.replies ?? 0))
+        .slice(0, 10)
+        .map((t) => ({
+          title: String(t.title),
+          url: String(t.url),
+          meta: `💬${t.replies ?? 0} · ${t.node?.title ?? 'V2EX'}`,
+        }));
+      if (!items.length) throw new Error('V2EX 返回为空');
+      return apiJson({ items }, 300);
+    } catch (e) {
+      return apiJson({ items: [], error: String(e?.message ?? e) }, 30);
+    }
+  });
+}
+
+/* GitHub 热门新仓库：近 7 天创建按 Star 排序。边缘缓存 15 分钟，
+   把共享出口 IP 的 10 次/分钟额度压到可忽略 */
+async function apiGithub(origin) {
+  const key = new URL('/api/hot/github', origin);
+  return edgeCache(key, async () => {
+    try {
+      const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      const r = await fetch(
+        `https://api.github.com/search/repositories?q=created:>${since}&sort=stars&order=desc&per_page=10`,
+        {
+          headers: {
+            'user-agent': 'Mozilla/5.0 (compatible; madeqing-hot/1.0; +https://it.kwoker.com)',
+            accept: 'application/vnd.github+json',
+          },
+          signal: AbortSignal.timeout(12000),
+        }
+      );
+      if (!r.ok) throw new Error('github ' + r.status);
+      const j = await r.json();
+      const items = (j.items ?? []).slice(0, 10).map((x) => ({
+        title: String(x.full_name ?? ''),
+        url: String(x.html_url ?? ''),
+        meta: `⭐${x.stargazers_count ?? 0}${x.language ? ' · ' + x.language : ''}`,
+      }));
+      if (!items.length) throw new Error('GitHub 返回为空');
+      return apiJson({ items }, 900);
+    } catch (e) {
+      return apiJson({ items: [], error: String(e?.message ?? e) }, 30);
+    }
+  });
+}
+
+/* ── 同步码存储：KV 里只有「码哈希 + 密文」，无明文、无账号 ──
+   GET  /api/sync?id=<32hex>  → { updated, enc } / 404
+   PUT  /api/sync  { id, enc, updated, baseUpdated }
+        记录版本号大于 baseUpdated 时返回 409，避免旧设备覆盖新数据 */
+const SYNC_CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET,PUT,OPTIONS',
+  'access-control-allow-headers': 'content-type',
+  'access-control-max-age': '86400',
+};
+
+function syncResp(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      ...SYNC_CORS,
+    },
+  });
+}
+
+async function apiSync(request, env, url) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: SYNC_CORS });
+  const kv = env.SYNC_KV;
+  if (!kv) return syncResp({ error: 'sync-storage-not-configured' }, 503);
+
+  if (request.method === 'GET') {
+    const id = String(url.searchParams.get('id') ?? '').toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(id)) return syncResp({ error: 'bad-id' }, 400);
+    const rec = await kv.get('s:' + id, 'json');
+    if (!rec || !rec.enc) return syncResp({ error: 'not-found' }, 404);
+    return syncResp({ updated: Number(rec.updated) || 0, enc: String(rec.enc) });
+  }
+
+  if (request.method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 8_000_000) return syncResp({ error: 'too-large' }, 413);
+    let body;
+    try { body = JSON.parse(text); } catch { return syncResp({ error: 'bad-json' }, 400); }
+    const id = String(body?.id ?? '').toLowerCase();
+    const enc = String(body?.enc ?? '');
+    if (!/^[0-9a-f]{32}$/.test(id)) return syncResp({ error: 'bad-id' }, 400);
+    if (!enc || enc.length > 7_000_000) return syncResp({ error: 'bad-payload' }, 400);
+    const baseUpdated = Math.max(0, Math.floor(Number(body?.baseUpdated) || 0));
+    const asked = Math.max(0, Math.floor(Number(body?.updated) || 0));
+
+    const cur = await kv.get('s:' + id, 'json');
+    if (cur && (Number(cur.updated) || 0) > baseUpdated) {
+      return syncResp({ error: 'conflict', updated: Number(cur.updated) || 0 }, 409);
+    }
+    // 版本号只增不减，防止设备时钟偏慢把新数据写成旧版本
+    const updated = Math.max(asked, cur ? (Number(cur.updated) || 0) + 1 : 0, 1);
+    await kv.put('s:' + id, JSON.stringify({ updated, enc }));
+    return syncResp({ ok: true, updated });
+  }
+
+  return syncResp({ error: 'method-not-allowed' }, 405);
 }
 
 /* 翻译兜底：/api/t?q=…（en→zh-CN）。CF 边缘到 Google 畅通，

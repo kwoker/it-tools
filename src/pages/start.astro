@@ -1,38 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
-import { SITE } from '../data/site';
+import { DEFAULT_QUICK } from '../scripts/start/store';
 
-const title = '起始页 · 搜索热榜待办一页搞定 | 码得清';
+const title = '起始页 · 搜索热榜待办一屏搞定 | 码得清';
 const description =
-  '把码得清设成浏览器起始页：多引擎搜索带联想、掘金热榜、下班倒计时、今日待办、快捷直达——开一个标签页，常用入口全在手边。';
+  '把码得清设成浏览器起始页：多引擎搜索、多源热榜、天气、下班倒计时、今日待办、便签与快捷直达，支持同步码跨设备恢复。';
 
-/* 快捷直达：国内外高频入口两行八列，全在新标签页打开 */
-const QUICK_LINKS = [
-  { emoji: '🐙', name: 'GitHub', url: 'https://github.com/' },
-  { emoji: '🤖', name: 'ChatGPT', url: 'https://chatgpt.com/' },
-  { emoji: '🐋', name: 'DeepSeek', url: 'https://chat.deepseek.com/' },
-  { emoji: '☁️', name: 'Cloudflare', url: 'https://dash.cloudflare.com/' },
-  { emoji: '💬', name: 'V2EX', url: 'https://www.v2ex.com/' },
-  { emoji: '📺', name: 'B站', url: 'https://www.bilibili.com/' },
-  { emoji: '🗣️', name: '贴吧', url: 'https://tieba.baidu.com/' },
-  { emoji: '📕', name: '知乎', url: 'https://www.zhihu.com/' },
-  { emoji: '🪙', name: '掘金', url: 'https://juejin.cn/' },
-  { emoji: '📗', name: 'CSDN', url: 'https://www.csdn.net/' },
-  { emoji: '🛍️', name: '淘宝', url: 'https://www.taobao.com/' },
-  { emoji: '🛒', name: '京东', url: 'https://www.jd.com/' },
-  { emoji: '📣', name: '微博', url: 'https://weibo.com/' },
-  { emoji: '🗺️', name: '高德地图', url: 'https://www.amap.com/' },
-  { emoji: '🎵', name: '网易云', url: 'https://music.163.com/' },
-  { emoji: '✉️', name: 'QQ邮箱', url: 'https://mail.qq.com/' },
-  { emoji: '📙', name: 'MDN', url: 'https://developer.mozilla.org/zh-CN/' },
-  { emoji: '📚', name: 'StackOverflow', url: 'https://stackoverflow.com/' },
-  { emoji: '🎬', name: '豆瓣', url: 'https://www.douban.com/' },
-  { emoji: '🧭', name: '少数派', url: 'https://sspai.com/' },
-  { emoji: '📓', name: '语雀', url: 'https://www.yuque.com/' },
-  { emoji: '🗂️', name: 'Notion', url: 'https://www.notion.so/' },
-  { emoji: '✈️', name: '飞书', url: 'https://www.feishu.cn/' },
-  { emoji: '🎧', name: '微信读书', url: 'https://weread.qq.com/' },
-];
+/* 快捷直达：与 store.ts 的默认列表共用一份，用户改过后由前端接管 */
+const QUICK_LINKS = DEFAULT_QUICK;
 
 /* 开发小工具：日常最常开的一手工具，直接跳走，不用再搜 */
 const DEV_TOOLS = [
@@ -65,7 +40,14 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 ---
 
 <Base title={title} description={description} tight>
+  <div class="wp-layer" id="wp-layer" aria-hidden="true"></div>
+
   <div class="start-wrap">
+    <div class="start-actions">
+      <button class="sa-btn" id="sync-dot" type="button" data-state="off" title="跨设备同步" aria-label="跨设备同步">☁️</button>
+      <button class="sa-btn" id="cfg-open" type="button" title="自定义起始页" aria-label="自定义起始页">⚙️</button>
+    </div>
+
     <a href="/" class="hero-brand start-logo" title="码得清 · 万域矩阵" aria-label="码得清首页">
       <img src="/kwoker-badge.png" alt="码得清 Logo" />
     </a>
@@ -90,7 +72,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         </div>
         <button type="submit" aria-label="搜索">开搜 →</button>
       </form>
-      <p class="search-hint">回车直接搜索 · <b>↑↓</b> 选联想项 · 按 <b>B</b> 触发老板键 · <a href="/hot/">完整热榜</a> · <a href="/toys/">玩具箱</a></p>
+      <p class="search-hint">回车直接搜索 · <b>↑↓</b> 选联想项 · <b>/</b> 聚焦搜索 · 按 <b>B</b> 触发老板键 · <a href="/hot/">完整热榜</a> · <a href="/toys/">玩具箱</a></p>
     </div>
 
     <div class="tool-row">
@@ -105,14 +87,21 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       </button>
     </div>
 
-    <nav class="quick-grid" aria-label="快捷直达">
-      {QUICK_LINKS.map((q) => (
-        <a href={q.url} target="_blank" rel="noreferrer"><span class="q-ico">{q.emoji}</span>{q.name}</a>
-      ))}
-    </nav>
+    <div class="quick-block">
+      <nav class="quick-grid" id="quick-grid" aria-label="快捷直达">
+        {QUICK_LINKS.map((q) => (
+          <div class="q-item">
+            <a href={q.url} target="_blank" rel="noreferrer" title={q.name}>
+              <span class="q-ico">{q.emoji}</span><span class="q-name">{q.name}</span>
+            </a>
+          </div>
+        ))}
+      </nav>
+      <div class="quick-hint" id="quick-hint" hidden></div>
+    </div>
 
-    <div class="start-grid">
-      <div class="widget">
+    <div class="start-grid" id="start-grid">
+      <section class="widget" data-w="clock">
         <h3>⏰ 下班倒计时 <span class="w-act" id="holiday-mini" title="下一个假期">假期装载中…</span></h3>
         <div class="w-body">
           <div class="w-big" id="offwork-count">--:--:--</div>
@@ -122,32 +111,54 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
           <div class="w-sub">本周搬砖进度 <b id="week-pct">0%</b></div>
         </div>
-      </div>
+      </section>
 
-      <div class="widget">
+      <section class="widget" data-w="weather">
+        <h3><span>🌤 天气</span><button class="w-act" id="wx-city-btn" type="button" title="更换城市">北京</button></h3>
+        <div class="w-body wx-body">
+          <div class="wx-main">
+            <span class="wx-ico" id="wx-ico">☁️</span>
+            <b class="wx-temp" id="wx-temp">--°</b>
+            <span class="wx-txt" id="wx-txt">读取中</span>
+          </div>
+          <div class="w-sub" id="wx-line1">正在获取天气……</div>
+          <div class="w-sub" id="wx-line2">&nbsp;</div>
+          <div class="w-sub wx-tip" id="wx-tip">&nbsp;</div>
+        </div>
+      </section>
+
+      <section class="widget" data-w="note">
         <h3>📌 便签 <span class="w-act" id="note-state"></span></h3>
         <div class="w-body">
           <textarea id="note" class="note" placeholder="随手记点什么：会议结论、临时命令、待查链接……自动保存" spellcheck="false"></textarea>
         </div>
-      </div>
+      </section>
 
-      <div class="widget">
-        <h3>✅ 今日待办 <span class="w-act" id="todo-count"></span></h3>
+      <section class="widget" data-w="todo">
+        <h3><span>✅ 今日待办 <span class="todo-count" id="todo-count"></span></span><button class="w-act" id="todo-clear" type="button" hidden>清空已完成</button></h3>
         <div class="w-body todo-body">
           <form id="todo-form" class="todo-form">
             <input id="todo-input" placeholder="加一件今天要做的事…" maxlength="60" autocomplete="off" />
-            <button type="submit" aria-label="添加待办">＋</button>
           </form>
+          <div class="todo-pri-row" aria-label="选优先级，点了就添加">
+            <button type="button" class="pri-btn p0" data-pri="0">普通</button>
+            <button type="button" class="pri-btn p1" data-pri="1">重要</button>
+            <button type="button" class="pri-btn p2" data-pri="2">紧急</button>
+          </div>
           <ul id="todo-list" class="todo-list"></ul>
         </div>
-      </div>
+      </section>
 
-      <div class="widget">
-        <h3>🔥 掘金热榜 <a class="w-act" href="/hot/">全部 →</a></h3>
+      <section class="widget" data-w="hot">
+        <h3><span>🔥 热榜</span>
+          <select id="hot-src" class="hot-src" aria-label="热榜来源"></select>
+          <a class="w-act" href="/hot/">全部 →</a>
+        </h3>
         <ol id="hot-list" class="hot-list"><li class="hot-status">正在抓取…</li></ol>
-      </div>
+        <div class="hot-roast" id="hot-roast"></div>
+      </section>
 
-      <div class="widget">
+      <section class="widget" data-w="tools">
         <h3>🧰 开发小工具 <a class="w-act" href="/tools/">更多 →</a></h3>
         <div class="dev-grid">
           {DEV_TOOLS.map((d) => (
@@ -156,17 +167,74 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
             </a>
           ))}
         </div>
-      </div>
+      </section>
 
-      <div class="widget">
+      <section class="widget" data-w="fireworks">
         <h3>🎆 烟花 <button class="w-act" id="fw-launch" type="button">放一发</button></h3>
         <div class="w-body">
           <div class="fw-box"><canvas id="fw-mini" class="fw-mini" aria-label="迷你烟花，点击画布在指尖发射"></canvas></div>
           <a class="w-sub" href="/toys/fireworks/" style="display:block">全屏烟花 →</a>
         </div>
-      </div>
+      </section>
     </div>
   </div>
+
+  <!-- 防闪屏：首帧前把壁纸/组件顺序/自定义快捷直达/引擎选中态先铺好，模块脚本稍后幂等接管 -->
+  <script is:inline>
+    (function () {
+      try {
+        var raw = localStorage.getItem('mqdq-start-v2');
+        if (!raw) return;
+        var d = JSON.parse(raw);
+        if (!d || typeof d !== 'object') return;
+        var e = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+        var de = document.documentElement;
+        var wp = d.wallpaper || {};
+        if ((wp.type === 'css' || wp.type === 'image') && wp.value) {
+          var bg = wp.type === 'image' ? '#111 url("' + String(wp.value).replace(/"/g, '%22') + '") center/cover no-repeat' : String(wp.value);
+          de.style.setProperty('--wp-bg', bg);
+          de.style.setProperty('--wp-overlay', String(wp.overlay || 0));
+          de.classList.add('has-wp-boot');
+        }
+        var n = new Date(), p2 = function (x) { return String(x).length < 2 ? '0' + x : '' + x; };
+        var WK = ['日', '一', '二', '三', '四', '五', '六'];
+        var ck = document.getElementById('clock');
+        if (ck) ck.textContent = p2(n.getHours()) + ':' + p2(n.getMinutes()) + ':' + p2(n.getSeconds());
+        var dl = document.getElementById('date-line');
+        if (dl) dl.textContent = n.getFullYear() + ' 年 ' + (n.getMonth() + 1) + ' 月 ' + n.getDate() + ' 日 · 星期' + WK[n.getDay()];
+        if (Array.isArray(d.widgets)) {
+          var grid = document.getElementById('start-grid');
+          if (grid) d.widgets.forEach(function (w, i) {
+            if (!w || !w.id) return;
+            var el = grid.querySelector('[data-w="' + w.id + '"]');
+            if (!el) return;
+            el.style.order = String(i);
+            el.style.display = w.on === false ? 'none' : '';
+          });
+        }
+        if (d.quickCustom && Array.isArray(d.quick) && d.quick.length) {
+          var qg = document.getElementById('quick-grid');
+          if (qg) qg.innerHTML = d.quick.map(function (q, i) {
+            return '<div class="q-item" data-q="' + i + '" draggable="false"><a href="' + e(q.url) + '" target="_blank" rel="noreferrer" title="' + e(q.name) + '"><span class="q-ico">' + e(q.emoji || '🔗') + '</span><span class="q-name">' + e(q.name) + '</span></a></div>';
+          }).join('');
+        }
+        if (d.engine) {
+          var row = document.getElementById('engine-row');
+          if (row) row.querySelectorAll('.engine').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-e') === d.engine); });
+        }
+        try {
+          var wxc = JSON.parse(localStorage.getItem('mqdq-start-wx') || 'null');
+          if (wxc && wxc.data && d.weather && wxc.key === d.weather.lat + ',' + d.weather.lon) {
+            var w = wxc.data;
+            var t1 = document.getElementById('wx-temp'); if (t1) t1.textContent = w.temp + '°';
+            var l1 = document.getElementById('wx-line1'); if (l1) l1.textContent = '今天 ' + w.todayMin + '°~' + w.todayMax + '°' + (w.todayPop ? ' · 降水 ' + w.todayPop + '%' : '');
+            var l2 = document.getElementById('wx-line2'); if (l2) l2.textContent = '明天 ' + w.tomorrowMin + '°~' + w.tomorrowMax + '°' + (w.tomorrowPop ? ' · 降水 ' + w.tomorrowPop + '%' : '');
+            var cb = document.getElementById('wx-city-btn'); if (cb) cb.textContent = d.weather.name;
+          }
+        } catch (e2) { /* 忽略 */ }
+      } catch (err) { /* 坏数据不拦路 */ }
+    })();
+  </script>
 
   <!-- 浏览器书签 / 历史记录：右侧滑出抽屉（真实数据经「码得清起始页」扩展转交） -->
   <div id="bp">
@@ -177,21 +245,170 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     </div>
   </div>
 
-  <script>
-    // ── 时钟 ──
-    const clockEl = document.getElementById('clock')!;
-    const dateEl = document.getElementById('date-line')!;
-    const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
-    const p2 = (n: number) => String(n).padStart(2, '0');
-    function tickClock() {
-      const d = new Date();
-      clockEl.textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
-      dateEl.textContent = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 · 星期${WEEK[d.getDay()]}`;
-    }
-    tickClock();
-    setInterval(tickClock, 1000);
+  <!-- 自定义面板：组件 / 快捷直达 / 天气 / 背景 / 数据 / 同步 -->
+  <div id="cfg" class="cfg" aria-hidden="true">
+    <div class="cfg-back" id="cfg-back"></div>
+    <aside class="cfg-card" role="dialog" aria-modal="true" aria-label="自定义起始页">
+      <div class="cfg-head"><b>⚙️ 自定义起始页</b><button class="bp-x" id="cfg-close" type="button" aria-label="关闭">✕</button></div>
+      <div class="cfg-body">
+        <section class="cfg-sec">
+          <h4>🧩 组件</h4>
+          <ul class="cfg-widgets" id="cfg-widgets"></ul>
+          <p class="cfg-tip">取消勾选隐藏；用 ↑↓ 调整在页面上的顺序。改动即时生效。</p>
+        </section>
 
-    // ── 搜索引擎：记忆 + 新标签直达 ──
+        <section class="cfg-sec">
+          <h4>🔗 快捷直达</h4>
+          <div class="cfg-row">
+            <button class="cfg-btn" id="q-edit" type="button">编辑快捷直达</button>
+            <button class="cfg-btn" id="q-import" type="button">从书签导入</button>
+            <button class="cfg-btn" id="q-reset" type="button">恢复默认</button>
+          </div>
+          <p class="cfg-tip">编辑模式下可拖动排序、点 ✎ 编辑、点 ✕ 删除；列表末尾的 ＋ 随时可加新的。最多 60 个。</p>
+        </section>
+
+        <section class="cfg-sec" id="cfg-weather">
+          <h4>🌤 天气城市</h4>
+          <div class="cfg-row">
+            <input class="cfg-input" id="wx-city-input" placeholder="输入城市名，如 石家庄" autocomplete="off" />
+            <button class="cfg-btn" id="wx-city-search" type="button">搜索</button>
+            <button class="cfg-btn" id="wx-locate" type="button">定位</button>
+          </div>
+          <div class="cfg-hits" id="wx-city-hits"></div>
+          <p class="cfg-tip">当前：<b id="wx-city-now">北京</b>（open-meteo 数据，无需登录）</p>
+        </section>
+
+        <section class="cfg-sec" id="cfg-wallpaper">
+          <h4>🖼 背景</h4>
+          <div class="wp-presets" id="wp-presets"></div>
+          <div class="cfg-row">
+            <input class="cfg-input" id="wp-url" placeholder="图片 URL（https://…）" autocomplete="off" />
+            <button class="cfg-btn" id="wp-apply-url" type="button">应用</button>
+          </div>
+          <div class="cfg-row" style="margin-top:8px">
+            <label class="cfg-btn cfg-file">上传本地图片<input type="file" id="wp-file" accept="image/*" /></label>
+            <button class="cfg-btn" id="wp-clear" type="button">恢复默认</button>
+          </div>
+          <label class="cfg-slider">遮罩 <input type="range" id="wp-overlay" min="0" max="80" step="5" /> <span id="wp-overlay-val">32%</span></label>
+          <p class="cfg-tip">本地图片会压到 1280px 内再保存；图片会随同步码上传，体积大时同步会慢一点。</p>
+        </section>
+
+        <section class="cfg-sec">
+          <h4>💾 数据</h4>
+          <div class="cfg-row">
+            <button class="cfg-btn" id="data-export" type="button">导出 JSON</button>
+            <label class="cfg-btn cfg-file">导入 JSON<input type="file" id="data-import" accept="application/json,.json" /></label>
+            <button class="cfg-btn danger" id="data-clear" type="button">清空本机</button>
+          </div>
+          <p class="cfg-tip">导出包含待办、便签、快捷直达、组件布局、外观和城市；不含同步码。</p>
+        </section>
+
+        <section class="cfg-sec" id="cfg-sync">
+          <h4>☁️ 跨设备同步 <span class="sync-pill" id="sync-pill">未开启</span></h4>
+          <div id="sync-off">
+            <p class="cfg-tip">生成 16 位同步码，在另一台设备输入同一串码即可恢复待办、便签、快捷直达和外观。数据在浏览器里加密后上传，服务器只存密文；<b>码丢了，数据也找不回</b>，请自己留好。</p>
+            <button class="cfg-btn primary" id="sync-create" type="button">生成同步码并上传</button>
+            <div class="cfg-row" style="margin-top:10px">
+              <input class="cfg-input" id="sync-code-input" placeholder="已有同步码？输入 16 位后连接" autocomplete="off" />
+              <button class="cfg-btn" id="sync-join" type="button">连接</button>
+            </div>
+          </div>
+          <div id="sync-on" hidden>
+            <p class="cfg-tip">同步码：<code id="sync-code-show"></code> <button class="cfg-btn mini" id="sync-copy" type="button">复制</button></p>
+            <p class="cfg-tip" id="sync-status">已开启</p>
+            <div class="cfg-row">
+              <button class="cfg-btn primary" id="sync-now" type="button">立即同步</button>
+              <button class="cfg-btn" id="sync-pull" type="button">从云端恢复</button>
+              <button class="cfg-btn" id="sync-push" type="button">上传本机</button>
+              <button class="cfg-btn danger" id="sync-off-btn" type="button">关闭同步</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 添加快捷直达 -->
+  <div id="qe" class="qe" hidden>
+    <div class="qe-card" role="dialog" aria-modal="true" aria-label="添加快捷直达">
+      <h4 id="qe-title">添加快捷直达</h4>
+      <input class="cfg-input" id="qe-name" placeholder="名称，如 掘金" maxlength="30" />
+      <input class="cfg-input" id="qe-url" placeholder="网址，如 juejin.cn" autocomplete="off" />
+      <input class="cfg-input" id="qe-emoji" placeholder="图标 emoji（可不填）" maxlength="4" />
+      <div class="cfg-row end">
+        <button class="cfg-btn" id="qe-cancel" type="button">取消</button>
+        <button class="cfg-btn primary" id="qe-save" type="button">添加</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    import {
+      loadData, saveData, touch, quickOf, uid, DEFAULT_QUICK, WIDGET_META,
+      exportPayload, parseImport, sanitize, defaultData, STORE_KEY,
+      type Quick, type Todo,
+    } from '../scripts/start/store';
+    import {
+      loadSyncMeta, saveSyncMeta, newCode, normalizeCode, formatCode,
+      deriveId, encryptPayload, decryptPayload, getRemote, putRemote,
+      type SyncMeta,
+    } from '../scripts/start/sync';
+    import {
+      fetchWeather, wxInfo, weatherTip, loadWeatherCache, loadStaleWeather, searchCity,
+      type Weather, type CityHit,
+    } from '../scripts/start/weather';
+    import { fetchHot, HOT_SOURCES, roast, type HotSrc, type HotItem } from '../scripts/start/hot';
+
+    /* ── 基础工具 ── */
+    const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+    const esc = (s: unknown) =>
+      String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const p2 = (n: number) => String(n).padStart(2, '0');
+
+    let toastTimer = 0;
+    function toast(msg: string) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('on');
+      clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => el.classList.remove('on'), 2800);
+    }
+
+    const data = loadData();
+    let syncMeta: SyncMeta | null = loadSyncMeta();
+    let syncing = false;
+    let quotaWarned = false;
+
+    function commit() {
+      touch(data);
+      if (!saveData(data) && !quotaWarned) {
+        quotaWarned = true;
+        toast('本机存储空间不足，最新的改动可能没保住');
+      }
+      syncSchedule();
+    }
+
+    function dateStr(d = new Date()): string {
+      return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    }
+
+    /* ── 时钟 ── */
+    {
+      const clockEl = $('clock');
+      const dateEl = $('date-line');
+      const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+      function tickClock() {
+        const d = new Date();
+        clockEl.textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+        dateEl.textContent = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 · 星期${WEEK[d.getDay()]}`;
+      }
+      tickClock();
+      setInterval(tickClock, 1000);
+    }
+
+    /* ── 搜索引擎：记忆 + 新标签直达 ── */
     const ENGINES: Record<string, { url: string; param: string; home: string }> = {
       baidu: { url: 'https://www.baidu.com/s', param: 'wd', home: 'https://www.baidu.com/' },
       google: { url: 'https://www.google.com/search', param: 'q', home: 'https://www.google.com/' },
@@ -200,12 +417,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       zhihu: { url: 'https://www.zhihu.com/search', param: 'q', home: 'https://www.zhihu.com/' },
       bili: { url: 'https://search.bilibili.com/all', param: 'keyword', home: 'https://www.bilibili.com/' },
     };
-    let engine = 'baidu';
-    try { engine = localStorage.getItem('mqdq-start-engine') ?? 'baidu'; } catch {}
-    if (!(engine in ENGINES)) engine = 'baidu'; // 老访客存过已下线的引擎时回退
-    const row = document.getElementById('engine-row')!;
-    const form = document.getElementById('sform') as HTMLFormElement;
-    const input = document.getElementById('sinput') as HTMLInputElement;
+    let engine = data.engine in ENGINES ? data.engine : 'baidu';
+    const row = $('engine-row');
+    const sform = $('sform') as HTMLFormElement;
+    const sinput = $('sinput') as HTMLInputElement;
     function paintEngine() {
       row.querySelectorAll('.engine').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.e === engine));
     }
@@ -214,29 +429,29 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       const b = (ev.target as HTMLElement).closest('.engine') as HTMLElement | null;
       if (!b) return;
       engine = b.dataset.e ?? 'baidu';
-      try { localStorage.setItem('mqdq-start-engine', engine); } catch {}
+      data.engine = engine;
+      commit();
       paintEngine();
-      input.focus();
+      sinput.focus();
     });
     function searchWith(q: string) {
       const e = ENGINES[engine]!;
-      if (!q) { window.open(e.home, '_blank', 'noreferrer'); return; } // 空回车：直达引擎首页
+      if (!q) { window.open(e.home, '_blank', 'noreferrer'); return; }
       window.open(`${e.url}?${e.param}=${encodeURIComponent(q)}`, '_blank', 'noreferrer');
     }
-    form.addEventListener('submit', (ev) => {
+    sform.addEventListener('submit', (ev) => {
       ev.preventDefault();
       if (sugActive >= 0) { runSug(sugActive); return; }
-      searchWith(input.value.trim());
+      searchWith(sinput.value.trim());
     });
 
-    // ── 搜索联想：只取百度热词（JSONP，跨域不受限；超时/被墙静默隐藏）──
-    const sugEl = document.getElementById('sug')!;
+    /* ── 搜索联想：只取百度热词（JSONP，跨域不受限；超时/被墙静默隐藏）── */
+    const sugEl = $('sug');
     let sugItems: string[] = [];
     let sugActive = -1;
     let sugToken = 0;
 
     const esc0 = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    // 命中片段加粗，其余转义后拼接
     const markText = (text: string, k: string) => {
       const i = text.toLowerCase().indexOf(k);
       if (i < 0 || !k) return esc0(text);
@@ -250,7 +465,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         const s = document.createElement('script');
         const done = (v: string[]) => { try { delete (window as any)[cb]; } catch {} s.remove(); resolve(v); };
         (window as any)[cb] = (d: any) => {
-          // sugrec 回 { g: [{ q }] }，老接口回 { s: [...] }，两种都认
           const list = Array.isArray(d?.s) ? d.s : Array.isArray(d?.g) ? d.g.map((x: any) => x?.q).filter(Boolean) : [];
           done(list.slice(0, 8));
         };
@@ -262,42 +476,42 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
 
     function paintSug() {
-      if (!sugItems.length) { sugEl.hidden = true; sugEl.innerHTML = ''; input.setAttribute('aria-expanded', 'false'); return; }
+      if (!sugItems.length) { sugEl.hidden = true; sugEl.innerHTML = ''; sinput.setAttribute('aria-expanded', 'false'); return; }
       sugEl.innerHTML = sugItems.map((w, i) =>
         `<div class="sug-i${i === sugActive ? ' on' : ''}" role="option" data-i="${i}"${i === sugActive ? ' aria-selected="true"' : ''}>
-          <span class="sug-ico">🔍</span><span class="sug-t">${markText(w, input.value.trim())}</span>
+          <span class="sug-ico">🔍</span><span class="sug-t">${markText(w, sinput.value.trim())}</span>
         </div>`).join('');
       sugEl.hidden = false;
-      input.setAttribute('aria-expanded', 'true');
+      sinput.setAttribute('aria-expanded', 'true');
     }
 
     function runSug(i: number) {
       if (i < 0 || i >= sugItems.length) return;
       searchWith(sugItems[i]!);
       hideSug();
-      input.focus();
+      sinput.focus();
     }
-    function hideSug() { sugItems = []; sugActive = -1; sugEl.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+    function hideSug() { sugItems = []; sugActive = -1; sugEl.hidden = true; sinput.setAttribute('aria-expanded', 'false'); }
 
     let sugTimer = 0;
     function refreshSug() {
-      const q = input.value.trim();
+      const q = sinput.value.trim();
       const token = ++sugToken;
       clearTimeout(sugTimer);
       sugActive = -1;
       if (!q) { hideSug(); return; }
       sugTimer = window.setTimeout(async () => {
         const words = await baiduSuggest(q);
-        if (token !== sugToken || input.value.trim() !== q) return; // 用户已经继续输入
+        if (token !== sugToken || sinput.value.trim() !== q) return;
         sugItems = words.filter((w) => w && w !== q).slice(0, 8);
         sugActive = -1;
         paintSug();
       }, 180);
     }
 
-    input.addEventListener('input', refreshSug);
-    input.addEventListener('focus', () => { if (input.value.trim()) refreshSug(); });
-    input.addEventListener('keydown', (ev) => {
+    sinput.addEventListener('input', refreshSug);
+    sinput.addEventListener('focus', () => { if (sinput.value.trim()) refreshSug(); });
+    sinput.addEventListener('keydown', (ev) => {
       if (sugEl.hidden) return;
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
@@ -312,7 +526,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         runSug(sugActive);
       }
     });
-    // mousedown 早于 blur，避免「点联想项时面板先被收起」
     sugEl.addEventListener('mousedown', (ev) => {
       const el = (ev.target as HTMLElement).closest('.sug-i') as HTMLElement | null;
       if (!el) return;
@@ -329,49 +542,51 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     });
     document.addEventListener('pointerdown', (ev) => {
       const t = ev.target as Node;
-      if (!sugEl.hidden && !form.contains(t)) hideSug();
+      if (!sugEl.hidden && !sform.contains(t)) hideSug();
     });
 
-    // ── 下班倒计时（逻辑与首页一致）──
-    const countEl = document.getElementById('offwork-count')!;
-    const stateEl = document.getElementById('offwork-state')!;
-    const fillEl = document.getElementById('week-fill')!;
-    const pctEl = document.getElementById('week-pct')!;
-    const todayFill = document.getElementById('today-fill')!;
-    const todayPct = document.getElementById('today-pct')!;
-    function offwork() {
-      const d = new Date();
-      const day = d.getDay();
-      const isWeekend = day === 0 || day === 6;
-      const secs = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
-      if (isWeekend) {
-        countEl.textContent = 'OFF';
-        stateEl.textContent = day === 6 ? '周六 · 假日模式：休息是正经事' : '周日 · 且休且珍惜，明天开工';
-      } else if (secs < 9 * 3600) {
-        const left = 9 * 3600 - secs;
-        countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
-        stateEl.textContent = '距上班 · 最后的自由时光';
-      } else if (secs < 18 * 3600) {
-        const left = 18 * 3600 - secs;
-        countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
-        stateEl.textContent = left < 3600 ? '距下班 · 最后冲刺，谁都别拦我' : '距下班 · 专注中，勿扰';
-      } else {
-        countEl.textContent = 'FREE';
-        stateEl.textContent = '已下班 · 自由人的夜晚';
+    /* ── 下班倒计时 ── */
+    {
+      const countEl = $('offwork-count');
+      const stateEl = $('offwork-state');
+      const fillEl = $('week-fill');
+      const pctEl = $('week-pct');
+      const todayFill = $('today-fill');
+      const todayPct = $('today-pct');
+      function offwork() {
+        const d = new Date();
+        const day = d.getDay();
+        const isWeekend = day === 0 || day === 6;
+        const secs = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+        if (isWeekend) {
+          countEl.textContent = 'OFF';
+          stateEl.textContent = day === 6 ? '周六 · 假日模式：休息是正经事' : '周日 · 且休且珍惜，明天开工';
+        } else if (secs < 9 * 3600) {
+          const left = 9 * 3600 - secs;
+          countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
+          stateEl.textContent = '距上班 · 最后的自由时光';
+        } else if (secs < 18 * 3600) {
+          const left = 18 * 3600 - secs;
+          countEl.textContent = `${p2(Math.floor(left / 3600))}:${p2(Math.floor((left % 3600) / 60))}:${p2(left % 60)}`;
+          stateEl.textContent = left < 3600 ? '距下班 · 最后冲刺，谁都别拦我' : '距下班 · 专注中，勿扰';
+        } else {
+          countEl.textContent = 'FREE';
+          stateEl.textContent = '已下班 · 自由人的夜晚';
+        }
+        const weekFrac = isWeekend ? 1 : Math.min(1, ((day === 0 ? 7 : day) - 1 + secs / 86400) / 5);
+        const pct = Math.round(weekFrac * 100);
+        fillEl.style.width = pct + '%';
+        pctEl.textContent = pct + '%';
+        const todayFrac = isWeekend ? 1 : Math.min(1, secs / 86400);
+        const tp = Math.round(todayFrac * 100);
+        todayFill.style.width = tp + '%';
+        todayPct.textContent = tp + '%';
       }
-      const weekFrac = isWeekend ? 1 : Math.min(1, ((day === 0 ? 7 : day) - 1 + secs / 86400) / 5);
-      const pct = Math.round(weekFrac * 100);
-      fillEl.style.width = pct + '%';
-      pctEl.textContent = pct + '%';
-      const todayFrac = isWeekend ? 1 : Math.min(1, secs / 86400);
-      const tp = Math.round(todayFrac * 100);
-      todayFill.style.width = tp + '%';
-      todayPct.textContent = tp + '%';
+      offwork();
+      setInterval(offwork, 1000);
     }
-    offwork();
-    setInterval(offwork, 1000);
 
-    // ── 下一个假期 ──
+    /* ── 下一个假期 ── */
     const HOLIDAYS = [
       { name: '元旦', date: '2027-01-01' },
       { name: '春节', date: '2027-02-06' },
@@ -379,21 +594,792 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       { name: '劳动节', date: '2027-05-01' },
       { name: '国庆节', date: '2027-10-01' },
     ];
-    function holiday() {
+    function paintHoliday() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const next = HOLIDAYS.map((h) => ({ ...h, days: Math.round((new Date(h.date + 'T00:00:00+08:00').getTime() - today.getTime()) / 86400000) }))
         .find((h) => h.days >= 0);
-      const mini = document.getElementById('holiday-mini');
+      const mini = $('holiday-mini');
       if (!next) { mini.textContent = '假期待续（年初更新）'; return; }
       mini.textContent = next.days === 0 ? '🎉 今天放假' : `🏖️ ${next.name} ${next.days} 天`;
       mini.title = `距 ${next.name}（${next.date.slice(5)}）`;
     }
-    holiday();
+    paintHoliday();
 
-    // ── 浏览器书签 / 历史：经「码得清起始页」扩展桥接，数据全程留在本地 ──
+    /* ═══════════ 快捷直达 ═══════════ */
+    const quickGrid = $('quick-grid');
+    let quickEdit = false;
+
+    function ensureQuickCustom(): Quick[] {
+      if (!data.quickCustom) {
+        data.quick = quickOf(data).map((q) => ({ ...q }));
+        data.quickCustom = true;
+      }
+      return data.quick;
+    }
+
+    function renderQuick() {
+      const list = quickOf(data);
+      quickGrid.innerHTML = list.map((q, i) => `
+        <div class="q-item${quickEdit ? ' edit' : ''}" data-q="${i}" draggable="${quickEdit}">
+          <a href="${esc(q.url)}" target="_blank" rel="noreferrer" title="${esc(q.name)}">
+            <span class="q-ico">${esc(q.emoji || '🔗')}</span><span class="q-name">${esc(q.name)}</span>
+          </a>
+          ${quickEdit ? `<button class="q-ed" type="button" data-edit="${i}" aria-label="编辑 ${esc(q.name)}">✎</button>
+          <button class="q-del" type="button" data-del="${i}" aria-label="删除 ${esc(q.name)}">✕</button>` : ''}
+        </div>`).join('') +
+        '<button class="q-add" id="q-add" type="button" title="添加快捷直达"><span class="q-ico">＋</span><span class="q-name">添加</span></button>';
+      // quick-hint 仅用于占位/可扩展，当前不展示以避免编辑态切换造成布局抖动
+      $('quick-hint').hidden = true;
+    }
+
+    quickGrid.addEventListener('click', (ev) => {
+      const t = ev.target as HTMLElement;
+      if (t.closest('#q-add')) { ev.preventDefault(); openQe(-1); return; }
+      if (!quickEdit) return;
+      const ed = t.closest('.q-ed') as HTMLElement | null;
+      if (ed) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openQe(Number(ed.dataset.edit));
+        return;
+      }
+      const del = t.closest('.q-del') as HTMLElement | null;
+      if (del) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const i = Number(del.dataset.del);
+        const list = ensureQuickCustom();
+        list.splice(i, 1);
+        commit();
+        renderQuick();
+        return;
+      }
+      if (t.closest('a')) ev.preventDefault(); // 编辑模式不跳转
+    });
+
+    /* ═══ 指针拖拽：跟手 + FLIP 动画实时看到其他磁贴让位 ═══
+       不用 HTML5 drag 事件：那种浏览器自绘影子图、drop 目标判定粗，容易换错位 */
+    let dnd: {
+      origin: number;         // 拖拽开始前的原始下标（冻结，不随中途变化）
+      from: number;            // 当前在 DOM 顺序里的下标（中途变化，用于实时交换）
+      el: HTMLElement;         // 被拖磁贴
+      ghost: HTMLElement;      // 跟手的浮动副本
+      offsetX: number; offsetY: number;
+      lastTo: number;          // 当前落点下标
+      tiles: HTMLElement[];    // 其余磁贴（含 ＋）
+      rects: Map<HTMLElement, { x: number; y: number }>;
+    } | null = null;
+
+    function tileRects(): { tiles: HTMLElement[]; rects: Map<HTMLElement, { x: number; y: number }> } {
+      const tiles = Array.from(quickGrid.querySelectorAll<HTMLElement>('.q-item:not(.dragging)'));
+      const rects = new Map<HTMLElement, { x: number; y: number }>();
+      for (const t of tiles) {
+        const r = t.getBoundingClientRect();
+        rects.set(t, { x: r.x, y: r.y });
+      }
+      return { tiles, rects };
+    }
+
+    /* FLIP：数据重排后，把每个磁贴从旧位置平滑滑到新位置 */
+    function flipReorder(fn: () => void) {
+      if (!dnd) return;
+      const first = new Map<HTMLElement, DOMRect>();
+      for (const t of dnd.tiles) first.set(t, t.getBoundingClientRect());
+      fn();
+      dnd.tiles = Array.from(quickGrid.querySelectorAll<HTMLElement>('.q-item:not(.dragging)'));
+      for (const t of dnd.tiles) {
+        const old = first.get(t);
+        if (!old) continue; // 新渲染出的节点（如 ＋ 换了 DOM）不做动画
+        const now = t.getBoundingClientRect();
+        const dx = old.x - now.x, dy = old.y - now.y;
+        if (!dx && !dy) continue;
+        t.style.transition = 'none';
+        t.style.transform = `translate(${dx}px, ${dy}px)`;
+        requestAnimationFrame(() => {
+          t.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1)';
+          t.style.transform = '';
+          t.addEventListener('transitionend', () => { t.style.transition = ''; }, { once: true });
+        });
+      }
+    }
+
+    function endDnd(commitOrder: boolean) {
+      if (!dnd) return;
+      const d = dnd;
+      dnd = null;
+      document.removeEventListener('pointermove', onDndMove);
+      document.removeEventListener('pointerup', onDndUp);
+      document.removeEventListener('pointercancel', onDndUp);
+      d.ghost.remove();
+      try { d.el.style.opacity = ''; d.el.style.pointerEvents = ''; } catch {}
+      d.el.classList.remove('dragging');
+      d.tiles.forEach((t) => { t.style.transition = ''; t.style.transform = ''; });
+      if (commitOrder && d.lastTo !== d.origin) {
+        // origin = 拖拽前的原始下标（冻结不变）；lastTo = 松手时的目标下标
+        const list = ensureQuickCustom();
+        const [moved] = list.splice(d.origin, 1);
+        if (moved) list.splice(d.lastTo, 0, moved);
+        commit();
+      }
+      renderQuick(); // 归位（无动画）：真实 DOM 与数据对齐，修掉累积偏差
+    }
+
+    let dndRaf = 0;
+    let lastPointer: PointerEvent | null = null;
+    // 抖动抑制：best 需要连续命中多次才允许交换（避免到位后左右反复）
+    let dndCandidateBest = -1;
+    let dndStableCount = 0;
+    let dndLockUntil = 0;
+
+    function onDndMove(ev: PointerEvent) {
+      if (!dnd) return;
+      lastPointer = ev;
+      if (dndRaf) return;
+      dndRaf = requestAnimationFrame(() => {
+        dndRaf = 0;
+        const e2 = lastPointer;
+        if (!dnd || !e2) return;
+
+        dnd.ghost.style.left = e2.clientX - dnd.offsetX + 'px';
+        dnd.ghost.style.top = e2.clientY - dnd.offsetY + 'px';
+
+        // 落点判定：用 elementFromPoint 直接命中指针下方磁贴
+        // 这样边界时不会因为“中心距离”来回抖动
+        if (Date.now() < dndLockUntil) return;
+
+        const hit = document.elementFromPoint(e2.clientX, e2.clientY) as HTMLElement | null;
+        const tile = hit?.closest('.q-item') as HTMLElement | null;
+        if (!tile) return;
+
+        const items = Array.from(quickGrid.querySelectorAll<HTMLElement>('.q-item'));
+        if (!items.length) return;
+
+        const best = items.indexOf(tile);
+        if (best < 0) return;
+
+        // 抖动抑制：best 连续命中多次才允许交换（避免到位后左右反复）
+        if (best === dndCandidateBest) dndStableCount++;
+        else { dndCandidateBest = best; dndStableCount = 1; }
+
+        if (best !== dnd.lastTo && dndStableCount >= 3) {
+          dnd.lastTo = best;
+          flipReorder(() => {
+            const elFrom = items[dnd!.from] as HTMLElement;
+            const elTo = items[best] as HTMLElement;
+            if (!elFrom || !elTo || elFrom === elTo) return;
+            if (best > dnd.from) elTo.after(elFrom); else elTo.before(elFrom);
+            dnd!.from = best;
+          });
+          dndStableCount = 0;
+          dndLockUntil = Date.now() + 120; // 给动画一点“冻结时间”，避免下一帧抖回
+        }
+      });
+    }
+
+    function onDndUp() {
+      endDnd(true);
+    }
+
+    function startDnd(item: HTMLElement, ev: PointerEvent) {
+      const r = item.getBoundingClientRect();
+      const ghost = item.cloneNode(true) as HTMLElement;
+      ghost.classList.add('q-ghost');
+      ghost.style.width = r.width + 'px';
+      ghost.style.height = r.height + 'px';
+      ghost.style.left = r.x + 'px';
+      ghost.style.top = r.y + 'px';
+      document.body.appendChild(ghost);
+      item.classList.add('dragging');
+      item.style.opacity = '0';
+      item.style.pointerEvents = 'none';
+      const { tiles, rects } = tileRects();
+      const q0 = Number(item.dataset.q);
+      dnd = {
+        origin: q0,
+        from: q0,
+        el: item, ghost,
+        offsetX: ev.clientX - r.x, offsetY: ev.clientY - r.y,
+        lastTo: q0,
+        tiles, rects,
+      };
+      document.addEventListener('pointermove', onDndMove);
+      document.addEventListener('pointerup', onDndUp);
+      document.addEventListener('pointercancel', onDndUp);
+      onDndMove(ev);
+    }
+
+    /* 编辑模式：按住磁贴即可拖（不要求长按） */
+    quickGrid.addEventListener('pointerdown', (ev) => {
+      if (!quickEdit) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const item = (ev.target as HTMLElement).closest('.q-item') as HTMLElement | null;
+      if (!item || ev.target.closest('.q-ed') || ev.target.closest('.q-del')) return;
+      ev.preventDefault(); // 防止文本选择/原生拖拽
+      startDnd(item, ev);
+    });
+
+    /* 非编辑模式：长按 350ms 进入编辑并直接进入拖拽 */
+    let lpTimer = 0;
+    let lpFired = false;
+    function cancelLongPress() {
+      clearTimeout(lpTimer);
+      document.removeEventListener('pointerup', cancelLongPress);
+      document.removeEventListener('pointercancel', cancelLongPress);
+      document.removeEventListener('pointermove', cancelLongPress);
+    }
+    quickGrid.addEventListener('pointerdown', (ev) => {
+      if (quickEdit) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const item = (ev.target as HTMLElement).closest('.q-item') as HTMLElement | null;
+      if (!item || ev.target.closest('.q-add')) return;
+      lpFired = false;
+      cancelLongPress();
+      document.addEventListener('pointerup', cancelLongPress);
+      document.addEventListener('pointercancel', cancelLongPress);
+      document.addEventListener('pointermove', cancelLongPress, { once: true });
+      lpTimer = window.setTimeout(() => {
+        lpFired = true;
+        setQuickEdit(true);
+        const again = quickGrid.querySelector(`.q-item[data-q="${item.dataset.q}"]`) as HTMLElement | null;
+        if (again) {
+          startDnd(again, ev);
+          toast('已进入编辑，拖到想要的位置');
+        }
+        if (navigator.vibrate) navigator.vibrate(30);
+      }, 350);
+    });
+    // 长按触发后的那次松手：吞掉点击，别让它跳转
+    quickGrid.addEventListener('click', (ev) => {
+      if (!lpFired) return;
+      lpFired = false;
+      ev.preventDefault();
+      ev.stopPropagation();
+    }, true);
+
+    /* ═══ 退出编辑 = 保存（数据在每次拖完/删完就已 commit，这里只负责退出） ═══ */
+    function exitQuickEdit() {
+      if (!quickEdit) return;
+      cancelLongPress();
+      lpFired = false;
+      if (dnd) endDnd(true);
+      setQuickEdit(false);
+      toast('快捷直达已保存');
+    }
+    // Esc 或点击快捷直达区域之外 → 退出即保存
+    window.addEventListener('keydown', (ev) => {
+      if (!quickEdit || dnd) return;
+      if (ev.key === 'Escape' && $('qe').hidden) {
+        exitQuickEdit();
+      }
+      // 编辑状态下：Enter 直接保存并退出
+      if (ev.key === 'Enter' && $('qe').hidden) {
+        ev.preventDefault();
+        exitQuickEdit();
+      }
+    });
+    document.addEventListener('pointerdown', (ev) => {
+      if (!quickEdit || dnd) return;
+      const t = ev.target as Node;
+      if (quickGrid.contains(t) || $('quick-hint').contains(t) || $('qe').contains(t) || $('cfg').classList.contains('open')) return;
+      exitQuickEdit();
+    }, true);
+
+    function setQuickEdit(on: boolean) {
+      quickEdit = on;
+      renderQuick();
+    }
+
+    /* 添加/编辑快捷直达弹层（qeIndex = -1 新增，>=0 编辑对应项） */
+    let qeIndex = -1;
+    function openQe(idx: number) {
+      qeIndex = idx;
+      const qe = $('qe');
+      const list = quickOf(data);
+      const item = idx >= 0 ? list[idx] : undefined;
+      $('qe-title').textContent = idx >= 0 ? '编辑快捷直达' : '添加快捷直达';
+      ($('qe-name') as HTMLInputElement).value = item?.name ?? '';
+      ($('qe-url') as HTMLInputElement).value = item?.url ?? '';
+      ($('qe-emoji') as HTMLInputElement).value = item?.emoji ?? '';
+      ($('qe-save') as HTMLButtonElement).textContent = idx >= 0 ? '保存' : '添加';
+      qe.hidden = false;
+      ($('qe-name') as HTMLInputElement).focus();
+    }
+    function closeQe() { $('qe').hidden = true; }
+    $('qe-cancel').addEventListener('click', closeQe);
+    $('qe').addEventListener('click', (ev) => { if (ev.target === $('qe')) closeQe(); });
+    $('qe-save').addEventListener('click', () => {
+      const name = ($('qe-name') as HTMLInputElement).value.trim();
+      let url = ($('qe-url') as HTMLInputElement).value.trim();
+      const emoji = ($('qe-emoji') as HTMLInputElement).value.trim();
+      if (!name || !url) { toast('名称和网址都要填'); return; }
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      if (!/^https?:\/\/[^\s]+$/i.test(url)) { toast('网址格式不太对'); return; }
+      const list = ensureQuickCustom();
+      if (qeIndex < 0 && list.length >= 60) { toast('最多 60 个快捷直达'); return; }
+      const item = { emoji: emoji || name.slice(0, 2) || '🔗', name: name.slice(0, 30), url };
+      if (qeIndex >= 0 && list[qeIndex]) list[qeIndex] = item;
+      else list.push(item);
+      commit();
+      renderQuick();
+      closeQe();
+      toast(qeIndex >= 0 ? '已保存' : '已添加');
+    });
+
+    /* 恢复默认快捷直达 */
+    $('q-reset').addEventListener('click', () => {
+      if (!confirm('恢复默认的 24 个快捷直达？你添加的将全部移除。')) return;
+      data.quick = DEFAULT_QUICK.map((q) => ({ ...q }));
+      data.quickCustom = false;
+      commit();
+      renderQuick();
+      toast('已恢复默认');
+    });
+    $('q-edit').addEventListener('click', () => {
+      closeCfg();
+      setQuickEdit(true);
+    });
+
+    /* 从浏览器书签导入（需扩展在线） */
+    let bmHook: ((items: any[]) => void) | null = null;
+    function askBookmarks(): Promise<any[] | null> {
+      return new Promise((resolve) => {
+        let done = false;
+        bmHook = (items) => { if (done) return; done = true; resolve(items); };
+        window.postMessage({ src: 'mqdq-start', type: 'bookmarks', max: 3000 }, '*');
+        setTimeout(() => { if (!done) { done = true; bmHook = null; resolve(null); } }, 1800);
+      });
+    }
+    function flattenBm(nodes: any[], out: Quick[]): Quick[] {
+      for (const n of nodes) {
+        if (out.length >= 60) break;
+        if (n?.u && /^https?:\/\//i.test(String(n.u))) {
+          out.push({ emoji: '🔖', name: String(n.t || '书签').slice(0, 12), url: String(n.u) });
+        } else if (Array.isArray(n?.c)) {
+          flattenBm(n.c, out);
+        }
+      }
+      return out;
+    }
+    $('q-import').addEventListener('click', async () => {
+      const items = await askBookmarks();
+      if (!items) { toast('没连上扩展，先装「码得清起始页」扩展再试'); return; }
+      const bar = Array.isArray(items) ? items.find((x: any) => !x.u && Array.isArray(x.c) && x.c.length) : null;
+      const pool = flattenBm(bar ? bar.c : items, []);
+      if (!pool.length) { toast('没找到可导入的书签'); return; }
+      if (!confirm(`导入 ${pool.length} 个书签作为快捷直达？当前快捷直达会被替换。`)) return;
+      data.quick = pool;
+      data.quickCustom = true;
+      commit();
+      renderQuick();
+      closeCfg();
+      toast(`已导入 ${pool.length} 个书签`);
+    });
+
+    /* ═══════════ 组件布局 ═══════════ */
+    const widgetGrid = $('start-grid');
+    function applyWidgets() {
+      data.widgets.forEach((w, i) => {
+        const el = widgetGrid.querySelector<HTMLElement>(`[data-w="${w.id}"]`);
+        if (!el) return;
+        el.style.order = String(i);
+        el.style.display = w.on ? '' : 'none';
+      });
+    }
+    function renderWidgetCfg() {
+      $('cfg-widgets').innerHTML = data.widgets.map((w, i) => {
+        const meta = WIDGET_META.find((m) => m.id === w.id)!;
+        return `<li data-wi="${i}">
+          <label><input type="checkbox" data-won="${i}" ${w.on ? 'checked' : ''} /> ${meta.icon} ${meta.name}</label>
+          <span class="cfg-move">
+            <button type="button" data-wup="${i}" title="上移" aria-label="上移">↑</button>
+            <button type="button" data-wdown="${i}" title="下移" aria-label="下移">↓</button>
+          </span>
+        </li>`;
+      }).join('');
+    }
+    $('cfg-widgets').addEventListener('click', (ev) => {
+      const t = ev.target as HTMLElement;
+      const up = t.closest('[data-wup]') as HTMLElement | null;
+      const down = t.closest('[data-wdown]') as HTMLElement | null;
+      if (up) {
+        const i = Number(up.dataset.wup);
+        if (i > 0) { const [x] = data.widgets.splice(i, 1); if (x) data.widgets.splice(i - 1, 0, x); commit(); applyWidgets(); renderWidgetCfg(); }
+      } else if (down) {
+        const i = Number(down.dataset.wdown);
+        if (i < data.widgets.length - 1) { const [x] = data.widgets.splice(i, 1); if (x) data.widgets.splice(i + 1, 0, x); commit(); applyWidgets(); renderWidgetCfg(); }
+      }
+    });
+    $('cfg-widgets').addEventListener('change', (ev) => {
+      const cb = ev.target as HTMLInputElement;
+      if (!cb.dataset.won) return;
+      const i = Number(cb.dataset.won);
+      if (data.widgets[i]) data.widgets[i]!.on = cb.checked;
+      commit();
+      applyWidgets();
+    });
+
+    /* ═══════════ 背景 ═══════════ */
+    const WP_PRESETS = [
+      { name: '默认', type: 'none' as const, value: '' },
+      { name: '极光', type: 'css' as const, value: 'linear-gradient(135deg,#0b1220 0%,#123b34 48%,#1b5a45 100%)' },
+      { name: '暮色', type: 'css' as const, value: 'linear-gradient(135deg,#160e24 0%,#3d1d42 50%,#71313f 100%)' },
+      { name: '晨雾', type: 'css' as const, value: 'linear-gradient(135deg,#dfe9f3 0%,#f7fbff 45%,#cfe0ee 100%)' },
+      { name: '深海', type: 'css' as const, value: 'linear-gradient(135deg,#020c1b 0%,#0a2540 50%,#0f465e 100%)' },
+    ];
+    function applyWallpaper() {
+      const layer = $('wp-layer');
+      const wp = data.wallpaper;
+      if (wp.type === 'none' || !wp.value) {
+        layer.style.background = '';
+        layer.style.opacity = '0';
+        document.documentElement.classList.remove('has-wp');
+      } else {
+        layer.style.background = wp.type === 'image'
+          ? `#111 url("${wp.value.replace(/"/g, '%22')}") center/cover no-repeat`
+          : wp.value;
+        layer.style.opacity = '1';
+        document.documentElement.classList.add('has-wp');
+      }
+      document.documentElement.style.setProperty('--wp-overlay', String(wp.overlay));
+      // 内联引导脚本已在首帧前铺好壁纸，这里撤掉它的免过渡类，之后的切换恢复动画
+      requestAnimationFrame(() => document.documentElement.classList.remove('has-wp-boot'));
+    }
+    function renderWpPresets() {
+      const box = $('wp-presets');
+      box.innerHTML = WP_PRESETS.map((p, i) => {
+        const on = p.type === data.wallpaper.type && (p.type === 'none' ? data.wallpaper.type === 'none' : data.wallpaper.value === p.value);
+        return `<button class="wp-preset${p.type === 'none' ? ' none' : ''}${on ? ' on' : ''}" type="button" data-wp="${i}"
+          style="${p.type === 'css' ? `background:${p.value};` : ''}" title="${p.name}">${p.name}</button>`;
+      }).join('');
+    }
+    $('wp-presets').addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('[data-wp]') as HTMLElement | null;
+      if (!b) return;
+      const p = WP_PRESETS[Number(b.dataset.wp)];
+      if (!p) return;
+      data.wallpaper = { type: p.type, value: p.value, overlay: data.wallpaper.overlay };
+      commit();
+      applyWallpaper();
+      renderWpPresets();
+      toast(p.type === 'none' ? '已恢复默认背景' : '背景已更换');
+    });
+    const wpOverlay = $('wp-overlay') as HTMLInputElement;
+    wpOverlay.value = String(Math.round(data.wallpaper.overlay * 100));
+    $('wp-overlay-val').textContent = wpOverlay.value + '%';
+    wpOverlay.addEventListener('input', () => {
+      data.wallpaper.overlay = Number(wpOverlay.value) / 100;
+      $('wp-overlay-val').textContent = wpOverlay.value + '%';
+      document.documentElement.style.setProperty('--wp-overlay', String(data.wallpaper.overlay));
+    });
+    wpOverlay.addEventListener('change', () => commit());
+    function setWallpaperUrl(raw: string) {
+      let url = raw.trim();
+      if (!url) { toast('先填图片地址'); return; }
+      if (!/^https?:\/\//i.test(url) && !/^data:image\//i.test(url)) url = 'https://' + url;
+      if (!/^(https?:\/\/|data:image\/)/i.test(url)) { toast('图片地址格式不对'); return; }
+      data.wallpaper = { type: 'image', value: url, overlay: data.wallpaper.overlay };
+      commit();
+      applyWallpaper();
+      renderWpPresets();
+      toast('背景已更换');
+    }
+    $('wp-apply-url').addEventListener('click', () => setWallpaperUrl(($('wp-url') as HTMLInputElement).value));
+    $('wp-clear').addEventListener('click', () => {
+      data.wallpaper = { type: 'none', value: '', overlay: data.wallpaper.overlay };
+      commit();
+      applyWallpaper();
+      renderWpPresets();
+      toast('已恢复默认背景');
+    });
+    ($('wp-file') as HTMLInputElement).addEventListener('change', async (ev) => {
+      const file = (ev.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { toast('请选择图片文件'); return; }
+      try {
+        const bitmap = await createImageBitmap(file);
+        const max = 1280;
+        const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(bitmap.width * scale));
+        cv.height = Math.max(1, Math.round(bitmap.height * scale));
+        cv.getContext('2d')!.drawImage(bitmap, 0, 0, cv.width, cv.height);
+        let url = cv.toDataURL('image/jpeg', 0.7);
+        if (url.length > 1_400_000) url = cv.toDataURL('image/jpeg', 0.5);
+        if (url.length > 1_800_000) { toast('图片太大，换张小一点的'); return; }
+        data.wallpaper = { type: 'image', value: url, overlay: data.wallpaper.overlay };
+        commit();
+        applyWallpaper();
+        renderWpPresets();
+        toast('背景已更换');
+      } catch {
+        toast('图片读取失败');
+      } finally {
+        (ev.target as HTMLInputElement).value = '';
+      }
+    });
+
+    /* ═══════════ 天气 ═══════════ */
+    let wxBusy = false;
+    let wxToken = 0;
+    function paintWeather(w: Weather, stale = false) {
+      const info = wxInfo(w.code);
+      $('wx-ico').textContent = info.icon;
+      $('wx-temp').textContent = `${w.temp}°`;
+      $('wx-txt').textContent = info.text + (stale ? ' · 缓存' : '');
+      $('wx-line1').textContent = `今天 ${w.todayMin}°~${w.todayMax}°${w.todayPop ? ` · 降水 ${w.todayPop}%` : ''}`;
+      const ti = wxInfo(w.tomorrowCode);
+      $('wx-line2').textContent = `明天 ${ti.icon} ${w.tomorrowMin}°~${w.tomorrowMax}°${w.tomorrowPop ? ` · 降水 ${w.tomorrowPop}%` : ''}`;
+      $('wx-tip').textContent = weatherTip(w);
+      $('wx-city-btn').textContent = data.weather.name;
+      $('wx-city-now').textContent = data.weather.name;
+    }
+    function paintWeatherError() {
+      $('wx-ico').textContent = '🌐';
+      $('wx-temp').textContent = '--°';
+      $('wx-txt').textContent = '离线';
+      $('wx-line1').textContent = '天气加载失败，检查网络后点城市名重试';
+      $('wx-line2').textContent = ' ';
+      $('wx-tip').textContent = ' ';
+      $('wx-city-btn').textContent = data.weather.name;
+    }
+    async function loadWeather(force = false) {
+      const key = `${data.weather.lat},${data.weather.lon}`;
+      const token = ++wxToken;
+      const cached = force ? null : loadWeatherCache(key);
+      if (cached) { paintWeather(cached); return; }
+      const stale = loadStaleWeather(key);
+      if (stale) paintWeather(stale, true);
+      if (wxBusy) return;
+      wxBusy = true;
+      try {
+        const w = await fetchWeather(data.weather.lat, data.weather.lon, key);
+        if (token === wxToken) paintWeather(w);
+      } catch {
+        if (token === wxToken && !stale) paintWeatherError();
+      } finally {
+        wxBusy = false;
+      }
+    }
+
+    /* 城市搜索 */
+    let cityHits: CityHit[] = [];
+    async function doCitySearch() {
+      const q = ($('wx-city-input') as HTMLInputElement).value.trim();
+      const box = $('wx-city-hits');
+      if (!q) { toast('先输入城市名'); return; }
+      box.innerHTML = '<p class="cfg-tip">搜索中…</p>';
+      try {
+        cityHits = await searchCity(q);
+        if (!cityHits.length) { box.innerHTML = '<p class="cfg-tip">没找到，换个写法试试</p>'; return; }
+        box.innerHTML = cityHits.map((c, i) =>
+          `<button class="cfg-hit" type="button" data-ci="${i}">${esc(c.name)}<i>${esc(c.admin || '')}</i></button>`).join('');
+      } catch {
+        box.innerHTML = '<p class="cfg-tip">搜索失败，检查网络</p>';
+      }
+    }
+    $('wx-city-search').addEventListener('click', doCitySearch);
+    ($('wx-city-input') as HTMLInputElement).addEventListener('keydown', (ev) => {
+      if ((ev as KeyboardEvent).key === 'Enter') { ev.preventDefault(); doCitySearch(); }
+    });
+    $('wx-city-hits').addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('[data-ci]') as HTMLElement | null;
+      if (!b) return;
+      const c = cityHits[Number(b.dataset.ci)];
+      if (!c) return;
+      data.weather = { name: c.name, lat: c.lat, lon: c.lon };
+      commit();
+      $('wx-city-hits').innerHTML = '';
+      ($('wx-city-input') as HTMLInputElement).value = '';
+      $('wx-city-now').textContent = c.name;
+      loadWeather(true);
+      toast('天气城市已切换到 ' + c.name);
+    });
+    $('wx-locate').addEventListener('click', () => {
+      if (!navigator.geolocation) { toast('浏览器不支持定位'); return; }
+      toast('正在定位…');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          data.weather = {
+            name: '当前位置',
+            lat: Number(pos.coords.latitude.toFixed(4)),
+            lon: Number(pos.coords.longitude.toFixed(4)),
+          };
+          commit();
+          $('wx-city-now').textContent = '当前位置';
+          loadWeather(true);
+          toast('已按当前位置更新天气');
+        },
+        (err) => toast('定位失败：' + (err.message || '被拒绝')),
+        { timeout: 9000, maximumAge: 10 * 60_000 },
+      );
+    });
+    $('wx-city-btn').addEventListener('click', () => openCfg('cfg-weather'));
+
+    /* ═══════════ 多源热榜 ═══════════ */
+    const hotBox = $('hot-list');
+    const hotRoast = $('hot-roast');
+    const hotSel = $('hot-src') as HTMLSelectElement;
+    let hotSrc: HotSrc = 'juejin';
+    try {
+      const saved = localStorage.getItem('mqdq-hot-src') as HotSrc | null;
+      if (saved && HOT_SOURCES.some((s) => s.id === saved)) hotSrc = saved;
+    } catch { /* 忽略 */ }
+    hotSel.innerHTML = HOT_SOURCES.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
+    hotSel.value = hotSrc;
+    let hotToken = 0;
+    function renderHot(items: HotItem[]) {
+      hotBox.innerHTML = items.slice(0, 6).map((it, i) =>
+        `<li><a href="${esc(it.url)}" target="_blank" rel="noreferrer" title="${esc(it.title)}${it.meta ? ' · ' + esc(it.meta) : ''}">
+          <b class="rk${i < 3 ? ' rk-top' : ''}">${i + 1}</b><span>${esc(it.title)}</span>
+        </a></li>`).join('');
+      hotRoast.innerHTML = items[0] ? `🗯 <b>毒舌</b>：${esc(roast(items[0].title))}` : '';
+    }
+    async function loadHot() {
+      const token = ++hotToken;
+      hotBox.innerHTML = '<li class="hot-status">正在抓取…</li>';
+      hotRoast.textContent = '';
+      try {
+        const items = await fetchHot(hotSrc);
+        if (token !== hotToken) return;
+        if (!items.length) throw new Error('empty');
+        renderHot(items);
+      } catch {
+        if (token !== hotToken) return;
+        hotBox.innerHTML = '<li class="hot-fail">热榜开小差了 · <a href="/hot/">去热点雷达看全部 →</a></li>';
+      }
+    }
+    hotSel.addEventListener('change', () => {
+      hotSrc = hotSel.value as HotSrc;
+      try { localStorage.setItem('mqdq-hot-src', hotSrc); } catch { /* 忽略 */ }
+      loadHot();
+    });
+
+    /* ═══════════ 今日待办 ═══════════ */
+    const todoList = $('todo-list');
+    const todoForm = $('todo-form') as HTMLFormElement;
+    const todoInput = $('todo-input') as HTMLInputElement;
+
+    function cmpTodo(a: Todo, b: Todo): number {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if (a.done) return (b.doneAt ?? 0) - (a.doneAt ?? 0);
+      const pri = (b.pri ?? 0) - (a.pri ?? 0);
+      if (pri) return pri;
+      const ad = a.due ?? '9999-99-99';
+      const bd = b.due ?? '9999-99-99';
+      if (ad !== bd) return ad < bd ? -1 : 1;
+      return b.created - a.created;
+    }
+    function dueLabel(due?: string): { text: string; cls: string } | null {
+      if (!due) return null;
+      const today = dateStr();
+      if (due < today) return { text: '逾期 ' + due.slice(5), cls: 'bad' };
+      if (due === today) return { text: '今天', cls: 'hot' };
+      const d = new Date(due + 'T00:00:00');
+      const t = new Date(today + 'T00:00:00');
+      if (Math.round((d.getTime() - t.getTime()) / 86400000) === 1) return { text: '明天', cls: 'soon' };
+      return { text: due.slice(5), cls: '' };
+    }
+    function paintTodos() {
+      const left = data.todos.filter((t) => !t.done).length;
+      $('todo-count').textContent = data.todos.length ? `${left}/${data.todos.length}` : '';
+      ($('todo-clear') as HTMLButtonElement).hidden = !data.todos.some((t) => t.done);
+      if (!data.todos.length) {
+        todoList.innerHTML = '<li class="todo-empty">今天没有待办，工作顺利 ✅</li>';
+        return;
+      }
+      todoList.innerHTML = [...data.todos].sort(cmpTodo).map((td) => {
+        const dl = dueLabel(td.due);
+        const pri = td.pri === 2 ? '<span class="t-pri p2">急</span>' : td.pri === 1 ? '<span class="t-pri p1">重要</span>' : '';
+        return `<li class="${td.done ? 'done' : ''}" data-id="${esc(td.id)}">
+          <label><input type="checkbox" ${td.done ? 'checked' : ''} /><span class="t-t">${esc(td.t)}</span></label>
+          <span class="t-meta">${dl ? `<span class="t-due ${dl.cls}">${esc(dl.text)}</span>` : ''}${pri}</span>
+          <button class="del" type="button" title="删除">✕</button>
+        </li>`;
+      }).join('');
+    }
+    todoList.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement;
+      const li = target.closest('li[data-id]') as HTMLElement | null;
+      if (!li) return;
+      const id = li.dataset.id!;
+      const idx = data.todos.findIndex((t) => t.id === id);
+      if (idx < 0) return;
+      if (target.classList.contains('del')) {
+        data.todos.splice(idx, 1);
+        commit();
+        paintTodos();
+      } else if ((target as HTMLInputElement).type === 'checkbox') {
+        const td = data.todos[idx]!;
+        td.done = (target as HTMLInputElement).checked;
+        td.doneAt = td.done ? Date.now() : undefined;
+        commit();
+        paintTodos();
+      }
+    });
+    /* 写内容 → 点普通/重要/紧急任一按钮直接入列；回车 = 普通 */
+    function addTodo(pri: number) {
+      const t = todoInput.value.trim();
+      if (!t) { toast('先写点内容再选优先级'); todoInput.focus(); return; }
+      data.todos.unshift({
+        id: uid(),
+        t: t.slice(0, 200),
+        done: false,
+        pri,
+        created: Date.now(),
+      });
+      todoInput.value = '';
+      commit();
+      paintTodos();
+      todoInput.focus();
+    }
+    todoForm.addEventListener('submit', (ev) => { ev.preventDefault(); addTodo(0); });
+    document.querySelector('.todo-pri-row')!.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('[data-pri]') as HTMLElement | null;
+      if (!b) return;
+      addTodo(Number(b.dataset.pri) || 0);
+    });
+    $('todo-clear').addEventListener('click', () => {
+      const n = data.todos.filter((t) => t.done).length;
+      if (!n || !confirm(`清空 ${n} 件已完成的事项？`)) return;
+      data.todos = data.todos.filter((t) => !t.done);
+      commit();
+      paintTodos();
+    });
+
+    /* 已完成超过 30 天自动清掉，别让列表越拖越长 */
     {
-      const cv = document.getElementById('fw-mini') as HTMLCanvasElement;
+      const cutoff = Date.now() - 30 * 86400000;
+      const before = data.todos.length;
+      data.todos = data.todos.filter((t) => !t.done || !t.doneAt || t.doneAt > cutoff);
+      if (data.todos.length !== before) { touch(data); saveData(data); }
+    }
+
+    /* ═══════════ 便签 ═══════════ */
+    const noteEl = $('note') as HTMLTextAreaElement;
+    noteEl.value = data.note;
+    let noteTimer = 0;
+    function saveNote() {
+      if (data.note !== noteEl.value) {
+        data.note = noteEl.value;
+        commit();
+      }
+      $('note-state').textContent = '已保存';
+      clearTimeout(noteTimer);
+      noteTimer = window.setTimeout(() => { $('note-state').textContent = ''; }, 1400);
+    }
+    noteEl.addEventListener('input', () => {
+      clearTimeout(noteTimer);
+      noteTimer = window.setTimeout(saveNote, 300);
+    });
+    noteEl.addEventListener('blur', saveNote);
+    noteEl.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); clearTimeout(noteTimer); saveNote(); }
+    });
+
+    /* ═══════════ 烟花 ═══════════ */
+    {
+      const cv = $('fw-mini') as HTMLCanvasElement;
       const ctx = cv.getContext('2d')!;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const COLORS = ['#7ee2a8', '#f5a623', '#e05656', '#4a90d9', '#9b59b6', '#2ecc71', '#ffd166', '#f78fb3'];
@@ -412,7 +1398,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       }
       size();
       addEventListener('resize', size);
-      // 画布随 flex 布局变化（等高组件撑开）也要重设尺寸
       if ('ResizeObserver' in window) new ResizeObserver(() => size()).observe(cv);
 
       function explode(x: number, y: number, c: string) {
@@ -422,7 +1407,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           const sp = (Math.random() * 0.65 + 0.35) * 4.6;
           sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 44 + Math.random() * 34, c: Math.random() < 0.75 ? c : COLORS[Math.floor(Math.random() * COLORS.length)]! });
         }
-        sparks.push({ x, y, vx: 0, vy: 0, life: 0, max: 12, c: '#ffffff' }); // 中心闪光
+        sparks.push({ x, y, vx: 0, vy: 0, life: 0, max: 12, c: '#ffffff' });
         if (sparks.length > 900) sparks.splice(0, sparks.length - 900);
       }
       function launch(x?: number) {
@@ -441,9 +1426,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       function frame() {
         if (!on) { raf = 0; return; }
         if (!rockets.length && !sparks.length) quiet++; else quiet = 0;
-        if (quiet > 36) { raf = 0; return; } // 放完后多淡出 ~0.6s 余烬再停帧
+        if (quiet > 36) { raf = 0; return; }
         raf = requestAnimationFrame(frame);
-        // 拖尾式擦除（同全屏烟花页）
         ctx.globalCompositeOperation = 'destination-out';
         ctx.fillStyle = 'rgba(0, 0, 0, .22)';
         ctx.fillRect(0, 0, W, H);
@@ -475,137 +1459,39 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         on = !document.hidden;
         if (on && (rockets.length || sparks.length)) raf = raf || requestAnimationFrame(frame);
       });
-      document.getElementById('fw-launch')!.addEventListener('click', () => launch());
+      $('fw-launch').addEventListener('click', () => launch());
       cv.addEventListener('pointerdown', (e) => {
         const r = cv.getBoundingClientRect();
         launch(e.clientX - r.left);
       });
     }
 
-    // ── 掘金热榜：Worker 代理客户端抓取（同源→CF 线），10 分钟 sessionStorage 缓存，挂了给兜底 ──
+    /* ═══════════ 浏览器书签 / 历史（扩展桥接） ═══════════ */
+    let extReady = false;
     {
-      const box = document.getElementById('hot-list')!;
-      const hesc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-      const CACHE = 'mqdq-start-hot';
-      const render = (items: { title: string; url: string }[]) => {
-        box.innerHTML = items.slice(0, 6).map((it, i) =>
-          `<li><a href="${hesc(it.url)}" target="_blank" rel="noreferrer" title="${hesc(it.title)}"><b class="rk${i < 3 ? ' rk-top' : ''}">${i + 1}</b><span>${hesc(it.title)}</span></a></li>`
-        ).join('');
-      };
-      (async () => {
-        try {
-          const c = JSON.parse(sessionStorage.getItem(CACHE) ?? 'null');
-          if (c && Date.now() - c.ts < 600000 && c.items?.length) { render(c.items); return; }
-        } catch { /* 无痕模式可能禁存，直接抓 */ }
-        for (const base of ['', 'https://it-cf.kwoker.com']) {
-          try {
-            const r = await fetch(base + '/api/hot/juejin', { signal: AbortSignal.timeout(7000) });
-            if (!r.ok) continue;
-            const data = await r.json();
-            if (!data?.items?.length) continue;
-            render(data.items);
-            try { sessionStorage.setItem(CACHE, JSON.stringify({ ts: Date.now(), items: data.items.slice(0, 6) })); } catch {}
-            return;
-          } catch { /* 换下一级 */ }
-        }
-        box.innerHTML = '<li class="hot-fail">热榜开小差了 · <a href="/hot/">去热点雷达看全部 →</a></li>';
-      })();
-    }
-
-    // ── 今日待办：localStorage 本地存储，刷新/重开浏览器都不丢 ──
-    {
-      const form = document.getElementById('todo-form') as HTMLFormElement;
-      const input = document.getElementById('todo-input') as HTMLInputElement;
-      const list = document.getElementById('todo-list')!;
-      const countEl = document.getElementById('todo-count')!;
-      const KEY = 'mqdq-start-todos';
-      type Todo = { t: string; done: boolean };
-      let todos: Todo[] = [];
-      try {
-        const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-        if (Array.isArray(raw)) todos = raw.filter((x) => x && typeof x.t === 'string').slice(0, 50);
-      } catch { /* 坏数据当没有 */ }
-      const tesc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(todos.slice(0, 50))); } catch {} };
-      function paint() {
-        const left = todos.filter((x) => !x.done).length;
-        countEl.textContent = todos.length ? `${left}/${todos.length} 待完成` : '';
-        if (!todos.length) { list.innerHTML = '<li class="todo-empty">今天没有待办，工作顺利 ✅</li>'; return; }
-        list.innerHTML = todos.map((td, i) =>
-          `<li class="${td.done ? 'done' : ''}" data-i="${i}"><label><input type="checkbox" ${td.done ? 'checked' : ''}/><span>${tesc(td.t)}</span></label><button class="del" type="button" title="删除">✕</button></li>`
-        ).join('');
-      }
-      list.addEventListener('click', (ev) => {
-        const target = ev.target as HTMLElement;
-        const li = target.closest('li[data-i]') as HTMLElement | null;
-        if (!li) return;
-        const i = Number(li.dataset.i);
-        if (target.classList.contains('del')) todos.splice(i, 1);
-        else if ((target as HTMLInputElement).type === 'checkbox') todos[i]!.done = (target as HTMLInputElement).checked;
-        else return;
-        save();
-        paint();
-      });
-      form.addEventListener('submit', (ev) => {
-        ev.preventDefault();
-        const t = input.value.trim();
-        if (!t) return;
-        todos.unshift({ t, done: false });
-        input.value = '';
-        save();
-        paint();
-      });
-      paint();
-    }
-
-    // ── 便签：localStorage 自动保存，防抖 300ms，右上角提示保存状态 ──
-    {
-      const note = document.getElementById('note') as HTMLTextAreaElement;
-      const state = document.getElementById('note-state')!;
-      const KEY = 'mqdq-start-note';
-      try { note.value = localStorage.getItem(KEY) ?? ''; } catch { /* 无痕模式忽略 */ }
-      let t = 0;
-      const save = () => {
-        try { localStorage.setItem(KEY, note.value); state.textContent = '已保存'; } catch { state.textContent = '无法保存'; }
-        clearTimeout(t);
-        t = window.setTimeout(() => { state.textContent = ''; }, 1400);
-      };
-      note.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(save, 300); });
-      note.addEventListener('blur', save);
-      // Ctrl/Cmd + Enter 立刻保存
-      note.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); clearTimeout(t); save(); }
-      });
-    }
-
-    // ── 浏览器书签 / 历史：经「码得清起始页」扩展桥接，数据全程留在本地 ──
-    // 浏览器安全沙箱不允许网页直读书签/历史，装了扩展才有真数据；没装则给安装引导
-    {
-      const $ = (id: string) => document.getElementById(id)!;
-      const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
       const bp = $('bp');
       const bpBody = $('bp-body');
       const bpTitle = $('bp-title');
       const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
-      let extReady = false;
 
       window.addEventListener('message', (ev) => {
         const d: any = ev.data;
         if (ev.source !== window || !d || d.src !== 'mqdq-ext') return;
         if (d.type === 'ready') {
           extReady = true;
-          const b = $('bm-open'); const h = $('his-open');
-          b.title = '已连接扩展 · 点击查看真实书签';
-          h.title = '已连接扩展 · 点击查看真实历史';
+          $('bm-open').title = '已连接扩展 · 点击查看真实书签';
+          $('his-open').title = '已连接扩展 · 点击查看真实历史';
         }
-        if (d.type === 'bookmarks') paintBookmarks(d.items ?? []);
+        if (d.type === 'bookmarks') {
+          if (bmHook) { const hook = bmHook; bmHook = null; hook(d.items ?? []); }
+          paintBookmarks(d.items ?? []);
+        }
         if (d.type === 'history') paintHistory(d.items ?? []);
         if (d.type === 'bookmarks-fail' || d.type === 'history-fail') {
           paintGuide('扩展应答失败，可能刚更新过——去扩展管理页点 ↻ 刷新扩展，再刷新本页。');
         }
       });
 
-      // 探一探扩展在不在（内容脚本 document_idle 注入，可能比页面脚本晚一拍）
       function pingExt(ms = 400): Promise<boolean> {
         return new Promise((resolve) => {
           if (extReady) { resolve(true); return; }
@@ -622,15 +1508,11 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       function closePanel() { bp.classList.remove('open'); }
       $('bp-close').addEventListener('click', closePanel);
       (bp.querySelector('.bp-back') as HTMLElement).addEventListener('click', closePanel);
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && bp.classList.contains('open') && !document.documentElement.dataset.boss) closePanel();
-      });
 
-      // 站点图标：站点自己的 /favicon.ico，挂了露出首字母色块（不依赖任何外部服务）
       const hue = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + (ch.codePointAt(0) ?? 0)) | 0; return Math.abs(h) % 360; };
       const ico = (u: string, label: string) => {
         let fav = '';
-        try { fav = `<img src="${new URL(u).origin}/favicon.ico" loading="lazy" alt="" onerror="this.remove()">`; } catch { /* 无效地址不给图标 */ }
+        try { fav = `<img src="${new URL(u).origin}/favicon.ico" loading="lazy" alt="" onerror="this.remove()">`; } catch { /* 忽略 */ }
         const ch = (label.trim().charAt(0) || '?').toUpperCase();
         return `<span class="bp-ico"><i style="--h:${hue(label || u)}">${esc(ch)}</i>${fav}</span>`;
       };
@@ -640,7 +1522,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         if (!ok) { paintGuide(); return; }
         bpBody.innerHTML = `<p class="bp-status">正在读取浏览器${kind === 'bookmarks' ? '书签' : '历史'}……</p>`;
         window.postMessage({ src: 'mqdq-start', type: kind, max: 200, days: 14 }, '*');
-        // 1.2s 没回音按失败处理（扩展半死状态兜底）
         setTimeout(() => {
           if (bp.classList.contains('open') && (bpBody.textContent ?? '').includes('正在读取')) {
             paintGuide('扩展没有应答，去扩展管理页点 ↻ 刷新扩展后重试。');
@@ -649,7 +1530,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       }
 
       function paintGuide(extra?: string) {
-        // file:// 直接打开的页面扩展注入不进来，指条明路
         const where = location.protocol === 'file:'
           ? '<p class="bp-gd bp-warn">⚠️ 当前是 <b>file://</b> 直接打开的本地文件——浏览器禁止扩展往 file:// 页面注入脚本，永远连不上。请跑 <code>npm run dev</code> 后访问 <code>http://localhost:4321/start/</code>，或部署后从正式域名访问。</p>'
           : '';
@@ -670,7 +1550,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <p class="bp-gd">不想装扩展？快捷键兜底：<b>Ctrl+Shift+O</b> 书签管理器 · <b>Ctrl+H</b> 历史记录。</p>`;
       }
 
-      // 书签：树形折叠（点分组下拉出该组书签），搜索时平铺匹配结果
       type BmNode = { t: string; u?: string; c?: BmNode[] };
       const bmCnt = (n: BmNode): number => n.u ? 1 : (n.c ?? []).reduce((a, x) => a + bmCnt(x), 0);
       function paintBookmarks(root: BmNode[]) {
@@ -683,14 +1562,13 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         const row = (x: BmNode) =>
           `<a class="bp-item" href="${esc(x.u!)}" target="_blank" rel="noreferrer" title="${esc(x.u!)}">${ico(x.u!, x.t)}<span class="bp-t">${esc(x.t)}</span><span class="bp-h">${esc(hostOf(x.u!))}</span></a>`;
         const render = () => {
-          let budget = 1500; // 巨量书签兜底，超了提示用搜索
+          let budget = 1500;
           const walk = (list: BmNode[], top: boolean): string => {
             let out = '';
             for (const n of list) {
               if (budget-- <= 0) { out += '<p class="bp-status">书签太多，只渲染前 1500 条，用搜索定位。</p>'; break; }
               if (n.u) out += row(n);
               else if (n.c?.length) {
-                // 一级分类默认展开（top），二级往下默认收起
                 out += `<details class="bp-fd"${top ? ' open' : ''}><summary><span class="bp-chev">▶</span><span class="bp-fn">${esc(n.t)}</span><span class="bp-cnt">${bmCnt(n)}</span></summary><div class="bp-kids">${walk(n.c, false)}</div></details>`;
               }
             }
@@ -713,7 +1591,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         filter.focus();
       }
 
-      // 历史：按日期分组（今天/昨天/具体日期），顶部搜索，点击重开
       function paintHistory(items: { t: string; u: string; v: number; c: number }[]) {
         bpTitle.textContent = `🕘 历史记录 · 近 14 天 ${items.length} 条`;
         if (!items.length) { bpBody.innerHTML = '<p class="bp-status">近 14 天没有记录，你很专注嘛。</p>'; return; }
@@ -769,19 +1646,369 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       });
     }
 
-    input.focus(); // 进页光标直达搜索框
+    /* ═══════════ 自定义面板 ═══════════ */
+    function openCfg(scrollTo?: string) {
+      const cfg = $('cfg');
+      cfg.classList.add('open');
+      cfg.setAttribute('aria-hidden', 'false');
+      renderWidgetCfg();
+      renderWpPresets();
+      renderSyncUI();
+      if (scrollTo) {
+        setTimeout(() => $(scrollTo).scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+      }
+    }
+    function closeCfg() {
+      const cfg = $('cfg');
+      cfg.classList.remove('open');
+      cfg.setAttribute('aria-hidden', 'true');
+    }
+    $('cfg-open').addEventListener('click', () => openCfg());
+    $('cfg-close').addEventListener('click', closeCfg);
+    $('cfg-back').addEventListener('click', closeCfg);
+    $('sync-dot').addEventListener('click', () => openCfg('cfg-sync'));
+
+    /* ═══════════ 数据导入导出 ═══════════ */
+    $('data-export').addEventListener('click', () => {
+      const payload = exportPayload(data);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `maodeqing-start-${dateStr()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      toast('已导出 JSON');
+    });
+    ($('data-import') as HTMLInputElement).addEventListener('change', async (ev) => {
+      const file = (ev.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const d = parseImport(text);
+        if (!d) { toast('这个文件不像是起始页数据'); return; }
+        if (!confirm('导入会覆盖本机的待办、便签、快捷直达和外观，继续？')) return;
+        Object.assign(data, d);
+        data.updated = Date.now();
+        saveData(data);
+        renderAll();
+        closeCfg();
+        toast('导入完成');
+      } catch {
+        toast('文件读取失败');
+      } finally {
+        (ev.target as HTMLInputElement).value = '';
+      }
+    });
+    $('data-clear').addEventListener('click', () => {
+      if (!confirm('清空本机的待办、便签、快捷直达和外观？同步码也会关闭，云端记录不会被删除。')) return;
+      try { localStorage.removeItem(STORE_KEY); } catch { /* 忽略 */ }
+      syncMeta = null;
+      saveSyncMeta(null);
+      Object.assign(data, defaultData());
+      data.updated = Date.now();
+      saveData(data);
+      renderAll();
+      closeCfg();
+      toast('已清空本机数据');
+    });
+
+    /* ═══════════ 同步 ═══════════ */
+    function syncPayload() {
+      return {
+        todos: data.todos,
+        note: data.note,
+        quick: data.quick,
+        quickCustom: data.quickCustom,
+        widgets: data.widgets,
+        wallpaper: data.wallpaper,
+        weather: data.weather,
+        engine: data.engine,
+      };
+    }
+    function setSyncBadge(state: 'off' | 'ok' | 'busy' | 'warn' | 'err', text?: string) {
+      const dot = $('sync-dot');
+      dot.dataset.state = state;
+      const pill = $('sync-pill');
+      pill.className = 'sync-pill' + (state === 'ok' ? ' ok' : state === 'warn' ? ' warn' : state === 'err' ? ' err' : '');
+      pill.textContent = state === 'off' ? '未开启' : state === 'ok' ? '已同步' : state === 'busy' ? '同步中' : state === 'warn' ? '有冲突' : '失败';
+      if (text) $('sync-status').textContent = text;
+      dot.title = state === 'off' ? '跨设备同步（未开启）' : text || '跨设备同步';
+    }
+    function renderSyncUI() {
+      const on = !!syncMeta;
+      $('sync-off').hidden = on;
+      $('sync-on').hidden = !on;
+      if (syncMeta) {
+        $('sync-code-show').textContent = formatCode(syncMeta.code);
+        setSyncBadge('ok', '已开启 · 最近同步 ' + (syncMeta.baseUpdated ? new Date(syncMeta.baseUpdated).toLocaleString('zh-CN', { hour12: false }) : '尚未'));
+      } else {
+        setSyncBadge('off', '未开启');
+      }
+    }
+    function applyRemote(payload: any, remoteUpdated: number) {
+      const d = sanitize({ ...payload, updated: remoteUpdated });
+      Object.assign(data, d);
+      if (syncMeta) { syncMeta.baseUpdated = remoteUpdated; saveSyncMeta(syncMeta); }
+      saveData(data);
+      renderAll();
+    }
+    let pushTimer = 0;
+    let pushPending = false;
+    function syncSchedule() {
+      if (!syncMeta) return;
+      pushPending = true;
+      clearTimeout(pushTimer);
+      pushTimer = window.setTimeout(runAutoPush, 4000);
+    }
+    async function runAutoPush() {
+      if (!syncMeta) return;
+      if (syncing) { pushTimer = window.setTimeout(runAutoPush, 2500); return; }
+      if (!pushPending) return;
+      pushPending = false;
+      await doPush(false);
+    }
+    async function doPush(force: boolean): Promise<boolean> {
+      if (!syncMeta || syncing) return false;
+      syncing = true;
+      setSyncBadge('busy', '正在上传…');
+      try {
+        const id = await deriveId(syncMeta.code);
+        const { enc } = await encryptPayload(syncMeta.code, syncPayload());
+        if (force) {
+          const remote = await getRemote(id);
+          syncMeta.baseUpdated = remote?.updated ?? 0;
+        }
+        const res = await putRemote(id, enc, data.updated || Date.now(), syncMeta.baseUpdated);
+        if (!res.ok) {
+          setSyncBadge('warn', '云端有更新。点「从云端恢复」拉取，或「上传本机」覆盖云端。');
+          return false;
+        }
+        data.updated = res.updated;
+        syncMeta.baseUpdated = res.updated;
+        saveSyncMeta(syncMeta);
+        saveData(data);
+        setSyncBadge('ok', '已同步 · ' + new Date(res.updated).toLocaleString('zh-CN', { hour12: false }));
+        return true;
+      } catch (e: any) {
+        setSyncBadge('err', '上传失败：' + (e?.message || e));
+        return false;
+      } finally {
+        syncing = false;
+      }
+    }
+    async function doPull(confirmFirst: boolean): Promise<boolean> {
+      if (!syncMeta || syncing) return false;
+      syncing = true;
+      setSyncBadge('busy', '正在拉取…');
+      try {
+        const id = await deriveId(syncMeta.code);
+        const remote = await getRemote(id);
+        if (!remote) { setSyncBadge('err', '云端还没有数据'); return false; }
+        if (confirmFirst && !confirm('用云端数据覆盖本机？本机的待办、便签和外观会被替换。')) {
+          setSyncBadge('ok', '已取消');
+          return false;
+        }
+        const p = await decryptPayload(syncMeta.code, id, remote.enc);
+        applyRemote(p, remote.updated);
+        setSyncBadge('ok', '已从云端恢复 · ' + new Date(remote.updated).toLocaleString('zh-CN', { hour12: false }));
+        return true;
+      } catch (e: any) {
+        setSyncBadge('err', '拉取失败：' + (e?.message || e));
+        return false;
+      } finally {
+        syncing = false;
+      }
+    }
+    async function syncBoot() {
+      if (!syncMeta) { setSyncBadge('off'); return; }
+      syncing = true;
+      setSyncBadge('busy', '正在检查云端…');
+      try {
+        const id = await deriveId(syncMeta.code);
+        const remote = await getRemote(id);
+        if (!remote) { syncing = false; await doPush(false); return; }
+        if (remote.updated > syncMeta.baseUpdated) {
+          if (data.updated > syncMeta.baseUpdated) {
+            setSyncBadge('warn', '本机和云端都有改动。点「立即同步」选择保留哪边。');
+            return;
+          }
+          syncing = false;
+          await doPull(false);
+        } else if (data.updated > syncMeta.baseUpdated) {
+          syncing = false;
+          await doPush(false);
+        } else {
+          setSyncBadge('ok', '已是最新');
+        }
+      } catch (e: any) {
+        setSyncBadge('err', '同步检查失败：' + (e?.message || e));
+      } finally {
+        syncing = false;
+      }
+    }
+
+    $('sync-create').addEventListener('click', async () => {
+      if (!confirm('生成新的同步码并上传当前数据？请把同步码抄下来。')) return;
+      syncMeta = { code: newCode(), baseUpdated: 0 };
+      saveSyncMeta(syncMeta);
+      renderSyncUI();
+      toast('同步码已生成，正在上传…');
+      await doPush(false);
+      renderSyncUI();
+    });
+    $('sync-copy').addEventListener('click', async () => {
+      if (!syncMeta) return;
+      try {
+        await navigator.clipboard.writeText(formatCode(syncMeta.code));
+        toast('同步码已复制');
+      } catch {
+        toast('复制失败，手动记一下：' + formatCode(syncMeta.code));
+      }
+    });
+    $('sync-join').addEventListener('click', async () => {
+      const input = $('sync-code-input') as HTMLInputElement;
+      const code = normalizeCode(input.value);
+      if (code.length !== 16) { toast('同步码是 16 位字符（可带 -）'); return; }
+      syncing = true;
+      setSyncBadge('busy', '正在连接…');
+      try {
+        const id = await deriveId(code);
+        const remote = await getRemote(id);
+        if (!remote) { setSyncBadge('err', '没有找到这个同步码'); toast('没有找到这个同步码'); return; }
+        const p = await decryptPayload(code, id, remote.enc);
+        if (!confirm('连接后会先用云端数据覆盖本机，继续？')) { setSyncBadge('off'); return; }
+        syncMeta = { code, baseUpdated: remote.updated };
+        saveSyncMeta(syncMeta);
+        applyRemote(p, remote.updated);
+        input.value = '';
+        renderSyncUI();
+        setSyncBadge('ok', '已连接并恢复');
+        toast('已连接同步码并恢复数据');
+      } catch (e: any) {
+        setSyncBadge('err', e?.message || '连接失败');
+        toast(e?.message || '连接失败');
+      } finally {
+        syncing = false;
+      }
+    });
+    $('sync-now').addEventListener('click', async () => {
+      if (!syncMeta) return;
+      try {
+        const id = await deriveId(syncMeta.code);
+        const remote = await getRemote(id);
+        if (!remote) { await doPush(false); return; }
+        if (remote.updated > syncMeta.baseUpdated && data.updated > syncMeta.baseUpdated) {
+          const pull = confirm('本机和云端都有改动。\n确定 = 用云端覆盖本机\n取消 = 上传本机覆盖云端');
+          if (pull) await doPull(false); else await doPush(true);
+        } else if (remote.updated > syncMeta.baseUpdated) {
+          await doPull(false);
+        } else if (data.updated > syncMeta.baseUpdated) {
+          await doPush(false);
+        } else {
+          setSyncBadge('ok', '已是最新');
+        }
+      } catch (e: any) {
+        setSyncBadge('err', '同步失败：' + (e?.message || e));
+      }
+    });
+    $('sync-pull').addEventListener('click', () => doPull(true));
+    $('sync-push').addEventListener('click', async () => {
+      if (!syncMeta) return;
+      if (!confirm('用本机数据覆盖云端？另一台设备未同步的改动会丢失。')) return;
+      await doPush(true);
+    });
+    $('sync-off-btn').addEventListener('click', () => {
+      if (!confirm('关闭同步？本机数据保留，云端记录不会删除，但以后不会再自动同步。')) return;
+      syncMeta = null;
+      saveSyncMeta(null);
+      clearTimeout(pushTimer);
+      pushPending = false;
+      renderSyncUI();
+      toast('已关闭同步');
+    });
+
+    /* ═══════════ 统一重绘（导入 / 云端恢复后） ═══════════ */
+    function renderAll() {
+      setQuickEdit(false);
+      applyWidgets();
+      applyWallpaper();
+      renderWpPresets();
+      renderWidgetCfg();
+      paintTodos();
+      noteEl.value = data.note;
+      engine = data.engine in ENGINES ? data.engine : 'baidu';
+      paintEngine();
+      $('wx-city-now').textContent = data.weather.name;
+      loadWeather(true);
+      renderSyncUI();
+    }
+
+    /* ═══════════ 键盘：/ 聚焦搜索，Esc 关面板 ═══════════ */
+    window.addEventListener('keydown', (ev) => {
+      const t = ev.target as HTMLElement;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName || '') || t?.isContentEditable;
+      if (ev.key === '/' && !typing) {
+        ev.preventDefault();
+        sinput.focus();
+        return;
+      }
+      if (ev.key === 'Escape') {
+        if (!$('qe').hidden) closeQe();
+        else if ($('cfg').classList.contains('open')) closeCfg();
+        else if ($('bp').classList.contains('open') && !document.documentElement.dataset.boss) $('bp').classList.remove('open');
+      }
+    });
+
+    /* ═══════════ 初始化 ═══════════ */
+    applyWallpaper();
+    applyWidgets();
+    renderQuick();
+    renderWidgetCfg();
+    renderWpPresets();
+    paintTodos();
+    $('wx-city-now').textContent = data.weather.name;
+    loadWeather();
+    loadHot();
+    renderSyncUI();
+    syncBoot();
+    sinput.focus();
   </script>
 
   <style>
     /* 一屏模式：page-tight 锁死视口高度，内容纵向居中、间距随窗口高度压缩 */
     .start-wrap {
+      position: relative; z-index: 1;
       height: 100%; max-width: 1860px; margin: 0 auto;
       padding: clamp(4px, 0.8dvh, 10px) clamp(20px, 2vw, 44px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: clamp(6px, 0.9dvh, 14px);
     }
+    /* 背景层：固定铺满，负层级落在内容后面；遮罩保证卡片可读 */
+    .wp-layer {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      opacity: 0; transition: opacity .35s ease; background-position: center; background-size: cover;
+    }
+    .wp-layer::after {
+      content: ''; position: absolute; inset: 0;
+      background: rgba(255, 255, 255, var(--wp-overlay, .32));
+    }
+    :global(html[data-theme='dark']) .wp-layer::after { background: rgba(5, 10, 15, var(--wp-overlay, .32)); }
+    /* 右上角：同步 + 自定义 */
+    .start-actions { position: absolute; top: clamp(6px, 1vh, 12px); right: clamp(20px, 2vw, 44px); display: flex; gap: 8px; z-index: 5; }
+    .sa-btn {
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink-2); cursor: pointer; font-size: 16px;
+      display: flex; align-items: center; justify-content: center; position: relative; font-family: inherit;
+    }
+    .sa-btn:hover { border-color: var(--brand); color: var(--brand); }
+    .sa-btn::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 7px; height: 7px; border-radius: 50%; background: transparent; }
+    .sa-btn[data-state='ok']::after { background: #3aa87f; }
+    .sa-btn[data-state='warn']::after { background: #e0a020; }
+    .sa-btn[data-state='err']::after { background: #e05656; }
+    .sa-btn[data-state='busy']::after { background: #4a90d9; animation: sa-pulse 1s ease-in-out infinite; }
+    @keyframes sa-pulse { 50% { opacity: .25; } }
+
     .clock-block { text-align: center; }
-    /* 宽屏放大，但用 vh 上限兜住，矮屏不会把整页顶出视口 */
     .clock { font: 700 clamp(42px, min(3.25vw, 5.6dvh), 70px)/1.1 var(--mono); letter-spacing: 2px; color: var(--ink); }
     .date-line { color: var(--ink-3); margin-top: 4px; font-size: clamp(14px, 0.85vw, 17px); }
     .search-block { width: 100%; max-width: 900px; }
@@ -793,7 +2020,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .engine:hover { border-color: var(--line-hover); color: var(--ink); }
     .engine.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
     .search-bar { display: flex; gap: 10px; }
-    /* 联想面板的锚点：输入框外层，面板绝对定位挂在下面（面板样式在全局块，节点是运行时注入的） */
     .s-field { position: relative; flex: 1; min-width: 0; display: flex; }
     .s-field input { width: 100%; }
     .search-bar input {
@@ -809,32 +2035,55 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .search-bar button:hover { background: var(--brand-deep); }
     .search-hint { text-align: center; color: var(--ink-3); font-size: 13.5px; margin: 10px 0 0; }
     .search-hint b { color: var(--ink-2); }
-    /* 快捷直达：12 列两行，图标大字大，一眼能点 */
+    /* 快捷直达容器：12 列，窄屏逐级降 */
+    .quick-block { width: 100%; }
     .quick-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; width: 100%; }
-    .quick-grid a {
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
-      padding: 7px 6px 6px; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 11px; font-size: clamp(12.5px, 0.78vw, 14.5px); color: var(--ink-2); text-decoration: none;
-    }
-    .quick-grid a:hover { border-color: var(--brand); color: var(--ink); background: var(--brand-soft); }
-    .q-ico { font-size: clamp(22px, 1.5vw, 30px); line-height: 1.2; }
-    /* 六卡一行 */
-    .start-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; width: 100%; }
-    .start-grid .widget { margin: 0; display: flex; flex-direction: column; padding: 12px 15px; min-width: 0; }
+    /* 六/七卡一行：行高锁死——卡片内容再多也只是内部滚动，卡片本身绝不变化（防闪屏关键） */
+    .start-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: clamp(190px, 23dvh, 270px); gap: 12px; width: 100%; }
+    .start-grid .widget { margin: 0; display: flex; flex-direction: column; padding: 12px 15px; min-width: 0; overflow: hidden; }
+    .start-grid .widget h3 { gap: 6px; }
     .w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
-    /* 起始页组件字号整体比侧栏小卡大一档 */
     .start-grid .widget h3 { font-size: 14px; }
     .start-grid .w-big { font-size: clamp(32px, 2.1vw, 40px); line-height: 1.15; }
     .start-grid .w-sub { font-size: 13.5px; }
     .todo-body { gap: 8px; }
-    /* 便签：撑满卡片高度，等宽字体，无边框融入卡片 */
+    /* 优先级三连按钮：点了即添加，没有日期没有 ＋ */
+    .todo-pri-row { display: flex; gap: 6px; flex-shrink: 0; }
+    .pri-btn {
+      flex: 1; padding: 6px 0; border-radius: 8px; border: 1.5px solid var(--line);
+      background: var(--bg); color: var(--ink-2); font-size: 12px; cursor: pointer; font-family: inherit;
+    }
+    .pri-btn.p0:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+    .pri-btn.p1 { border-color: rgba(214, 158, 46, .45); color: #a57000; }
+    .pri-btn.p1:hover { background: #fff3d6; }
+    .pri-btn.p2 { border-color: rgba(192, 57, 43, .4); color: #c0392b; }
+    .pri-btn.p2:hover { background: #fde8e8; }
+    :global(html[data-theme='dark']) .pri-btn.p1 { border-color: #6b5518; color: #ffd166; }
+    :global(html[data-theme='dark']) .pri-btn.p1:hover { background: #3a3018; }
+    :global(html[data-theme='dark']) .pri-btn.p2 { border-color: #7a2e26; color: #ff8a80; }
+    :global(html[data-theme='dark']) .pri-btn.p2:hover { background: #3a1a1a; }
+    .todo-count { color: var(--ink-3); font-weight: 400; font-size: 12px; margin-left: 4px; }
+    /* 天气 */
+    .wx-body { justify-content: center; gap: 4px; }
+    .wx-main { display: flex; align-items: baseline; gap: 8px; }
+    .wx-ico { font-size: clamp(26px, 1.8vw, 34px); line-height: 1; }
+    .wx-temp { font-family: var(--mono); font-size: clamp(28px, 2vw, 38px); color: var(--ink); line-height: 1; }
+    .wx-txt { color: var(--ink-3); font-size: 13px; }
+    .wx-tip { color: var(--brand); }
+    /* 热榜来源选择 */
+    .hot-src {
+      max-width: 74px; padding: 2px 3px; border: 1px solid var(--line); border-radius: 7px;
+      background: var(--bg); color: var(--ink-2); font-family: inherit; font-size: 11.5px; cursor: pointer;
+    }
+    .hot-roast { color: var(--ink-3); font-size: 11.5px; line-height: 1.5; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+    .hot-roast b { color: var(--brand); }
+    /* 便签：撑满卡片高度，等宽字体，无边框融入卡片；内容多了内部滚动，不撑卡 */
     .note {
-      flex: 1; min-height: 120px; width: 100%; box-sizing: border-box; resize: none;
+      flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; overflow-y: auto;
       border: none; outline: none; background: transparent; color: var(--ink);
       font: 13.5px/1.75 var(--mono); padding: 0;
     }
     .note::placeholder { color: var(--ink-3); font-family: inherit; }
-    /* 开发小工具：3×2 网格 */
     .dev-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; align-content: center; }
     .dev-grid a {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
@@ -843,18 +2092,13 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     .dev-grid a:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
     .dev-ico { font-size: 17px; font-family: var(--mono); font-weight: 700; color: var(--brand); }
-    /* 画布绝对定位：canvas 自带 300×150 内在比例，流内布局会把行高撑到 ~190px，
-       包一层相对定位容器让行高只由 min-height 决定 */
     .fw-box {
       position: relative; flex: 1; min-height: clamp(110px, 14dvh, 170px); border-radius: 10px; overflow: hidden;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
     }
-    .fw-mini {
-      position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair;
-    }
-    /* 标志性徽章：居中挂在时钟上方，小尺寸点到为止；Base 的鼠标跟随 3D 倾斜直接复用，点击回首页 */
+    .fw-mini { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
     .start-logo {
-      position: relative; /* ::before 光晕的定位基准，缺了它会铺满整个页面容器 */
+      position: relative;
       width: clamp(92px, min(12dvh, 9vw), 158px); height: clamp(92px, min(12dvh, 9vw), 158px); border-radius: 50%;
       flex-shrink: 0;
     }
@@ -870,7 +2114,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     :global(html:not([data-theme='dark'])) .start-logo::before {
       background: radial-gradient(circle, rgba(31, 111, 84, 0.12) 0%, rgba(31, 111, 84, 0.04) 45%, transparent 72%);
     }
-    /* 书签/历史/扩展：做成三张醒目的入口卡，不要再挤成小胶囊 */
     .tool-row { display: flex; justify-content: center; gap: 14px; margin: 0; }
     .tool-btn {
       display: flex; align-items: center; gap: 11px; text-align: left;
@@ -878,16 +2121,13 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       padding: 9px 20px 9px 16px; border-radius: 13px; cursor: pointer; font-family: inherit;
       transition: border-color .15s, box-shadow .15s, transform .15s;
     }
-    .tool-btn:hover {
-      border-color: var(--brand); box-shadow: 0 6px 18px rgba(31, 111, 84, 0.13); transform: translateY(-1px);
-    }
+    .tool-btn:hover { border-color: var(--brand); box-shadow: 0 6px 18px rgba(31, 111, 84, 0.13); transform: translateY(-1px); }
     .tb-ico { font-size: 22px; line-height: 1; flex-shrink: 0; }
     .tb-tx { display: flex; flex-direction: column; gap: 1px; }
     .tb-tx b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
     .tb-tx i { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
-    /* 中等窗口：六卡压成三列两行；快捷区保持 12 列，窄了再逐级降，别把一屏顶得太长 */
     @media (max-width: 1500px) {
-      .start-grid { grid-template-columns: repeat(3, 1fr); }
+      .start-grid { grid-template-columns: repeat(4, 1fr); }
     }
     @media (max-width: 1100px) {
       .quick-grid { grid-template-columns: repeat(8, 1fr); }
@@ -899,18 +2139,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     @media (max-width: 720px) {
       .quick-grid { grid-template-columns: repeat(4, 1fr); }
-    }
-    @media (max-width: 720px) {
       .clock { font-size: 40px; }
       .start-grid { grid-template-columns: 1fr; }
     }
-    /* 三列布局下把快捷卡再压矮一点（内容同屏多看到一些） */
-    /* 矮屏紧凑模式：1280×800 / 1366×768 这类笔记本屏，压缩间距字号保住一屏 */
     @media (max-height: 900px) {
       .clock { font: 700 clamp(38px, 2.9vw, 54px)/1.1 var(--mono); }
+      .start-grid { grid-auto-rows: clamp(150px, 20dvh, 215px); }
       .date-line { font-size: 13.5px; }
       .start-wrap { gap: 6px; }
-      .quick-grid a { padding: 6px 4px 5px; }
+      .q-item > a { padding: 6px 4px 5px; }
       .q-ico { font-size: 21px; }
       .start-grid .widget { padding: 11px 13px; }
       .start-grid .w-big { font-size: 30px; }
@@ -923,28 +2160,34 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       .tb-ico { font-size: 18px; }
       .tb-tx b { font-size: 13px; }
       .tb-tx i { display: none; }
-      .note { min-height: 90px; font-size: 12.5px; }
+      .note { font-size: 12.5px; }
       .dev-grid a { padding: 6px 3px; font-size: 11px; }
       .dev-ico { font-size: 15px; }
+      .wx-temp { font-size: 30px; }
     }
-    /* 三列卡片 / 两列卡片会把页面撑高，放开滚动，别裁内容 */
+    /* 内容超过一屏时放开滚动。注意：start-wrap 固定 height:100% + flex-start 顶对齐，
+       卡片行高已锁死，内容高度在首帧就是确定的，不会出现「先画出下半屏再跳回顶部」的闪动 */
     @media (max-width: 1500px), (max-height: 820px) {
       :global(body.page-tight) { overflow-y: auto; height: auto; min-height: 100dvh; }
-      .start-wrap { justify-content: flex-start; }
+      .start-wrap { justify-content: flex-start; height: auto; min-height: 100%; }
     }
-    /* 矮窗口兜底：正常一屏放得下，极端矮的窗口才放开滚动 */
     @media (max-height: 660px) {
       :global(body.page-tight) { overflow-y: auto; }
-      .start-wrap { justify-content: flex-start; }
+      .start-wrap { justify-content: flex-start; height: auto; min-height: 100%; }
     }
   </style>
 
   <style is:global>
-    /* 一屏模式：锁死视口高度禁止整页滚动（矮窗口兜底在上方 scoped 样式里） */
     body.page-tight { height: 100dvh; overflow: hidden; }
-    /* 起始页要铺满宽屏：放开全站 .wrap 的 1280 限制 */
     body.page-tight main.wrap { max-width: 1900px; padding: 0 clamp(12px, 1.6vw, 40px); }
-    /* 搜索联想面板：条目是运行时 innerHTML 注入的，必须全局（cursor 也在此保证是箭头不是文本光标） */
+    /* 回顶按钮在起始页是干扰（本页基本不滚动），藏掉 */
+    body.page-tight #to-top { display: none; }
+    /* 防闪屏：内联引导脚本已在首帧前定好壁纸，免过渡直接显示 */
+    html.has-wp-boot .wp-layer {
+      transition: none; opacity: 1;
+      background: var(--wp-bg); background-size: cover; background-position: center;
+    }
+    /* 搜索联想面板 */
     .sug {
       position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40;
       background: var(--surface); border: 1px solid var(--line-hover); border-radius: 12px;
@@ -959,9 +2202,55 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .sug-ico { flex-shrink: 0; width: 16px; text-align: center; font-size: 12px; opacity: .55; }
     .sug-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
     .sug-t b { color: var(--brand); font-weight: 700; }
-    /* 热榜/待办：列表内容是运行时 innerHTML 注入的，Astro scoped 样式匹配不到，必须全局 */
-    /* 掘金热榜：名次 + 单行标题，前三名标红 */
-    .hot-list { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; }
+    /* 快捷直达：运行时重绘，必须全局 */
+    .q-item { position: relative; display: flex; min-width: 0; }
+    .q-item > a {
+      display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%;
+      padding: 7px 6px 6px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 11px; font-size: clamp(12.5px, 0.78vw, 14.5px); color: var(--ink-2); text-decoration: none;
+      box-sizing: border-box;
+    }
+    .q-item > a:hover { border-color: var(--brand); color: var(--ink); background: var(--brand-soft); }
+    .q-ico { font-size: clamp(22px, 1.5vw, 30px); line-height: 1.2; }
+    .q-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .q-item.edit > a { cursor: grab; border-style: dashed; }
+    .q-item.edit > a:active { cursor: grabbing; }
+    .q-item.dragging { opacity: 0; pointer-events: none; }
+    /* 拖拽跟手副本 */
+    .q-ghost {
+      position: fixed; z-index: 90; pointer-events: none; margin: 0; backface-visibility: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      background: var(--surface); border: 1.5px solid var(--brand); border-radius: 11px;
+      color: var(--ink-2); font-size: 13px; box-shadow: 0 14px 38px rgba(0, 0, 0, .3);
+      opacity: .95; cursor: grabbing;
+    }
+    .q-del {
+      position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; padding: 0;
+      border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: #c0392b;
+      font-size: 10px; cursor: pointer; display: none; align-items: center; justify-content: center; z-index: 2;
+    }
+    .q-item.edit .q-del { display: flex; }
+    .q-ed {
+      position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; padding: 0;
+      border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+      font-size: 10px; cursor: pointer; display: none; align-items: center; justify-content: center; z-index: 2;
+      font-family: inherit;
+    }
+    .q-item.edit .q-ed { display: flex; }
+    .q-ed:hover { color: var(--brand); border-color: var(--brand); }
+    .q-add {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 6px 6px; border: 1.5px dashed var(--line); border-radius: 11px; background: transparent;
+      color: var(--ink-3); cursor: pointer; font-family: inherit; font-size: 12.5px;
+    }
+    .q-add:hover { border-color: var(--brand); color: var(--brand); }
+    .quick-hint { text-align: center; color: var(--ink-3); font-size: 12.5px; margin-top: 6px; }
+    .quick-hint button {
+      border: none; background: var(--brand); color: #fff; border-radius: 7px; padding: 3px 10px;
+      font-family: inherit; font-size: 12px; cursor: pointer; margin-left: 4px;
+    }
+    /* 热榜列表 */
+    .hot-list { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: hidden; }
     .hot-list li { border-bottom: 1px dashed var(--line); }
     .hot-list li:last-child { border-bottom: none; }
     .hot-list a {
@@ -976,7 +2265,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .hot-status, .hot-fail { color: var(--ink-3); font-size: 13px; padding: 6px 2px; list-style: none; border-bottom: none; }
     .hot-fail a { color: var(--brand); text-decoration: none; }
     .hot-fail a:hover { text-decoration: underline; }
-    /* 今日待办：输入行 + 可滚动列表，完成的划线置灰 */
+    /* 待办 */
     .todo-body { justify-content: flex-start; }
     .todo-form { display: flex; gap: 6px; flex-shrink: 0; }
     .todo-form input {
@@ -984,11 +2273,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       border: 1.5px solid var(--line); border-radius: 9px; background: var(--bg); outline: none;
     }
     .todo-form input:focus { border-color: var(--brand); }
-    .todo-form button {
-      border: none; border-radius: 9px; background: var(--brand); color: #fff; width: 34px; flex-shrink: 0;
-      font-size: 16px; cursor: pointer; font-family: inherit;
-    }
-    .todo-form button:hover { background: var(--brand-deep); }
     .todo-list { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; }
     .todo-list li {
       display: flex; align-items: center; gap: 6px; padding: 4px 2px; font-size: 13px; color: var(--ink);
@@ -996,8 +2280,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     .todo-list li:last-child { border-bottom: none; }
     .todo-list label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; cursor: pointer; }
-    .todo-list label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .todo-list li.done label span { color: var(--ink-3); text-decoration: line-through; }
+    .todo-list label .t-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .todo-list li.done label .t-t { color: var(--ink-3); text-decoration: line-through; }
     .todo-list input[type='checkbox'] { accent-color: var(--brand); flex-shrink: 0; margin: 0; }
     .todo-list .del {
       border: none; background: none; color: var(--ink-3); cursor: pointer; font-size: 11px; padding: 2px 4px;
@@ -1006,8 +2290,19 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .todo-list li:hover .del { opacity: 1; }
     .todo-list .del:hover { color: #e05656; }
     .todo-empty { color: var(--ink-3); font-size: 13px; padding: 8px 2px; list-style: none; border-bottom: none; }
-    /* 书签/历史抽屉：列表内容是运行时 innerHTML 注入的，Astro scoped 样式带
-       data-astro-cid 标记匹配不到运行时节点，所以这块必须 is:global（bp- 前缀防撞名） */
+    .t-meta { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+    .t-due { font-size: 10.5px; padding: 1px 5px; border-radius: 5px; background: var(--code-bg); color: var(--ink-3); white-space: nowrap; }
+    .t-due.bad { background: #fde8e8; color: #c0392b; }
+    .t-due.hot { background: var(--brand-soft); color: var(--brand); }
+    .t-due.soon { background: #fff3d6; color: #a57000; }
+    html[data-theme='dark'] .t-due.bad { background: #3a1a1a; color: #ff8a80; }
+    html[data-theme='dark'] .t-due.soon { background: #3a3018; color: #ffd166; }
+    .t-pri { font-size: 10px; padding: 1px 4px; border-radius: 4px; white-space: nowrap; }
+    .t-pri.p1 { background: #fff3d6; color: #a57000; }
+    .t-pri.p2 { background: #fde8e8; color: #c0392b; }
+    html[data-theme='dark'] .t-pri.p1 { background: #3a3018; color: #ffd166; }
+    html[data-theme='dark'] .t-pri.p2 { background: #3a1a1a; color: #ff8a80; }
+    /* 书签/历史抽屉 */
     .bp-back {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 70;
       opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
@@ -1040,7 +2335,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .bp-dl:hover { background: var(--brand-deep); }
     .bp-ok { color: #1f6f54; font-weight: 600; font-size: 14.5px; margin: 0 0 8px; }
     .bp-group { display: block; color: var(--ink-3); font-size: 13px; font-weight: 600; margin: 14px 0 5px; }
-    /* 一行一条：图标锁死 24px，标题一行省略，右侧元信息 */
     .bp-item {
       display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 10px;
       text-decoration: none; cursor: pointer; font-size: 15px; color: var(--ink); min-width: 0;
@@ -1059,7 +2353,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .bp-ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .bp-item .bp-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bp-item .bp-h { color: var(--ink-3); font-size: 12.5px; flex-shrink: 0; }
-    /* 书签树：点分组下拉出该组书签，竖线引导层级 */
     .bp-fd > summary {
       list-style: none; display: flex; align-items: center; gap: 9px; padding: 9px 10px;
       border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--ink); user-select: none;
@@ -1078,5 +2371,92 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     .bp-steps { margin: 0 0 10px; padding-left: 20px; color: var(--ink-2); font-size: 14.5px; line-height: 2; }
     .bp-warn { color: #e05656; }
+    /* 自定义面板 */
+    .cfg { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+    .cfg-back { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.35); opacity: 0; transition: opacity .25s ease; }
+    .cfg-card {
+      position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 96vw);
+      display: flex; flex-direction: column; background: var(--surface);
+      border-left: 1px solid var(--line-hover); box-shadow: -18px 0 50px rgba(0, 0, 0, 0.18);
+      transform: translateX(105%); transition: transform .28s cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+    .cfg.open { pointer-events: auto; }
+    .cfg.open .cfg-back { opacity: 1; }
+    .cfg.open .cfg-card { transform: none; }
+    .cfg-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 15px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
+    .cfg-head b { font-size: 17px; }
+    .cfg-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 30px; }
+    .cfg-sec { padding: 15px 0; border-bottom: 1px solid var(--line); }
+    .cfg-sec:last-child { border-bottom: none; }
+    .cfg-sec h4 { margin: 0 0 10px; font-size: 14px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+    .cfg-tip { color: var(--ink-3); font-size: 12.5px; line-height: 1.7; margin: 8px 0 0; }
+    .cfg-tip b { color: var(--ink-2); }
+    .cfg-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .cfg-row.end { justify-content: flex-end; margin-top: 12px; }
+    .cfg-input {
+      flex: 1; min-width: 120px; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 9px;
+      background: var(--bg); color: var(--ink); font-family: inherit; font-size: 13.5px; outline: none;
+    }
+    .cfg-input:focus { border-color: var(--brand); }
+    .cfg-btn {
+      padding: 9px 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-2);
+      border-radius: 9px; font-family: inherit; font-size: 13px; cursor: pointer;
+    }
+    .cfg-btn:hover { border-color: var(--brand); color: var(--brand); }
+    .cfg-btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .cfg-btn.primary:hover { background: var(--brand-deep); color: #fff; }
+    .cfg-btn.danger { color: #c0392b; border-color: rgba(192, 57, 43, .35); }
+    .cfg-btn.mini { padding: 2px 8px; font-size: 11.5px; }
+    .cfg-file { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+    .cfg-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .cfg-slider { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); margin-top: 10px; }
+    .cfg-slider input { flex: 1; }
+    .cfg-widgets { list-style: none; margin: 0; padding: 0; }
+    .cfg-widgets li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px; border-radius: 8px; }
+    .cfg-widgets li:hover { background: var(--brand-soft); }
+    .cfg-widgets label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+    .cfg-widgets input[type='checkbox'] { accent-color: var(--brand); }
+    .cfg-move { display: flex; gap: 4px; }
+    .cfg-move button {
+      width: 26px; height: 24px; border: 1px solid var(--line); background: var(--bg); border-radius: 6px;
+      cursor: pointer; color: var(--ink-3); font-family: inherit;
+    }
+    .cfg-move button:hover { color: var(--brand); border-color: var(--brand); }
+    .wp-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .wp-preset {
+      width: 64px; height: 40px; border-radius: 8px; border: 2px solid var(--line); cursor: pointer;
+      overflow: hidden; font-size: 10px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+      display: flex; align-items: flex-end; justify-content: center; padding: 0 0 2px; font-family: inherit;
+    }
+    .wp-preset.on { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .wp-preset.none { background: var(--bg); color: var(--ink-3); text-shadow: none; }
+    .cfg-hits { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .cfg-hit {
+      text-align: left; border: none; background: var(--brand-soft); color: var(--ink);
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px;
+    }
+    .cfg-hit:hover { background: var(--brand); color: #fff; }
+    .cfg-hit i { font-style: normal; color: var(--ink-3); font-size: 11.5px; margin-left: 8px; }
+    .cfg-hit:hover i { color: rgba(255, 255, 255, .75); }
+    .sync-pill { margin-left: auto; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--code-bg); color: var(--ink-3); }
+    .sync-pill.ok { background: var(--brand-soft); color: var(--brand); }
+    .sync-pill.warn { background: #fff3d6; color: #a57000; }
+    .sync-pill.err { background: #fde8e8; color: #c0392b; }
+    #sync-code-show { font-family: var(--mono); background: var(--bg); padding: 2px 6px; border-radius: 6px; letter-spacing: 1px; }
+    /* 添加弹层 / 提示 */
+    .qe { position: fixed; inset: 0; z-index: 95; background: rgba(15, 23, 42, .4); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .qe[hidden] { display: none; }
+    .qe-card {
+      width: min(360px, 100%); background: var(--surface); border: 1px solid var(--line-hover);
+      border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 9px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .28);
+    }
+    .qe-card h4 { margin: 0 0 4px; font-size: 15px; color: var(--ink); }
+    .toast {
+      position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 14px);
+      background: rgba(20, 26, 32, .92); color: #fff; padding: 9px 16px; border-radius: 10px;
+      font-size: 13px; opacity: 0; pointer-events: none; transition: .22s; z-index: 100; max-width: 80vw;
+    }
+    .toast.on { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </Base>

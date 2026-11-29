@@ -15,6 +15,12 @@
   },
   "main": "worker.js",
   "workers_dev": true,
+  "kv_namespaces": [
+    {
+      "binding": "SYNC_KV",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
   "routes": [
     { "pattern": "it-cf.kwoker.com", "custom_domain": true }
   ]
