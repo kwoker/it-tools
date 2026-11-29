@@ -103,8 +103,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     </div>
   </div>
 
-  <!-- 浏览器书签 / 历史记录面板（真实数据经「码得清摸鱼起始页」扩展转交） -->
-  <div id="bp" hidden>
+  <!-- 浏览器书签 / 历史记录：右侧滑出抽屉（真实数据经「码得清摸鱼起始页」扩展转交） -->
+  <div id="bp">
     <div class="bp-back"></div>
     <div class="bp-card">
       <div class="bp-head"><b id="bp-title">📑 浏览器书签</b><button class="bp-x" id="bp-close" type="button" aria-label="关闭">✕</button></div>
@@ -381,12 +381,21 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       }
       pingExt();
 
-      function closePanel() { bp.hidden = true; }
+      function closePanel() { bp.classList.remove('open'); }
       $('bp-close').addEventListener('click', closePanel);
       (bp.querySelector('.bp-back') as HTMLElement).addEventListener('click', closePanel);
       window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !bp.hidden && !document.documentElement.dataset.boss) closePanel();
+        if (e.key === 'Escape' && bp.classList.contains('open') && !document.documentElement.dataset.boss) closePanel();
       });
+
+      // 站点图标：站点自己的 /favicon.ico，挂了露出首字母色块（不依赖任何外部服务）
+      const hue = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + (ch.codePointAt(0) ?? 0)) | 0; return Math.abs(h) % 360; };
+      const ico = (u: string, label: string) => {
+        let fav = '';
+        try { fav = `<img src="${new URL(u).origin}/favicon.ico" loading="lazy" alt="" onerror="this.remove()">`; } catch { /* 无效地址不给图标 */ }
+        const ch = (label.trim().charAt(0) || '?').toUpperCase();
+        return `<span class="bp-ico"><i style="--h:${hue(label || u)}">${esc(ch)}</i>${fav}</span>`;
+      };
 
       async function askBridge(kind: 'bookmarks' | 'history') {
         const ok = await pingExt(kind === 'bookmarks' ? 500 : 400);
@@ -395,7 +404,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         window.postMessage({ src: 'mqdq-start', type: kind, max: 200, days: 14 }, '*');
         // 1.2s 没回音按失败处理（扩展半死状态兜底）
         setTimeout(() => {
-          if (!bp.hidden && (bpBody.textContent ?? '').includes('正在读取')) {
+          if (bp.classList.contains('open') && (bpBody.textContent ?? '').includes('正在读取')) {
             paintGuide('扩展没有应答，去扩展管理页点 ↻ 刷新扩展后重试。');
           }
         }, 1200);
@@ -421,63 +430,98 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <p class="bp-gd">不想装扩展？快捷键兜底：<b>Ctrl+Shift+O</b> 书签管理器 · <b>Ctrl+H</b> 历史记录。</p>`;
       }
 
-      // 书签：按顶层文件夹分组 + 过滤框
+      // 书签：文件夹筛选 chips + 搜索框 + 列表（图标挂了露首字母）
       let bmItems: { t: string; u: string; f: string }[] = [];
       function paintBookmarks(items: { t: string; u: string; f: string }[]) {
         bmItems = items;
-        bpTitle.textContent = `📑 浏览器书签 · ${items.length} 条`;
+        bpTitle.textContent = `📑 书签 · ${items.length}`;
         bpBody.innerHTML = `
-          <input id="bp-filter" class="bp-filter" type="search" placeholder="过滤书签（标题或网址）……" autocomplete="off" />
+          <input id="bp-filter" class="bp-filter" type="search" placeholder="搜索书签（标题或网址）……" autocomplete="off" />
+          <div id="bp-chips" class="bp-chips"></div>
           <div id="bm-list"></div>`;
+        let kw = ''; let folder = '';
+        const folders = [...new Set(items.map((x) => x.f))];
+        const chips = $('bp-chips');
         const list = $('bm-list');
-        const paint = (kw: string) => {
+        const paintChips = () => {
+          chips.innerHTML = ['全部', ...folders].map((f) =>
+            `<button class="bp-chip${(folder || '全部') === f ? ' on' : ''}" data-f="${esc(f)}" type="button">${esc(f)}</button>`
+          ).join('');
+        };
+        const paintList = () => {
           const k = kw.trim().toLowerCase();
-          const shown = k ? bmItems.filter((x) => (x.t + ' ' + x.u).toLowerCase().includes(k)) : bmItems;
+          const shown = bmItems.filter((x) =>
+            (!folder || x.f === folder) && (!k || (x.t + ' ' + x.u).toLowerCase().includes(k))
+          );
           if (!shown.length) { list.innerHTML = '<p class="bp-status">没有匹配的书签。</p>'; return; }
           let html = ''; let lastF = '';
           for (const x of shown.slice(0, 500)) {
-            if (x.f !== lastF) { html += `<b class="bp-group">${esc(x.f)}</b>`; lastF = x.f; }
-            html += `<a class="bp-item" href="${esc(x.u)}" target="_blank" rel="noreferrer"><span class="bp-t">${esc(x.t)}</span><span class="bp-h">${esc(hostOf(x.u))}</span></a>`;
+            if (!folder && x.f !== lastF) { html += `<b class="bp-group">${esc(x.f)}</b>`; lastF = x.f; }
+            html += `<a class="bp-item" href="${esc(x.u)}" target="_blank" rel="noreferrer" title="${esc(x.u)}">${ico(x.u, x.t)}<span class="bp-t">${esc(x.t)}</span><span class="bp-h">${esc(hostOf(x.u))}</span></a>`;
           }
-          if (shown.length > 500) html += '<p class="bp-status">只显示前 500 条，用过滤框缩小范围。</p>';
+          if (shown.length > 500) html += '<p class="bp-status">只显示前 500 条，搜索或选文件夹缩小范围。</p>';
           list.innerHTML = html;
         };
-        paint('');
+        paintChips();
+        paintList();
+        chips.addEventListener('click', (ev) => {
+          const c = (ev.target as HTMLElement).closest('[data-f]') as HTMLElement | null;
+          if (!c) return;
+          folder = c.dataset.f === '全部' ? '' : c.dataset.f ?? '';
+          paintChips();
+          paintList();
+        });
         const filter = $('bp-filter') as HTMLInputElement;
-        filter.addEventListener('input', () => paint(filter.value));
+        filter.addEventListener('input', () => { kw = filter.value; paintList(); });
         filter.focus();
       }
 
-      // 历史：按 今天/昨天/更早 分组，点击重开
+      // 历史：按日期分组（今天/昨天/具体日期），顶部搜索，点击重开
       function paintHistory(items: { t: string; u: string; v: number; c: number }[]) {
         bpTitle.textContent = `🕘 历史记录 · 近 14 天 ${items.length} 条`;
         if (!items.length) { bpBody.innerHTML = '<p class="bp-status">近 14 天没有记录，你很专注嘛。</p>'; return; }
-        const oneDay = 86400000;
-        const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-        const today0 = t0.getTime(); const yest0 = today0 - oneDay;
+        const DOW = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const dayLabel = (ts: number) => { const d = new Date(ts); return `${d.getMonth() + 1}月${d.getDate()}日 ${DOW[d.getDay()]}`; };
         const hm = (ts: number) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-        let html = ''; let lastG = '';
-        for (const x of items) {
-          const g = x.v >= today0 ? '今天' : x.v >= yest0 ? '昨天' : '更早';
-          if (g !== lastG) { html += `<b class="bp-group">${g}</b>`; lastG = g; }
-          html += `<div class="bp-item" data-u="${esc(x.u)}" role="link" tabindex="0"><span class="bp-t">${esc(x.t || x.u)}</span><span class="bp-h">${esc(hostOf(x.u))} · ${hm(x.v)}${x.c > 1 ? ` · ${x.c} 次` : ''}</span></div>`;
-        }
-        bpBody.innerHTML = html;
-        bpBody.querySelectorAll('.bp-item').forEach((el) => {
-          el.addEventListener('click', () => window.open((el as HTMLElement).dataset.u, '_blank', 'noreferrer'));
-          el.addEventListener('keydown', (ev) => { if ((ev as KeyboardEvent).key === 'Enter') el.click(); });
-        });
+        const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+        const today0 = t0.getTime(); const yest0 = today0 - 86400000;
+        bpBody.innerHTML = `
+          <input id="bp-filter" class="bp-filter" type="search" placeholder="搜索历史记录……" autocomplete="off" />
+          <div id="his-list"></div>`;
+        const list = $('his-list');
+        let kw = '';
+        const paint = () => {
+          const k = kw.trim().toLowerCase();
+          const shown = k ? items.filter((x) => ((x.t || '') + ' ' + x.u).toLowerCase().includes(k)) : items;
+          if (!shown.length) { list.innerHTML = '<p class="bp-status">没有匹配的记录。</p>'; return; }
+          let html = ''; let lastG = '';
+          for (const x of shown.slice(0, 500)) {
+            const g = x.v >= today0 ? `今天 · ${dayLabel(x.v)}` : x.v >= yest0 ? `昨天 · ${dayLabel(x.v)}` : dayLabel(x.v);
+            if (g !== lastG) { html += `<b class="bp-group">${esc(g)}</b>`; lastG = g; }
+            html += `<div class="bp-item" data-u="${esc(x.u)}" role="link" tabindex="0" title="${esc(x.u)}">${ico(x.u, x.t || hostOf(x.u))}<span class="bp-t">${esc(x.t || x.u)}</span><span class="bp-h">${hm(x.v)}${x.c > 1 ? ` · ${x.c} 次` : ''}</span></div>`;
+          }
+          if (shown.length > 500) html += '<p class="bp-status">只显示前 500 条，用搜索框缩小范围。</p>';
+          list.innerHTML = html;
+          list.querySelectorAll('.bp-item').forEach((el) => {
+            el.addEventListener('click', () => window.open((el as HTMLElement).dataset.u, '_blank', 'noreferrer'));
+            el.addEventListener('keydown', (ev) => { if ((ev as KeyboardEvent).key === 'Enter') el.click(); });
+          });
+        };
+        paint();
+        const filter = $('bp-filter') as HTMLInputElement;
+        filter.addEventListener('input', () => { kw = filter.value; paint(); });
+        filter.focus();
       }
 
       $('bm-open').addEventListener('click', () => {
-        bpTitle.textContent = '📑 浏览器书签';
-        bp.hidden = false;
+        bpTitle.textContent = '📑 书签';
+        bp.classList.add('open');
         bpBody.innerHTML = '<p class="bp-status">正在连接扩展……</p>';
         askBridge('bookmarks');
       });
       $('his-open').addEventListener('click', () => {
         bpTitle.textContent = '🕘 历史记录';
-        bp.hidden = false;
+        bp.classList.add('open');
         bpBody.innerHTML = '<p class="bp-status">正在连接扩展……</p>';
         askBridge('history');
       });
@@ -535,14 +579,22 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       padding: 5px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; font-family: inherit;
     }
     .tool-btn:hover { border-color: var(--brand); color: var(--brand); }
-    .bp-back { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 70; }
-    .bp-card {
-      position: fixed; z-index: 71; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: min(600px, 92vw); max-height: min(72dvh, 560px); display: flex; flex-direction: column;
-      background: var(--surface); border: 1px solid var(--line-hover); border-radius: 14px;
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18); overflow: hidden;
+    /* 右侧滑出抽屉（书签 / 历史记录专用竖列） */
+    .bp-back {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 70;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
     }
-    .bp-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
+    .bp-card {
+      position: fixed; z-index: 71; top: 0; right: 0; bottom: 0;
+      width: min(380px, 94vw); display: flex; flex-direction: column;
+      background: var(--surface); border-left: 1px solid var(--line-hover);
+      box-shadow: -18px 0 50px rgba(0, 0, 0, 0.18);
+      transform: translateX(105%); transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+    #bp.open .bp-back { opacity: 1; pointer-events: auto; }
+    #bp.open .bp-card { transform: none; }
+    .bp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
+    .bp-head b { font-size: 15.5px; }
     .bp-x { border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 14px; padding: 2px 6px; font-family: inherit; }
     .bp-x:hover { color: var(--ink); }
     .bp-body { overflow-y: auto; padding: 12px 16px 16px; }
@@ -552,12 +604,30 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); outline: none;
     }
     .bp-filter:focus { border-color: var(--brand); }
-    .bp-group { display: block; color: var(--ink-3); font-size: 12px; margin: 10px 0 4px; }
+    .bp-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+    .bp-chip {
+      border: 1px solid var(--line); background: transparent; color: var(--ink-3);
+      padding: 3px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit;
+    }
+    .bp-chip:hover { border-color: var(--line-hover); color: var(--ink); }
+    .bp-chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+    .bp-group { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; margin: 12px 0 4px; }
     .bp-item {
-      display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 8px;
+      display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 9px;
       text-decoration: none; cursor: pointer; font-size: 13.5px; color: var(--ink);
     }
     .bp-item:hover { background: var(--brand-soft); }
+    .bp-ico {
+      position: relative; width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .bp-ico i {
+      font-style: normal; font-weight: 700; font-size: 12px; width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      background: hsl(var(--h) 60% 90%); color: hsl(var(--h) 55% 32%);
+    }
+    :global(html[data-theme='dark']) .bp-ico i { background: hsl(var(--h) 35% 24%); color: hsl(var(--h) 60% 80%); }
+    .bp-ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .bp-item .bp-t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bp-item .bp-h { color: var(--ink-3); font-size: 11.5px; flex-shrink: 0; }
     .bp-gd { color: var(--ink-2); font-size: 13.5px; line-height: 1.8; margin: 0 0 8px; }
