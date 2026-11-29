@@ -3,7 +3,7 @@
 # 部署在阿里云：/root/baidu-push/it-push.sh，crontab 每天 10 点执行
 # token 存 /root/baidu-push/it-token（不进 git），从百度站长平台「普通收录 → 推送接口」获取
 TOKEN_FILE="${BAIDU_TOKEN_FILE:-/root/baidu-push/it-token}"
-SITEMAP="${BAIDU_SITEMAP:-/var/www/it-tools/sitemap.xml}"
+SITEMAP="${BAIDU_SITEMAP:-/var/www/it-tools/sitemap-0.xml}" # Astro sitemap 集成产物（sitemap.xml 是 law-tools 自造文件，别搞混）
 SITE="${BAIDU_SITE:-https://it.kwoker.com}"
 LOG="${BAIDU_LOG:-/root/baidu-push/it-pushed.log}"
 
