@@ -6,16 +6,24 @@ const title = '摸鱼起始页 · 搜索倒计时毒鸡汤一页搞定 | 码得�
 const description =
   '把码得清设成浏览器起始页：多引擎搜索、摸鱼倒计时、节假日 countdown、毒鸡汤——开工先摸鱼，摸鱼先开工。';
 
-/* 快捷直达：开发者的高频入口，全在新标签页打开 */
+/* 快捷直达：国内外高频入口两行八列，全在新标签页打开 */
 const QUICK_LINKS = [
   { emoji: '🐙', name: 'GitHub', url: 'https://github.com/' },
   { emoji: '🤖', name: 'ChatGPT', url: 'https://chatgpt.com/' },
   { emoji: '🐋', name: 'DeepSeek', url: 'https://chat.deepseek.com/' },
-  { emoji: '📖', name: 'MDN', url: 'https://developer.mozilla.org/zh-CN/' },
-  { emoji: '📦', name: 'npm', url: 'https://www.npmjs.com/' },
   { emoji: '☁️', name: 'Cloudflare', url: 'https://dash.cloudflare.com/' },
   { emoji: '💬', name: 'V2EX', url: 'https://www.v2ex.com/' },
   { emoji: '📺', name: 'B站', url: 'https://www.bilibili.com/' },
+  { emoji: '🔍', name: '百度', url: 'https://www.baidu.com/' },
+  { emoji: '📕', name: '知乎', url: 'https://www.zhihu.com/' },
+  { emoji: '🪙', name: '掘金', url: 'https://juejin.cn/' },
+  { emoji: '📗', name: 'CSDN', url: 'https://www.csdn.net/' },
+  { emoji: '🛍️', name: '淘宝', url: 'https://www.taobao.com/' },
+  { emoji: '🛒', name: '京东', url: 'https://www.jd.com/' },
+  { emoji: '📣', name: '微博', url: 'https://weibo.com/' },
+  { emoji: '🗺️', name: '高德地图', url: 'https://www.amap.com/' },
+  { emoji: '🎵', name: '网易云', url: 'https://music.163.com/' },
+  { emoji: '✉️', name: 'QQ邮箱', url: 'https://mail.qq.com/' },
 ];
 
 /* 法定节假日（只放有把握的公历/春节日期，每年年初人工续一次） */
@@ -38,7 +46,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 };
 ---
 
-<Base title={title} description={description}>
+<Base title={title} description={description} tight>
   <div class="start-wrap">
     <div class="clock-block">
       <div class="clock" id="clock">--:--:--</div>
@@ -61,6 +69,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     <div class="tool-row">
       <button class="tool-btn" id="bm-open" type="button" title="装了「码得清摸鱼起始页」扩展后显示真实书签">📑 浏览器书签</button>
       <button class="tool-btn" id="his-open" type="button" title="装了「码得清摸鱼起始页」扩展后显示真实历史">🕘 历史记录</button>
+      <button class="tool-btn" id="ext-open" type="button" title="下载扩展包：接管新标签页 + 打通书签和历史">⬇️ 起始页扩展</button>
     </div>
 
     <nav class="quick-grid" aria-label="快捷直达">
@@ -82,7 +91,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         <h3>🏖️ 下一个假期</h3>
         <div class="w-big" id="holiday-days">--</div>
         <div class="w-sub" id="holiday-name">假期数据装载中……</div>
-        <div class="w-sub">节假日是老板给的，摸鱼是自己挣的</div>
+        <div id="cal" class="cal" aria-label="本月日历"></div>
       </div>
 
       <div class="widget">
@@ -95,11 +104,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         <canvas id="fw-mini" class="fw-mini" aria-label="迷你烟花，点击画布在指尖发射"></canvas>
         <a class="w-sub" href="/toys/fireworks/" style="display:block">全屏烟花 →</a>
       </div>
-    </div>
-
-    <div class="set-home">
-      <b>设成起始页：</b>浏览器 设置 → 启动/起始页 → 填 <code>https://it.kwoker.com/start/</code>；
-      Chrome 的 <b>Ctrl+T</b> 新标签页要用扩展接管——应用商店搜 <b>Custom New Tab URL</b>，填同款链接。
     </div>
   </div>
 
@@ -214,6 +218,27 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       hName.textContent = `距 ${next.name}（${next.date.slice(5)}）`;
     }
     holiday();
+
+    // ── 本月日历：今天高亮，已知节假日标红（法定调休不在此列，只标 HOLIDAYS 里的日期）──
+    (function renderCal() {
+      const el = document.getElementById('cal');
+      if (!el) return;
+      const now = new Date();
+      const y = now.getFullYear(), m = now.getMonth();
+      const startDow = (new Date(y, m, 1).getDay() + 6) % 7; // 周一=0
+      const days = new Date(y, m + 1, 0).getDate();
+      const hol = new Set(HOLIDAYS.map((h) => h.date));
+      let html = `<div class="cal-title">${y} 年 ${m + 1} 月</div><div class="cal-grid">`;
+      html += ['一', '二', '三', '四', '五', '六', '日'].map((d) => `<span class="cal-w">${d}</span>`).join('');
+      for (let i = 0; i < startDow; i++) html += '<span></span>';
+      for (let d = 1; d <= days; d++) {
+        const dow = new Date(y, m, d).getDay();
+        const iso = `${y}-${p2(m + 1)}-${p2(d)}`;
+        const cls = d === now.getDate() ? ' today' : hol.has(iso) ? ' hol' : dow === 0 || dow === 6 ? ' wk' : '';
+        html += `<span class="cal-d${cls}">${d}</span>`;
+      }
+      el.innerHTML = html + '</div>';
+    })();
 
     // ── 毒鸡汤：按日期轮换打底，可手摇 ──
     const QUOTES = [
@@ -411,22 +436,24 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       }
 
       function paintGuide(extra?: string) {
-        bpTitle.textContent = '📑 还差一步';
         // file:// 直接打开的页面扩展注入不进来，指条明路
         const where = location.protocol === 'file:'
           ? '<p class="bp-gd bp-warn">⚠️ 当前是 <b>file://</b> 直接打开的本地文件——浏览器禁止扩展往 file:// 页面注入脚本，永远连不上。请跑 <code>npm run dev</code> 后访问 <code>http://localhost:4321/start/</code>，或部署后从正式域名访问。</p>'
           : '';
         bpBody.innerHTML = `
           ${where}
-          <p class="bp-gd">浏览器不允许网页直接读书签和历史（安全沙箱，谁都绕不开）。要在这里看到<b>真实数据</b>，装个我们的小扩展（就几个文件，数据不出你的电脑）：</p>
+          <p class="bp-gd">浏览器不允许网页直接读书签和历史（安全沙箱，谁都绕不开），装上我们的小扩展才能看到<b>真实数据</b>——它还会接管新标签页：<b>Ctrl+T</b> 直接进起始页。数据全程留在你电脑里，不上传任何东西。</p>
+          <a class="bp-dl" href="/downloads/moyu-start-ext.zip" download>⬇️ 下载扩展包 moyu-start-ext.zip</a>
           <ol class="bp-steps">
+            <li>下载上面的 zip，解压到任意文件夹</li>
             <li>地址栏输入 <code>chrome://extensions</code>（Edge 输 <code>edge://extensions</code>）</li>
             <li>打开右上角（Edge 在左侧）的<b>开发者模式</b></li>
-            <li>点<b>加载已解压的扩展程序</b>，选本仓库的 <code>extension/</code> 文件夹</li>
+            <li>点<b>加载已解压的扩展程序</b>，选解压出来的文件夹</li>
             <li>刷新起始页，「📑 浏览器书签」「🕘 历史记录」从此是真数据</li>
           </ol>
-          <p class="bp-gd">装好还顺手接管新标签页：<b>Ctrl+T</b> 直接进起始页，仓库 <code>extension/README.md</code> 有详细说明。</p>
+          ${extReady ? '<p class="bp-ok">✅ 已连接扩展——新标签页已是摸鱼起始页，书签/历史随时可看。</p>' : ''}
           ${extra ? `<p class="bp-gd bp-warn">${esc(extra)}</p>` : ''}
+          <p class="bp-gd">以后扩展有更新：重新下载解压覆盖，再到扩展管理页点 ↻。</p>
           <p class="bp-gd">不想装扩展？快捷键兜底：<b>Ctrl+Shift+O</b> 书签管理器 · <b>Ctrl+H</b> 历史记录。</p>`;
       }
 
@@ -444,18 +471,19 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           `<a class="bp-item" href="${esc(x.u!)}" target="_blank" rel="noreferrer" title="${esc(x.u!)}">${ico(x.u!, x.t)}<span class="bp-t">${esc(x.t)}</span><span class="bp-h">${esc(hostOf(x.u!))}</span></a>`;
         const render = () => {
           let budget = 1500; // 巨量书签兜底，超了提示用搜索
-          const walk = (list: BmNode[]): string => {
+          const walk = (list: BmNode[], top: boolean): string => {
             let out = '';
             for (const n of list) {
               if (budget-- <= 0) { out += '<p class="bp-status">书签太多，只渲染前 1500 条，用搜索定位。</p>'; break; }
               if (n.u) out += row(n);
               else if (n.c?.length) {
-                out += `<details class="bp-fd"><summary><span class="bp-chev">▶</span><span class="bp-fn">${esc(n.t)}</span><span class="bp-cnt">${bmCnt(n)}</span></summary><div class="bp-kids">${walk(n.c)}</div></details>`;
+                // 一级分类默认展开（top），二级往下默认收起
+                out += `<details class="bp-fd"${top ? ' open' : ''}><summary><span class="bp-chev">▶</span><span class="bp-fn">${esc(n.t)}</span><span class="bp-cnt">${bmCnt(n)}</span></summary><div class="bp-kids">${walk(n.c, false)}</div></details>`;
               }
             }
             return out;
           };
-          tree.innerHTML = walk(root) || '<p class="bp-status">没有书签，去浏览器书签管理器加几个。</p>';
+          tree.innerHTML = walk(root, true) || '<p class="bp-status">没有书签，去浏览器书签管理器加几个。</p>';
         };
         render();
         const filter = $('bp-filter') as HTMLInputElement;
@@ -521,16 +549,27 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         bpBody.innerHTML = '<p class="bp-status">正在连接扩展……</p>';
         askBridge('history');
       });
+      $('ext-open').addEventListener('click', () => {
+        bpTitle.textContent = '⬇️ 起始页扩展';
+        bp.classList.add('open');
+        paintGuide();
+      });
     }
   </script>
 
   <style>
-    .start-wrap { max-width: 880px; margin: 0 auto; padding: 26px 18px 40px; }
-    .clock-block { text-align: center; margin-bottom: 22px; }
-    .clock { font: 700 56px/1.15 var(--mono); letter-spacing: 2px; color: var(--ink); }
-    .date-line { color: var(--ink-3); margin-top: 6px; font-size: 14.5px; }
-    .search-block { margin-bottom: 20px; }
-    .engine-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    /* 一屏模式：page-tight 锁死视口高度，内容纵向居中、间距随窗口高度压缩 */
+    .start-wrap {
+      height: 100%; max-width: 920px; margin: 0 auto;
+      padding: clamp(8px, 1.5dvh, 20px) 20px clamp(6px, 1.2dvh, 16px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: clamp(8px, 1.6dvh, 20px);
+    }
+    .clock-block { text-align: center; }
+    .clock { font: 700 clamp(34px, 6dvh, 54px)/1.1 var(--mono); letter-spacing: 2px; color: var(--ink); }
+    .date-line { color: var(--ink-3); margin-top: 4px; font-size: 14px; }
+    .search-block { width: 100%; max-width: 640px; }
+    .engine-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .engine {
       border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
       padding: 5px 13px; border-radius: 999px; font-size: 13.5px; cursor: pointer; font-family: inherit;
@@ -539,7 +578,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .engine.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
     .search-bar { display: flex; gap: 8px; }
     .search-bar input {
-      flex: 1; padding: 13px 16px; font-size: 16.5px; font-family: inherit; color: var(--ink);
+      flex: 1; padding: clamp(9px, 1.5dvh, 13px) 16px; font-size: 16px; font-family: inherit; color: var(--ink);
       border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); outline: none;
     }
     .search-bar input:focus { border-color: var(--brand); }
@@ -550,10 +589,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .search-bar button:hover { background: var(--brand-deep); }
     .search-hint { text-align: center; color: var(--ink-3); font-size: 12.5px; margin: 10px 0 0; }
     .search-hint b { color: var(--ink-2); }
-    .quick-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 22px; }
+    .quick-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; width: 100%; max-width: 780px; }
     .quick-grid a {
       display: flex; flex-direction: column; align-items: center; gap: 4px;
-      padding: 10px 4px; background: var(--surface); border: 1px solid var(--line);
+      padding: 8px 4px 7px; background: var(--surface); border: 1px solid var(--line);
       border-radius: 10px; font-size: 12.5px; color: var(--ink-2); text-decoration: none;
     }
     .quick-grid a:hover { border-color: var(--line-hover); color: var(--ink); }
@@ -564,12 +603,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       width: 100%; height: 96px; display: block; border-radius: 10px; cursor: crosshair;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
     }
-    .set-home {
-      margin-top: 22px; text-align: center; color: var(--ink-3); font-size: 13px;
-      background: var(--brand-soft); border: 1px dashed var(--line-hover); border-radius: 10px; padding: 12px 16px;
-    }
-    .set-home code { font-family: var(--mono); font-size: 12.5px; color: var(--brand-deep); }
-    .tool-row { display: flex; justify-content: center; gap: 8px; margin: 0 0 16px; }
+    .cal { margin-top: 8px; }
+    .cal-title { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .cal-grid span { text-align: center; font-size: 11.5px; line-height: 1; padding: 4px 0; border-radius: 6px; }
+    .cal-w { color: var(--ink-3); font-size: 10.5px; }
+    .cal-d.wk { color: var(--ink-3); }
+    .cal-d.hol { color: #e05656; font-weight: 600; }
+    .cal-d.today { background: var(--brand); color: #fff; font-weight: 700; }
+    .tool-row { display: flex; justify-content: center; gap: 8px; margin: 0; }
     .tool-btn {
       border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
       padding: 5px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; font-family: inherit;
@@ -580,9 +622,16 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       .quick-grid { grid-template-columns: repeat(4, 1fr); }
       .start-grid { grid-template-columns: 1fr; }
     }
+    /* 矮窗口兜底：正常一屏放得下，极端矮的窗口才放开滚动 */
+    @media (max-height: 660px) {
+      :global(body.page-tight) { overflow-y: auto; }
+      .start-wrap { justify-content: flex-start; }
+    }
   </style>
 
   <style is:global>
+    /* 一屏模式：锁死视口高度禁止整页滚动（矮窗口兜底在上方 scoped 样式里） */
+    body.page-tight { height: 100dvh; overflow: hidden; }
     /* 书签/历史抽屉：列表内容是运行时 innerHTML 注入的，Astro scoped 样式带
        data-astro-cid 标记匹配不到运行时节点，所以这块必须 is:global（bp- 前缀防撞名） */
     .bp-back {
@@ -609,6 +658,13 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); outline: none;
     }
     .bp-filter:focus { border-color: var(--brand); }
+    .bp-dl {
+      display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 12px;
+      padding: 10px 12px; border-radius: 10px; background: var(--brand); color: #fff;
+      font-weight: 600; text-decoration: none; font-size: 13.5px;
+    }
+    .bp-dl:hover { background: var(--brand-deep); }
+    .bp-ok { color: #1f6f54; font-weight: 600; font-size: 13px; margin: 0 0 8px; }
     .bp-group { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; margin: 12px 0 4px; }
     /* 一行一条：图标锁死 20px，标题一行省略，右侧元信息 */
     .bp-item {

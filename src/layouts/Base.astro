@@ -25,9 +25,11 @@ interface Props {
   description?: string;
   /** 当前导航高亮 */
   nav?: string;
+  /** 紧凑一屏模式：保留页头但隐藏页脚，body 挂 page-tight 类锁死视口高度（摸鱼起始页用） */
+  tight?: boolean;
 }
 
-const { title, description = SITE.description, nav = '' } = Astro.props;
+const { title, description = SITE.description, nav = '', tight = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
@@ -77,13 +79,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
-  <body>
+  <body class={tight ? 'page-tight' : ''}>
     <div id="pbar" aria-hidden="true"></div>
     <Header current={nav} />
     <main class="wrap">
       <slot />
     </main>
-    <Footer />
+    {!tight && <Footer />}
     <button id="to-top" type="button" title="回顶部 · 摸鱼重来" aria-label="回到顶部">🚀</button>
     <script>
       // ── 动效基础设施：无 JS / 减弱动效时全部优雅退化 ──
