@@ -2,51 +2,30 @@
 import Base from '../layouts/Base.astro';
 import { SITE } from '../data/site';
 
-// 构建时读取全部日报（src/data/daily/*.json，由 CI 每日生成）
+// 构建时读取存档，浏览存档无需请求新闻源。
 const files = import.meta.glob('../data/daily/*.json', { eager: true });
 const all = Object.entries(files)
   .map(([path, mod]) => ({ day: path.split('/').pop()!.replace('.json', ''), data: (mod as any).default }))
   .sort((a, b) => (a.day < b.day ? 1 : -1));
 
-// 当前请求的日期（/daily/?d=2026-11-28），非法或缺省回落最新一期
-const requested = Astro.url.searchParams.get('d');
-const current = (requested && all.find((a) => a.day === requested)) || all[0];
-
-// 静态构建时 URL 参数不可知：Astro 会把 ?d= 视为同一路径，历史期通过前端 JS 切换（见下方脚本）
-const title = current
-  ? `AI 日报 ${current.day} · 昨天到今天 AI 圈发生了什么 | ${SITE.name}`
-  : 'AI 日报 | 码得清';
-const description = current
-  ? `每天早上 6 点自动汇总：HN/GitHub/HuggingFace 的 AI 热点与新鲜开源项目。本期收录 ${current.data.items.length} 条。${current.data.quip}`
-  : '每天早上 6 点自动汇总 HN、GitHub、HuggingFace 的 AI 热点与新鲜开源项目，配毒舌结语。';
+const title = `AI 日报存档 | ${SITE.name}`;
+const description = '码得清 AI 日报往期存档。自动更新已停止。';
 ---
 
-<Base title={title} description={description} nav="hot">
+<Base title={title} description={description}>
   <section class="detail-hero">
-    <nav class="crumb"><a href="/">首页</a> / AI 日报</nav>
-    <h1>☕ AI 日报</h1>
-    <p class="sub">
-      每天早上 6 点，GitHub Actions 自动抓取 HN、GitHub 新星、HuggingFace 热门模型，
-      AI 相关的都在这，<b>配一杯咖啡的量</b>。
-    </p>
+    <nav class="crumb"><a href="/">首页</a> / AI 日报存档</nav>
+    <h1>☕ AI 日报存档</h1>
+    <p class="sub">自动更新已停止。按日期查看以往的 AI 热点和开源项目。</p>
   </section>
 
-  {current ? (
-    <div class="calc-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <h2 class="section-label" style="margin:0" id="daily-title">{current.day} · 第 {all.length ? all.indexOf(current) + 1 : 1} 期</h2>
-        <div style="display:flex;gap:8px;align-items:center">
-          <select id="day-picker">
-            {all.map((a) => <option value={a.day} selected={a.day === current.day}>{a.day}</option>)}
-          </select>
-          <a class="btn ghost" style="text-decoration:none" href="/feed.xml">RSS 订阅</a>
-        </div>
-      </div>
-
-      <p class="roast" style="margin-top:14px">🌶️ {current.data.quip}</p>
+  {all.map(({ day, data }, index) => (
+    <details class="calc-panel archive-edition" id={`daily-${day}`} open={index === 0}>
+      <summary>{day} · {data.items.length} 条</summary>
+      <p class="roast" style="margin-top:14px">🌶️ {data.quip}</p>
 
       <div class="daily-list">
-        {current.data.items.map((it: { title: string; url: string; source: string; meta: string; summary: string; zh?: string }) => (
+        {data.items.map((it: { title: string; url: string; source: string; meta: string; summary: string; zh?: string }) => (
           <a class="hot-item" href={it.url} target="_blank" rel="noreferrer">
             <div class="hi-title">
               <span class="tag plain" style="margin-right:8px">{it.source}</span>
@@ -58,66 +37,22 @@ const description = current
           </a>
         ))}
       </div>
-    </div>
-  ) : (
-    <div class="calc-panel">
-      <p>首期日报还在路上——CI 每天北京时间 6 点生成，明天早上来看。</p>
-    </div>
-  )}
-
-  {all.length > 1 && (
-    <section class="prose" style="margin-top:30px">
-      <h2>往期回顾</h2>
-      <div class="daily-archive">
-        {all.slice(0, 14).map((a) => (
-          <a class="daily-pill" href={`/daily/?d=${a.day}`} data-day={a.day}>{a.day.slice(5)} · {a.data.items.length} 条</a>
-        ))}
-      </div>
-    </section>
-  )}
-
-  <section class="prose" style="margin-top:30px">
-    <h2>这份日报是怎么来的</h2>
-    <ul>
-      <li><b>抓取</b>：GitHub Actions 每天北京时间 6 点跑脚本，从 HN（Algolia API）、GitHub（近 7 天 AI 话题新星）、HuggingFace（热门模型）三个源拉数据，AI 关键词过滤 + 去重。</li>
-      <li><b>生成</b>：结果提交进本仓库 <code>src/data/daily/</code>，构建时静态渲染——零后端、零数据库，挂了也只是当天没更新。</li>
-      <li><b>保质期</b>：数据保留 90 天，往期的从「往期回顾」进去看。</li>
-      <li>和 <a href="/hot/">热点雷达</a> 是兄弟关系：雷达是「此刻实况」（打开页面实时抓），日报是「昨天的存档」（可分享、可考古）。</li>
-    </ul>
-  </section>
-
-  <!-- 结构化数据：日报合集 + 条目列表 -->
-  <script type="application/ld+json" set:html={JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: title,
-    description,
-    url: `${SITE.domain}/daily/`,
-    datePublished: current?.day,
-    inLanguage: 'zh-CN',
-    mainEntity: {
-      '@type': 'ItemList',
-      itemListElement: (current?.data.items ?? []).slice(0, 20).map((it: { title: string; url: string }, i: number) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        name: it.title,
-        url: it.url,
-      })),
-    },
-  })} />
+    </details>
+  ))}
 </Base>
 
 <script>
-  // ?d= 切换历史期：静态页无路由参数，前端本地切换（数据全量已内联进 select）
-  const picker = document.getElementById('day-picker') as HTMLSelectElement;
-  picker?.addEventListener('change', () => {
-    location.href = `/daily/?d=${picker.value}`;
-  });
+  const day = new URLSearchParams(location.search).get('d');
+  const edition = day && document.getElementById(`daily-${day}`);
+  if (edition instanceof HTMLDetailsElement) {
+    document.querySelectorAll<HTMLDetailsElement>('.archive-edition').forEach((entry) => {
+      entry.open = entry === edition;
+    });
+  }
 </script>
 
 <style>
+  .archive-edition { margin-bottom: 12px; }
+  .archive-edition summary { cursor: pointer; font-weight: 700; }
   .daily-list { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-  .daily-archive { display: flex; flex-wrap: wrap; gap: 8px; }
-  .daily-pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
-  .daily-pill:hover { border-color: var(--brand); color: var(--brand); }
 </style>

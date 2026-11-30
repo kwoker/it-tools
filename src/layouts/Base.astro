@@ -11,7 +11,7 @@ const CMDK_ITEMS = JSON.stringify([
   ...[
     ['首页', '/'], ['分类', '/categories/'], ['搜索', '/search/'], ['玩具箱', '/toys/'],
     ['全屏烟花', '/toys/fireworks/'], ['老板键（按 B）', '#boss'],
-    ['热榜', '/hot/'], ['AI 日报', '/daily/'], ['博客', '/blog/'], ['更新日志', '/changelog/'], ['关于', '/about/'], ['联系我', '/contact/'],
+    ['起始页', '/start/'], ['博客', '/blog/'], ['更新日志', '/changelog/'], ['关于', '/about/'], ['联系我', '/contact/'],
     ['AI 价格计算器', '/tools/ai-price/'], ['工具 VS 对比卡', '/vs/'], ['显卡选模型', '/tools/llm-vram/'],
       ['Prompt 灵感库', '/prompts/'], ['模型价格表', '/tools/model-prices/'],
       ['模型投票墙', '/vote/'], ['今天用哪个模型', '/model-picker/'], ['AI 工具依赖图谱', '/tools/graph/'],
@@ -57,16 +57,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="canonical" href={canonical} />
     <meta name="baidu-site-verification" content="codeva-Nwh1OC2rdG" />
     <meta name="google-site-verification" content="8FDpSsIdxLYFhK2MSXIS0W-P-j9GtFTX9UlIxIab3t4" />
-    <!-- 百度统计（tongji.baidu.com，it.kwoker.com） -->
-    <script is:inline>
-      var _hmt = _hmt || [];
-      (function () {
-        var hm = document.createElement('script');
-        hm.src = 'https://hm.baidu.com/hm.js?eeae5d9629612629314c66ac7470a8e8';
-        var s = document.getElementsByTagName('script')[0];
-        s.parentNode.insertBefore(hm, s);
-      })();
-    </script>
     <link rel="alternate" type="application/rss+xml" title="码得清博客" href="/feed.xml" />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={title} />

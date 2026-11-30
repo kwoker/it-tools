@@ -46,32 +46,43 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
       <div class="st"><b class="cnt">{posts.length}</b><span>实测文章</span></div>
       <div class="st"><b class="cnt">8</b><span>摸鱼玩具</span></div>
     </div>
-    <div class="hero-counter-wrap" id="busuanzi_container_site_uv" style="display:none">
+    <div class="hero-counter-wrap">
       <div class="hero-counter">
         <span class="c-dot" aria-hidden="true"></span>
-        <span>累计访客 <b id="busuanzi_value_site_uv">–</b></span>
-        <span class="c-sep">·</span>
-        <span id="busuanzi_container_site_pv" style="display:none">累计访问 <b id="busuanzi_value_site_pv">–</b> 次</span>
+        <span>累计访客 <b id="hero-counter-uv">–</b></span>
+        <span>累计访问 <b id="hero-counter-pv">–</b> 次</span>
       </div>
     </div>
-    <script is:inline async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+    <div hidden>
+      <span id="busuanzi_container_site_uv"><span id="busuanzi_value_site_uv"></span></span>
+      <span id="busuanzi_container_site_pv"><span id="busuanzi_value_site_pv"></span></span>
+    </div>
     <script is:inline>
-      // 不蒜子数字千分位格式化：数据注入后轮询格式化，约 8s 未到数则保持隐藏（脚本自带失败兜底）
       (function () {
-        var n = 0;
-        var t = setInterval(function () {
-          var uv = document.getElementById('busuanzi_value_site_uv');
-          var pv = document.getElementById('busuanzi_value_site_pv');
-          if (uv && /^\d+$/.test(uv.textContent)) {
-            uv.textContent = Number(uv.textContent).toLocaleString('en-US');
-            if (pv && /^\d+$/.test(pv.textContent)) pv.textContent = Number(pv.textContent).toLocaleString('en-US');
-            clearInterval(t);
-          } else if (++n > 25) clearInterval(t);
-        }, 300);
+        var cacheKey = 'mqdq-home-counter:' + location.host;
+        var counts = {};
+        try { counts = JSON.parse(localStorage.getItem(cacheKey)) || {}; } catch {}
+        var formatter = new Intl.NumberFormat('en-US');
+        ['uv', 'pv'].forEach(function (type) {
+          var raw = document.getElementById('busuanzi_value_site_' + type);
+          var label = document.getElementById('hero-counter-' + type);
+          function render(value) {
+            if (Number.isSafeInteger(value) && value >= 0) label.textContent = formatter.format(value);
+          }
+          render(counts[type]);
+          new MutationObserver(function () {
+            var value = raw.textContent.trim();
+            if (!/^\d+$/.test(value)) return;
+            counts[type] = Number(value);
+            render(counts[type]);
+            try { localStorage.setItem(cacheKey, JSON.stringify(counts)); } catch {}
+          }).observe(raw, { childList: true, characterData: true, subtree: true });
+        });
       })();
     </script>
+    <script is:inline async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
     <p style="margin:20px 0 0">
-      <a class="visit-btn" id="lucky" href="#">🎲 手气不错 · 随机去一个工具</a>
+      <a class="visit-btn" href="/start/">🧭 打开码得清起始页 →</a>
     </p>
     <p class="daily-tip">💡 今日一技 <code id="tip-cmd"></code> <span id="tip-desc"></span></p>
       </div>
@@ -79,7 +90,6 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
         <img class="hero-brand" src="/logo-hero.webp" alt="" width="320" height="320" />
       </div>
     </div>
-    <script type="application/json" id="all-slugs" set:html={JSON.stringify(TOOLS.map((t) => t.slug))} />
     <script>
       // 今日一技：按本地日期轮换，每天一条真实实用的技巧
       const TIPS: { c: string; d: string }[] = [
@@ -196,11 +206,6 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
         <p class="w-quote" id="quote">「」</p>
       </div>
 
-      <div class="widget mini-hot" id="hn-widget" style="display:none">
-        <h3>🔥 Hacker News <span style="font-weight:400">实时</span></h3>
-        <div id="hn-list"></div>
-        <a class="w-sub" href="/hot/" style="display:block">查看完整热榜 →</a>
-      </div>
       </div>
     </aside>
   </div>
@@ -228,10 +233,9 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
       <p>输入每月 token 用量，一键对比各家大模型 API 的月成本，帮你选最省钱的那个。</p>
       <div class="tags"><span class="tag">免费</span><span class="tag">本地计算</span></div>
     </a>
-    <a class="card" href="/hot/">
-      <h3>📡 码农热点雷达</h3>
-      <p>Hacker News、GitHub 新星、V2EX 热帖，打开页面实时抓取，一屏看完。</p>
-      <div class="tags"><span class="tag">实时</span><span class="tag plain">摸鱼资讯</span></div>
+    <a class="card" href="/start/">
+      <h3>🧭 码得清起始页</h3>
+      <p>把搜索、常用网站、待办和便签放在一页，也可以设成浏览器新标签页。</p>
     </a>
     <a class="card" href="/vs/">
       <h3>⚔️ 工具 VS 对比卡</h3>
@@ -290,36 +294,6 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
 
 <script>
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // ── 手气不错：随机跳一个收录详情页 ──
-  const lucky = document.getElementById('lucky');
-  const slugsEl = document.getElementById('all-slugs');
-  if (lucky && slugsEl) {
-    const slugs = JSON.parse(slugsEl.textContent || '[]');
-    lucky.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (!slugs.length) return;
-      const s = slugs[Math.floor(Math.random() * slugs.length)];
-      lucky.textContent = `🎰 抽中了 ${s}，正在传送…`;
-      setTimeout(() => { location.href = `/tool/${s}/`; }, 420);
-    });
-  }
-
-  // ── 首屏数字滚动（无 JS / 减弱动效时直接显示最终值，HTML 里已是终值） ──
-  if (!reduced) {
-    document.querySelectorAll<HTMLElement>('.stats .cnt').forEach((el) => {
-      const target = parseInt(el.textContent || '0', 10);
-      if (!target) return;
-      const t0 = performance.now();
-      const DUR = 900;
-      (function step(t: number) {
-        const p = Math.min(1, (t - t0) / DUR);
-        const eased = 1 - Math.pow(1 - p, 3);
-        el.textContent = String(Math.round(target * eased));
-        if (p < 1) requestAnimationFrame(step);
-      })(t0);
-    });
-  }
 
   // ── Hero 矩阵雨：深浅色同款绿雨+金点缀，日间只是背景换亮色 ──
   const canvas = document.getElementById('hero-rain') as HTMLCanvasElement | null;
@@ -537,30 +511,4 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
   nextQuote();
   document.getElementById('quote-next')?.addEventListener('click', nextQuote);
 
-  // ── 迷你热榜：Hacker News（客户端实时拉取） ──
-  async function loadHN() {
-    const widget = document.getElementById('hn-widget');
-    const list = document.getElementById('hn-list');
-    if (!widget || !list) return;
-    try {
-      const ids: number[] = await (await fetch('https://hacker-news.firebaseio.com/v0/topstories.json')).json();
-      const top = ids.slice(0, 6);
-      const items = await Promise.all(
-        top.map((id) => fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then((r) => r.json()))
-      );
-      list.innerHTML = items
-        .filter(Boolean)
-        .map((it: any) => {
-          const host = it.url ? new URL(it.url).hostname.replace('www.', '') : 'news.ycombinator.com';
-          return `<a href="${it.url || 'https://news.ycombinator.com/item?id=' + it.id}" target="_blank" rel="noreferrer">
-            <span class="mh-score">▲${it.score ?? 0}</span>${esc(it.title || '')}<br>
-            <span style="color:var(--ink-3);font-size:11.5px">${host}</span></a>`;
-        })
-        .join('');
-      widget.style.display = '';
-    } catch {
-      /* 网络不可用就安静地不显示 */
-    }
-  }
-  loadHN();
 </script>

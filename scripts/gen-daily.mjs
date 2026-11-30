@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
  * AI 日报数据生成：抓取 HN + GitHub + HuggingFace，汇总成当日日报 JSON。
- * 由 GitHub Actions 每天北京时间 6 点（UTC 22 点）运行，结果提交进仓库，
- * Astro 构建时读取 src/data/daily/ 目录静态渲染，零后端。
+ * 仅供手动运行。Astro 构建时读取 src/data/daily/ 目录生成静态存档。
  *
  * 用法：node scripts/gen-daily.mjs [--local]
  *   --local  本地试跑：不写文件，只打印结果

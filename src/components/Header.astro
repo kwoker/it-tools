@@ -22,9 +22,7 @@ const TOOL_ITEMS = [
 /* 低频但值得存在的页面：更多下拉（内容在前，站务收尾） */
 const MORE_ITEMS = [
   { href: '/toys/', emoji: '🧸', name: '玩具箱', desc: '解压小玩具 · 七件套' },
-  { href: '/start/', emoji: '🧭', name: '起始页', desc: '搜索+热榜+待办，设成浏览器主页' },
-  { href: '/hot/', emoji: '🔥', name: '热榜', desc: '中文热榜 + HN/GitHub 自动翻译' },
-  { href: '/daily/', emoji: '📰', name: 'AI 日报', desc: '每天几分钟 AI 大事' },
+  { href: '/start/', emoji: '🧭', name: '起始页', desc: '搜索、快捷直达和待办，设成浏览器主页' },
   { href: '/changelog/', emoji: '📜', name: '更新日志', desc: '全站功能一览 + 更新记录' },
   { href: '/about/', emoji: '👋', name: '关于', desc: '收录标准与免责声明' },
 ];
@@ -33,7 +31,7 @@ const MORE_ITEMS = [
 const GROUP_OF: Record<string, string> = {
   categories: 'categories',
   tools: 'tools',
-  toys: 'more', start: 'more', hot: 'more', daily: 'more', changelog: 'more', about: 'more', contact: 'more',
+  toys: 'more', start: 'more', daily: 'more', changelog: 'more', about: 'more', contact: 'more',
 };
 const activeGroup = GROUP_OF[current] ?? '';
 ---
@@ -116,9 +114,7 @@ const activeGroup = GROUP_OF[current] ?? '';
       <a href="/blog/">📝 博客</a>
       <a href="/categories/">📚 全部分类</a>
       <a href="/toys/">🧸 玩具箱</a>
-      <a href="/start/">🐟 起始页</a>
-      <a href="/hot/">🔥 热榜雷达</a>
-      <a href="/daily/">📰 AI 日报</a>
+      <a href="/start/">🧭 起始页</a>
       <a href="/changelog/">📜 更新日志</a>
       <a href="/about/">👋 关于本站</a>
     </nav>

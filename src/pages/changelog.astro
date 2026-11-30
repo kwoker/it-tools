@@ -5,7 +5,7 @@ import { TOOLS } from '../data/tools';
 import { CATEGORIES } from '../data/categories';
 
 const title = `更新日志 · 全站功能一览与更新记录 | ${SITE.name}`;
-const description = `${SITE.name} 更新日志：工具导航、自研工具、玩具箱、热点雷达、AI 日报……全站功能一览，每一波更新了什么都在这。`;
+const description = `${SITE.name} 更新日志：工具导航、自研工具、玩具箱、起始页……全站功能一览，每一波更新了什么都在这。`;
 ---
 <Base title={title} description={description} nav="changelog">
   <section class="detail-hero">
@@ -20,7 +20,7 @@ const description = `${SITE.name} 更新日志：工具导航、自研工具、�
       <li><b>工具导航</b>：{CATEGORIES.length} 个分类 · {TOOLS.length} 个收录工具，每条都有「选得清」详情页——是什么 / 解决什么 / 适合谁 / 同类对比 / 🌶️ 毒舌点评。支持 <span class="kbd">Ctrl K</span> 命令面板直达、分类页锚点跳转、站内搜索。</li>
       <li><b>自研工具 8 件</b>：AI API 价格对比器、模型价格表、显卡选模型、工具 VS 对比卡、模型投票墙、今天用哪个模型、AI 工具依赖图谱、Prompt 灵感库——全部浏览器本地计算，零后端。</li>
       <li><b>玩具箱</b>：玄学命名生成器、摆烂 commit 生成器、码农精神状态自测、摸鱼账本、黑话翻译器、Bug 报告翻译器、全屏烟花七件套；外加<b>全站老板键</b>（顶栏 🕶️ 或按 <span class="kbd">B</span>，0.1 秒切换正经工作屏）和页脚藏着的魂斗罗彩蛋。</li>
-      <li><b>资讯区</b>：<a href="/hot/">码农热点雷达</a>五榜合一（掘金 / IT之家 / Hacker News / GitHub 新星 / V2EX），英文内容自动翻译成中文；<a href="/daily/">AI 日报</a>每天早上 6 点自动抓取 HN、GitHub、HuggingFace 的 AI 动态，配毒舌结语。</li>
+      <li><b>起始页</b>：<a href="/start/">码得清起始页</a>集合搜索、快捷直达、待办和便签，也可设为浏览器新标签页。</li>
       <li><b>阅读区</b>：<a href="/blog/">博客</a>实测与选型长文，<a href="/feed.xml">RSS</a> 全量订阅。</li>
       <li><b>站务</b>：夜间模式（圆形扩散切换）、PWA 可安装、死链每周自动巡检、收录取证公开可查。</li>
     </ul>
@@ -28,6 +28,10 @@ const description = `${SITE.name} 更新日志：工具导航、自研工具、�
 
   <section class="prose">
     <h2>更新记录</h2>
+    <h3>起始页入口与资讯调整</h3>
+    <ul>
+      <li>首页增加起始页入口，停止实时热榜和 AI 日报的自动抓取。<a href="/daily/">往期日报</a>继续开放。</li>
+    </ul>
 
     <h3>2026-11-28 · 内容大填充</h3>
     <ul>

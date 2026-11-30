@@ -14,7 +14,7 @@ export type Todo = {
 
 export type Quick = { emoji: string; name: string; url: string };
 
-export type WidgetId = 'clock' | 'weather' | 'note' | 'todo' | 'hot' | 'tools' | 'fireworks';
+export type WidgetId = 'clock' | 'weather' | 'note' | 'todo' | 'tools' | 'fireworks';
 export type WidgetCfg = { id: WidgetId; on: boolean };
 
 export type Wallpaper = {
@@ -45,7 +45,6 @@ export const WIDGET_META: { id: WidgetId; name: string; icon: string }[] = [
   { id: 'weather', name: '天气', icon: '🌤' },
   { id: 'note', name: '便签', icon: '📌' },
   { id: 'todo', name: '今日待办', icon: '✅' },
-  { id: 'hot', name: '热榜', icon: '🔥' },
   { id: 'tools', name: '开发小工具', icon: '🧰' },
   { id: 'fireworks', name: '烟花', icon: '🎆' },
 ];
