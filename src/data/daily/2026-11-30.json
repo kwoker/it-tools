@@ -1,0 +1,73 @@
+{
+  "day": "2026-11-30",
+  "generatedAt": "2026-11-30T11:28:06.171Z",
+  "quip": "各家都在卷 Agent，你的 Bug 也在卷你。",
+  "items": [
+    {
+      "title": "Crowdsourcing AI Agents to Solve P Equals NP",
+      "url": "https://pequalnp.com/pnp",
+      "source": "HN",
+      "meta": "▲92 · 87评",
+      "summary": "",
+      "zh": "众包人工智能代理来解决 P 等于 NP"
+    },
+    {
+      "title": "Character.ai Bankruptcy Auctions 21M Users' Private Conversations",
+      "url": "https://www.chosun.com/english/industry-en/2026/11/27/C4UJBF7FORHGNAJTE4G27BS7JQ/",
+      "source": "HN",
+      "meta": "▲74 · 18评",
+      "summary": "",
+      "zh": "Character.ai Bankruptcy Auctions 21M Users' Private Conversations"
+    },
+    {
+      "title": "If AI takes every job who will buy things?",
+      "url": "https://coryalthoff.com/essays/if-ai-takes-every-job-who-will-buy-things",
+      "source": "HN",
+      "meta": "▲67 · 183评",
+      "summary": "",
+      "zh": "如果人工智能取代了所有工作谁会买东西？"
+    },
+    {
+      "title": "thebodytheory01-commits/final-round-ai-desktop ⭐211",
+      "url": "https://github.com/thebodytheory01-commits/final-round-ai-desktop",
+      "source": "GitHub",
+      "meta": "⭐211 · HTML",
+      "summary": "Final Round AI Desktop: Real-Time Interview Coaching, Speech Transcription, and Response Suggestions"
+    },
+    {
+      "title": "AI模型发布：thinkingmachines/Inkling-2-Mini——图像-文本-文本",
+      "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+      "source": "HF",
+      "meta": "thinkingmachines/Inkling-2-Mini · ⬇️211,843 · ❤️6783",
+      "summary": "image-text-to-text"
+    },
+    {
+      "title": "AI model release: prism-ml/Ternary-Bonsai-2.5-27B-GGUF — text-generation · 基座 Qwen/Qwen3.8-27B · 基座 quantized:Qwen/Qwen3.8-27B",
+      "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+      "source": "HF",
+      "meta": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF · ⬇️554,366 · ❤️878",
+      "summary": "text-generation · 基座 Qwen/Qwen3.8-27B · 基座 quantized:Qwen/Qwen3.8-27B"
+    },
+    {
+      "title": "AI模型发布：unsloth/Inkling-2-Mini-GGUF — 图像文本转文本 · 基座thinkingmachines/Inkling-2-Mini · 基座量化：thinkingmachines/Inkling-2-Mini",
+      "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
+      "source": "HF",
+      "meta": "unsloth/Inkling-2-Mini-GGUF · ⬇️3,926,671 · ❤️1756",
+      "summary": "image-text-to-text · 基座 thinkingmachines/Inkling-2-Mini · 基座 quantized:thinkingmachines/Inkling-2-Mini"
+    },
+    {
+      "title": "AI model release: SulphurAI/Sulphur-3 —  · 基座 MiniMaxAI/MiniMax-H3 · 基座 finetune:MiniMaxAI/MiniMax-H3",
+      "url": "https://huggingface.co/SulphurAI/Sulphur-3",
+      "source": "HF",
+      "meta": "SulphurAI/Sulphur-3 · ⬇️888,085 · ❤️1523",
+      "summary": " · 基座 MiniMaxAI/MiniMax-H3 · 基座 finetune:MiniMaxAI/MiniMax-H3"
+    },
+    {
+      "title": "AI 模型发布：Lightricks/LTX-2.5 — 图像到视频",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5",
+      "source": "HF",
+      "meta": "Lightricks/LTX-2.5 · ⬇️3,063,511 · ❤️13985",
+      "summary": "image-to-video"
+    }
+  ]
+}
