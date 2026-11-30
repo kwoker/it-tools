@@ -42,7 +42,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 <Base title={title} description={description} tight>
   <div class="wp-layer" id="wp-layer" aria-hidden="true"></div>
 
-  <div class="start-wrap">
+  <div class="start-wrap" id="start-wrap">
     <div class="start-actions">
       <button class="sa-btn" id="sync-dot" type="button" data-state="off" title="跨设备同步" aria-label="跨设备同步">☁️</button>
       <button class="sa-btn" id="cfg-open" type="button" title="自定义起始页" aria-label="自定义起始页">⚙️</button>
@@ -87,16 +87,22 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       </button>
     </div>
 
-    <div class="quick-block">
-      <nav class="quick-grid" id="quick-grid" aria-label="快捷直达">
-        {QUICK_LINKS.map((q) => (
-          <div class="q-item">
+    <div class="quick-block" id="quick-block">
+      <nav class="quick-grid" id="quick-grid" aria-label="快捷直达"
+        style={`--quick-columns: ${Math.ceil((QUICK_LINKS.length + 1) / 2)}`}>
+        {QUICK_LINKS.map((q, i) => (
+          <div class="q-item" data-q={i}>
             <a href={q.url} target="_blank" rel="noreferrer" title={q.name}>
               <span class="q-ico">{q.emoji}</span><span class="q-name">{q.name}</span>
             </a>
           </div>
         ))}
+        <button class="q-add" id="q-add" type="button" title="添加快捷直达">
+          <span class="q-ico">＋</span><span class="q-name">添加</span>
+        </button>
       </nav>
+      <input class="quick-scrollbar" id="quick-scrollbar" type="range" min="0" max="0" value="0"
+        aria-label="横向滚动快捷直达" aria-controls="quick-grid" hidden />
       <div class="quick-hint" id="quick-hint" hidden></div>
     </div>
 
@@ -163,7 +169,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         <div class="dev-grid">
           {DEV_TOOLS.map((d) => (
             <a href={d.url} target="_blank" rel="noreferrer" title={d.name}>
-              <span class="dev-ico">{d.emoji}</span><span>{d.name}</span>
+              <span class="dev-ico">{d.emoji}</span><span class="dev-name">{d.name}</span>
             </a>
           ))}
         </div>
@@ -182,11 +188,17 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   <!-- 防闪屏：首帧前把壁纸/组件顺序/自定义快捷直达/引擎选中态先铺好，模块脚本稍后幂等接管 -->
   <script is:inline>
     (function () {
+      var quickGrid = document.getElementById('quick-grid');
+      var scrollbar = document.getElementById('quick-scrollbar');
+      var startWrap = document.getElementById('start-wrap');
+      var n = new Date(), p2 = function (x) { return String(x).length < 2 ? '0' + x : '' + x; };
+      var WK = ['日', '一', '二', '三', '四', '五', '六'];
+      var ck = document.getElementById('clock');
+      if (ck) ck.textContent = p2(n.getHours()) + ':' + p2(n.getMinutes()) + ':' + p2(n.getSeconds());
+      var dl = document.getElementById('date-line');
+      if (dl) dl.textContent = n.getFullYear() + ' 年 ' + (n.getMonth() + 1) + ' 月 ' + n.getDate() + ' 日 · 星期' + WK[n.getDay()];
       try {
-        var raw = localStorage.getItem('mqdq-start-v2');
-        if (!raw) return;
-        var d = JSON.parse(raw);
-        if (!d || typeof d !== 'object') return;
+        var d = JSON.parse(localStorage.getItem('mqdq-start-v2') || '{}') || {};
         var e = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
         var de = document.documentElement;
         var wp = d.wallpaper || {};
@@ -196,12 +208,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           de.style.setProperty('--wp-overlay', String(wp.overlay || 0));
           de.classList.add('has-wp-boot');
         }
-        var n = new Date(), p2 = function (x) { return String(x).length < 2 ? '0' + x : '' + x; };
-        var WK = ['日', '一', '二', '三', '四', '五', '六'];
-        var ck = document.getElementById('clock');
-        if (ck) ck.textContent = p2(n.getHours()) + ':' + p2(n.getMinutes()) + ':' + p2(n.getSeconds());
-        var dl = document.getElementById('date-line');
-        if (dl) dl.textContent = n.getFullYear() + ' 年 ' + (n.getMonth() + 1) + ' 月 ' + n.getDate() + ' 日 · 星期' + WK[n.getDay()];
         if (Array.isArray(d.widgets)) {
           var grid = document.getElementById('start-grid');
           if (grid) d.widgets.forEach(function (w, i) {
@@ -212,11 +218,19 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
             el.style.display = w.on === false ? 'none' : '';
           });
         }
-        if (d.quickCustom && Array.isArray(d.quick) && d.quick.length) {
-          var qg = document.getElementById('quick-grid');
-          if (qg) qg.innerHTML = d.quick.map(function (q, i) {
-            return '<div class="q-item" data-q="' + i + '" draggable="false"><a href="' + e(q.url) + '" target="_blank" rel="noreferrer" title="' + e(q.name) + '"><span class="q-ico">' + e(q.emoji || '🔗') + '</span><span class="q-name">' + e(q.name) + '</span></a></div>';
-          }).join('');
+        if (d.quickCustom && Array.isArray(d.quick)) {
+          var links = d.quick.filter(function (q) {
+            return q && typeof q.name === 'string' && typeof q.url === 'string' && /^(https?:\/\/|\/)/i.test(q.url.trim());
+          }).slice(0, 60);
+          if (links.length) {
+            var add = document.getElementById('q-add');
+            quickGrid.innerHTML = links.map(function (q, i) {
+              var name = e(q.name.slice(0, 30).trim());
+              var emoji = typeof q.emoji === 'string' ? q.emoji.slice(0, 8) : '';
+              return '<div class="q-item" data-q="' + i + '"><a href="' + e(q.url.slice(0, 500).trim()) + '" target="_blank" rel="noreferrer" title="' + name + '"><span class="q-ico">' + e(emoji || '🔗') + '</span><span class="q-name">' + name + '</span></a></div>';
+            }).join('');
+            quickGrid.append(add);
+          }
         }
         if (d.engine) {
           var row = document.getElementById('engine-row');
@@ -233,6 +247,60 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           }
         } catch (e2) { /* 忽略 */ }
       } catch (err) { /* 坏数据不拦路 */ }
+
+      // 首帧和后续更新使用同一套列数、滚动条和缩放逻辑。
+      function syncQuickScrollbar() {
+        quickGrid.style.setProperty('--quick-columns', Math.max(1, Math.ceil(quickGrid.children.length / 2)));
+        var visible = quickGrid.clientWidth;
+        var total = quickGrid.scrollWidth;
+        var max = total - visible;
+        scrollbar.hidden = max <= 0;
+        if (max <= 0) return;
+        scrollbar.max = String(max);
+        scrollbar.value = String(quickGrid.scrollLeft);
+        scrollbar.style.setProperty('--quick-thumb-width', visible / total * 100 + '%');
+      }
+      quickGrid.classList.add('has-scrollbar');
+      quickGrid.addEventListener('quickchange', syncQuickScrollbar);
+      scrollbar.addEventListener('input', function () { quickGrid.scrollLeft = scrollbar.valueAsNumber; });
+      quickGrid.addEventListener('scroll', function () { scrollbar.value = String(quickGrid.scrollLeft); }, { passive: true });
+      window.addEventListener('resize', syncQuickScrollbar);
+      syncQuickScrollbar();
+
+      var lastScale = 1;
+      var fitFrame = 0;
+      function fitStartPage() {
+        fitFrame = 0;
+        startWrap.style.transform = '';
+        startWrap.style.height = '';
+        // 从顶部测量可避免漏算居中时向上溢出的部分。
+        startWrap.style.justifyContent = 'flex-start';
+        var rect = startWrap.getBoundingClientRect();
+        var availableHeight = document.documentElement.clientHeight - rect.top;
+        var scale = Math.min(1, availableHeight / Math.max(1, startWrap.scrollHeight), rect.width / Math.max(1, startWrap.scrollWidth));
+        if (!Number.isFinite(scale) || scale <= 0 || scale > .999) scale = 1;
+        if (scale < 1) {
+          startWrap.style.height = Math.round(availableHeight) + 'px';
+          startWrap.style.transformOrigin = 'top center';
+          startWrap.style.transform = 'scale(' + scale + ')';
+        } else {
+          startWrap.style.justifyContent = '';
+        }
+        if (Math.abs(scale - lastScale) > .002) {
+          lastScale = scale;
+          window.dispatchEvent(new Event('start:layout'));
+        }
+      }
+      function scheduleFit() {
+        if (!fitFrame) fitFrame = requestAnimationFrame(fitStartPage);
+      }
+      window.addEventListener('resize', scheduleFit, { passive: true });
+      if ('ResizeObserver' in window) {
+        var observer = new ResizeObserver(scheduleFit);
+        Array.from(startWrap.children).forEach(function (el) { observer.observe(el); });
+      }
+      fitStartPage();
+      document.getElementById('sinput').focus({ preventScroll: true });
     })();
   </script>
 
@@ -330,16 +398,16 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 
   <!-- 添加快捷直达 -->
   <div id="qe" class="qe" hidden>
-    <div class="qe-card" role="dialog" aria-modal="true" aria-label="添加快捷直达">
+    <form class="qe-card" id="qe-form" role="dialog" aria-modal="true" aria-labelledby="qe-title">
       <h4 id="qe-title">添加快捷直达</h4>
-      <input class="cfg-input" id="qe-name" placeholder="名称，如 掘金" maxlength="30" />
-      <input class="cfg-input" id="qe-url" placeholder="网址，如 juejin.cn" autocomplete="off" />
-      <input class="cfg-input" id="qe-emoji" placeholder="图标 emoji（可不填）" maxlength="4" />
+      <input class="cfg-input" id="qe-name" aria-label="名称" placeholder="名称，如 掘金" maxlength="30" />
+      <input class="cfg-input" id="qe-url" aria-label="网址" placeholder="网址，如 juejin.cn" autocomplete="off" />
+      <input class="cfg-input" id="qe-emoji" aria-label="表情图标（可不填）" placeholder="图标 emoji（默认 🔗）" maxlength="8" />
       <div class="cfg-row end">
         <button class="cfg-btn" id="qe-cancel" type="button">取消</button>
-        <button class="cfg-btn primary" id="qe-save" type="button">添加</button>
+        <button class="cfg-btn primary" id="qe-save" type="submit">添加</button>
       </div>
-    </div>
+    </form>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -607,8 +675,24 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     paintHoliday();
 
     /* ═══════════ 快捷直达 ═══════════ */
+    const quickBlock = $('quick-block');
     const quickGrid = $('quick-grid');
     let quickEdit = false;
+
+    quickBlock.addEventListener('wheel', (ev) => {
+      // 保留系统缩放、Shift + 滚轮和触控板原生横滑。
+      if (!ev.cancelable || ev.ctrlKey || ev.shiftKey) return;
+      const { deltaMode, deltaX, deltaY } = ev;
+      if (Math.abs(deltaX) >= Math.abs(deltaY)) return;
+      const max = quickGrid.scrollWidth - quickGrid.clientWidth;
+      const left = quickGrid.scrollLeft;
+      if (max <= 0 || (deltaY < 0 && left <= 0) || (deltaY > 0 && left >= max)) return;
+
+      const unit = deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : deltaMode === WheelEvent.DOM_DELTA_PAGE ? quickGrid.clientWidth : 1;
+      quickGrid.scrollLeft = left + deltaY * unit;
+      if (quickGrid.scrollLeft !== left) ev.preventDefault();
+    }, { passive: false });
 
     function ensureQuickCustom(): Quick[] {
       if (!data.quickCustom) {
@@ -621,7 +705,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     function renderQuick() {
       const list = quickOf(data);
       quickGrid.innerHTML = list.map((q, i) => `
-        <div class="q-item${quickEdit ? ' edit' : ''}" data-q="${i}" draggable="${quickEdit}">
+        <div class="q-item${quickEdit ? ' edit' : ''}" data-q="${i}">
           <a href="${esc(q.url)}" target="_blank" rel="noreferrer" title="${esc(q.name)}">
             <span class="q-ico">${esc(q.emoji || '🔗')}</span><span class="q-name">${esc(q.name)}</span>
           </a>
@@ -631,6 +715,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         '<button class="q-add" id="q-add" type="button" title="添加快捷直达"><span class="q-ico">＋</span><span class="q-name">添加</span></button>';
       // quick-hint 仅用于占位/可扩展，当前不展示以避免编辑态切换造成布局抖动
       $('quick-hint').hidden = true;
+      quickGrid.dispatchEvent(new Event('quickchange'));
     }
 
     quickGrid.addEventListener('click', (ev) => {
@@ -658,158 +743,115 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       if (t.closest('a')) ev.preventDefault(); // 编辑模式不跳转
     });
 
-    /* ═══ 指针拖拽：跟手 + FLIP 动画实时看到其他磁贴让位 ═══
-       不用 HTML5 drag 事件：那种浏览器自绘影子图、drop 目标判定粗，容易换错位 */
+    /* 拖拽按每行从左到右的顺序插入。命中测试只读网格位置，避开让位动画。 */
     let dnd: {
-      origin: number;         // 拖拽开始前的原始下标（冻结，不随中途变化）
-      from: number;            // 当前在 DOM 顺序里的下标（中途变化，用于实时交换）
-      el: HTMLElement;         // 被拖磁贴
-      ghost: HTMLElement;      // 跟手的浮动副本
-      offsetX: number; offsetY: number;
-      lastTo: number;          // 当前落点下标
-      tiles: HTMLElement[];    // 其余磁贴（含 ＋）
-      rects: Map<HTMLElement, { x: number; y: number }>;
+      pointerId: number;
+      origin: number;
+      index: number;
+      item: HTMLElement;
+      ghost: HTMLElement;
+      offsetX: number;
+      offsetY: number;
+      animations: Animation[];
     } | null = null;
+    const reduceQuickMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-    function tileRects(): { tiles: HTMLElement[]; rects: Map<HTMLElement, { x: number; y: number }> } {
-      const tiles = Array.from(quickGrid.querySelectorAll<HTMLElement>('.q-item:not(.dragging)'));
-      const rects = new Map<HTMLElement, { x: number; y: number }>();
-      for (const t of tiles) {
-        const r = t.getBoundingClientRect();
-        rects.set(t, { x: r.x, y: r.y });
+    function moveQuickDrag(ev: PointerEvent) {
+      const drag = dnd;
+      if (!drag || ev.pointerId !== drag.pointerId) return;
+      drag.ghost.style.left = `${ev.clientX - drag.offsetX}px`;
+      drag.ghost.style.top = `${ev.clientY - drag.offsetY}px`;
+
+      const gridRect = quickGrid.getBoundingClientRect();
+      if (ev.clientX < gridRect.left || ev.clientX >= gridRect.right ||
+          ev.clientY < gridRect.top || ev.clientY >= gridRect.bottom) return;
+      const x = (ev.clientX - gridRect.left) * quickGrid.clientWidth / gridRect.width + quickGrid.scrollLeft;
+      const y = (ev.clientY - gridRect.top) * quickGrid.clientHeight / gridRect.height;
+      const items = Array.from(quickGrid.querySelectorAll<HTMLElement>('.q-item'));
+      const targetIndex = items.findIndex((item) =>
+        x >= item.offsetLeft && x < item.offsetLeft + item.offsetWidth &&
+        y >= item.offsetTop && y < item.offsetTop + item.offsetHeight);
+      if (targetIndex < 0 || drag.index === targetIndex) return;
+
+      const previousRects = new Map<HTMLElement, DOMRect>();
+      if (!reduceQuickMotion.matches) {
+        for (const item of items) {
+          if (item !== drag.item) previousRects.set(item, item.getBoundingClientRect());
+        }
       }
-      return { tiles, rects };
-    }
-
-    /* FLIP：数据重排后，把每个磁贴从旧位置平滑滑到新位置 */
-    function flipReorder(fn: () => void) {
-      if (!dnd) return;
-      const first = new Map<HTMLElement, DOMRect>();
-      for (const t of dnd.tiles) first.set(t, t.getBoundingClientRect());
-      fn();
-      dnd.tiles = Array.from(quickGrid.querySelectorAll<HTMLElement>('.q-item:not(.dragging)'));
-      for (const t of dnd.tiles) {
-        const old = first.get(t);
-        if (!old) continue; // 新渲染出的节点（如 ＋ 换了 DOM）不做动画
-        const now = t.getBoundingClientRect();
-        const dx = old.x - now.x, dy = old.y - now.y;
-        if (!dx && !dy) continue;
-        t.style.transition = 'none';
-        t.style.transform = `translate(${dx}px, ${dy}px)`;
-        requestAnimationFrame(() => {
-          t.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1)';
-          t.style.transform = '';
-          t.addEventListener('transitionend', () => { t.style.transition = ''; }, { once: true });
-        });
+      drag.animations.forEach((animation) => animation.cancel());
+      drag.animations = [];
+      const target = items[targetIndex];
+      if (targetIndex < drag.index) target.before(drag.item);
+      else target.after(drag.item);
+      drag.index = targetIndex;
+      for (const [item, before] of previousRects) {
+        const after = item.getBoundingClientRect();
+        const scaleX = gridRect.width / quickGrid.clientWidth;
+        const scaleY = gridRect.height / quickGrid.clientHeight;
+        const dx = (before.left - after.left) / scaleX;
+        const dy = (before.top - after.top) / scaleY;
+        if (dx || dy) {
+          drag.animations.push(item.animate(
+            [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+            { duration: 180, easing: 'cubic-bezier(.2,.7,.3,1)' },
+          ));
+        }
       }
     }
 
     function endDnd(commitOrder: boolean) {
-      if (!dnd) return;
-      const d = dnd;
+      const drag = dnd;
+      if (!drag) return;
       dnd = null;
-      document.removeEventListener('pointermove', onDndMove);
-      document.removeEventListener('pointerup', onDndUp);
-      document.removeEventListener('pointercancel', onDndUp);
-      d.ghost.remove();
-      try { d.el.style.opacity = ''; d.el.style.pointerEvents = ''; } catch {}
-      d.el.classList.remove('dragging');
-      d.tiles.forEach((t) => { t.style.transition = ''; t.style.transform = ''; });
-      if (commitOrder && d.lastTo !== d.origin) {
-        // origin = 拖拽前的原始下标（冻结不变）；lastTo = 松手时的目标下标
+      document.removeEventListener('pointermove', moveQuickDrag);
+      document.removeEventListener('pointerup', onQuickDragEnd);
+      document.removeEventListener('pointercancel', onQuickDragEnd);
+      drag.ghost.remove();
+      drag.animations.forEach((animation) => animation.cancel());
+      if (commitOrder && drag.index !== drag.origin) {
         const list = ensureQuickCustom();
-        const [moved] = list.splice(d.origin, 1);
-        if (moved) list.splice(d.lastTo, 0, moved);
+        const [moved] = list.splice(drag.origin, 1);
+        list.splice(drag.index, 0, moved);
         commit();
       }
-      renderQuick(); // 归位（无动画）：真实 DOM 与数据对齐，修掉累积偏差
+      renderQuick();
     }
 
-    let dndRaf = 0;
-    let lastPointer: PointerEvent | null = null;
-    // 抖动抑制：best 需要连续命中多次才允许交换（避免到位后左右反复）
-    let dndCandidateBest = -1;
-    let dndStableCount = 0;
-    let dndLockUntil = 0;
-
-    function onDndMove(ev: PointerEvent) {
-      if (!dnd) return;
-      lastPointer = ev;
-      if (dndRaf) return;
-      dndRaf = requestAnimationFrame(() => {
-        dndRaf = 0;
-        const e2 = lastPointer;
-        if (!dnd || !e2) return;
-
-        dnd.ghost.style.left = e2.clientX - dnd.offsetX + 'px';
-        dnd.ghost.style.top = e2.clientY - dnd.offsetY + 'px';
-
-        // 落点判定：用 elementFromPoint 直接命中指针下方磁贴
-        // 这样边界时不会因为“中心距离”来回抖动
-        if (Date.now() < dndLockUntil) return;
-
-        const hit = document.elementFromPoint(e2.clientX, e2.clientY) as HTMLElement | null;
-        const tile = hit?.closest('.q-item') as HTMLElement | null;
-        if (!tile) return;
-
-        const items = Array.from(quickGrid.querySelectorAll<HTMLElement>('.q-item'));
-        if (!items.length) return;
-
-        const best = items.indexOf(tile);
-        if (best < 0) return;
-
-        // 抖动抑制：best 连续命中多次才允许交换（避免到位后左右反复）
-        if (best === dndCandidateBest) dndStableCount++;
-        else { dndCandidateBest = best; dndStableCount = 1; }
-
-        if (best !== dnd.lastTo && dndStableCount >= 3) {
-          dnd.lastTo = best;
-          flipReorder(() => {
-            const elFrom = items[dnd!.from] as HTMLElement;
-            const elTo = items[best] as HTMLElement;
-            if (!elFrom || !elTo || elFrom === elTo) return;
-            if (best > dnd.from) elTo.after(elFrom); else elTo.before(elFrom);
-            dnd!.from = best;
-          });
-          dndStableCount = 0;
-          dndLockUntil = Date.now() + 120; // 给动画一点“冻结时间”，避免下一帧抖回
-        }
-      });
-    }
-
-    function onDndUp() {
-      endDnd(true);
+    function onQuickDragEnd(ev: PointerEvent) {
+      if (!dnd || ev.pointerId !== dnd.pointerId) return;
+      if (ev.type === 'pointerup') moveQuickDrag(ev);
+      endDnd(ev.type === 'pointerup');
     }
 
     function startDnd(item: HTMLElement, ev: PointerEvent) {
-      const r = item.getBoundingClientRect();
+      if (dnd) return;
+      const rect = item.getBoundingClientRect();
       const ghost = item.cloneNode(true) as HTMLElement;
       ghost.classList.add('q-ghost');
-      ghost.style.width = r.width + 'px';
-      ghost.style.height = r.height + 'px';
-      ghost.style.left = r.x + 'px';
-      ghost.style.top = r.y + 'px';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.inert = true;
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.height = `${rect.height}px`;
+      ghost.style.left = `${rect.left}px`;
+      ghost.style.top = `${rect.top}px`;
       document.body.appendChild(ghost);
       item.classList.add('dragging');
-      item.style.opacity = '0';
-      item.style.pointerEvents = 'none';
-      const { tiles, rects } = tileRects();
-      const q0 = Number(item.dataset.q);
+      const index = Number(item.dataset.q);
       dnd = {
-        origin: q0,
-        from: q0,
-        el: item, ghost,
-        offsetX: ev.clientX - r.x, offsetY: ev.clientY - r.y,
-        lastTo: q0,
-        tiles, rects,
+        pointerId: ev.pointerId, origin: index, index, item, ghost,
+        offsetX: ev.clientX - rect.left, offsetY: ev.clientY - rect.top,
+        animations: [],
       };
-      document.addEventListener('pointermove', onDndMove);
-      document.addEventListener('pointerup', onDndUp);
-      document.addEventListener('pointercancel', onDndUp);
-      onDndMove(ev);
+      document.addEventListener('pointermove', moveQuickDrag);
+      document.addEventListener('pointerup', onQuickDragEnd);
+      document.addEventListener('pointercancel', onQuickDragEnd);
     }
 
     /* 编辑模式：按住磁贴即可拖（不要求长按） */
+    quickGrid.addEventListener('dragstart', (ev) => {
+      if (quickEdit) ev.preventDefault();
+    });
     quickGrid.addEventListener('pointerdown', (ev) => {
       if (!quickEdit) return;
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -881,7 +923,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     document.addEventListener('pointerdown', (ev) => {
       if (!quickEdit || dnd) return;
       const t = ev.target as Node;
-      if (quickGrid.contains(t) || $('quick-hint').contains(t) || $('qe').contains(t) || $('cfg').classList.contains('open')) return;
+      if (quickBlock.contains(t) || $('qe').contains(t) || $('cfg').classList.contains('open')) return;
       exitQuickEdit();
     }, true);
 
@@ -907,8 +949,14 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     function closeQe() { $('qe').hidden = true; }
     $('qe-cancel').addEventListener('click', closeQe);
+    $('qe-form').addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || ev.isComposing) return;
+      ev.stopPropagation();
+      closeQe();
+    });
     $('qe').addEventListener('click', (ev) => { if (ev.target === $('qe')) closeQe(); });
-    $('qe-save').addEventListener('click', () => {
+    $('qe-form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
       const name = ($('qe-name') as HTMLInputElement).value.trim();
       let url = ($('qe-url') as HTMLInputElement).value.trim();
       const emoji = ($('qe-emoji') as HTMLInputElement).value.trim();
@@ -917,7 +965,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       if (!/^https?:\/\/[^\s]+$/i.test(url)) { toast('网址格式不太对'); return; }
       const list = ensureQuickCustom();
       if (qeIndex < 0 && list.length >= 60) { toast('最多 60 个快捷直达'); return; }
-      const item = { emoji: emoji || name.slice(0, 2) || '🔗', name: name.slice(0, 30), url };
+      const item = { emoji: emoji || '🔗', name: name.slice(0, 30), url };
       if (qeIndex >= 0 && list[qeIndex]) list[qeIndex] = item;
       else list.push(item);
       commit();
@@ -1398,6 +1446,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       }
       size();
       addEventListener('resize', size);
+      addEventListener('start:layout', size);
       if ('ResizeObserver' in window) new ResizeObserver(() => size()).observe(cv);
 
       function explode(x: number, y: number, c: string) {
@@ -1971,7 +2020,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     loadHot();
     renderSyncUI();
     syncBoot();
-    sinput.focus();
+
   </script>
 
   <style>
@@ -2011,36 +2060,100 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .clock-block { text-align: center; }
     .clock { font: 700 clamp(42px, min(3.25vw, 5.6dvh), 70px)/1.1 var(--mono); letter-spacing: 2px; color: var(--ink); }
     .date-line { color: var(--ink-3); margin-top: 4px; font-size: clamp(14px, 0.85vw, 17px); }
-    .search-block { width: 100%; max-width: 900px; }
-    .engine-row { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-bottom: 9px; }
+    .search-block { width: 100%; max-width: 820px; }
+    .engine-row { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-bottom: 8px; }
     .engine {
       border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
-      padding: 7px 19px; border-radius: 999px; font-size: clamp(13.5px, 0.8vw, 15.5px); cursor: pointer; font-family: inherit;
+      padding: 5px 15px; border-radius: 999px; font-size: clamp(12.5px, 0.75vw, 14px); cursor: pointer; font-family: inherit;
     }
     .engine:hover { border-color: var(--line-hover); color: var(--ink); }
     .engine.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
-    .search-bar { display: flex; gap: 10px; }
+    .search-bar { display: flex; gap: 9px; }
     .s-field { position: relative; flex: 1; min-width: 0; display: flex; }
     .s-field input { width: 100%; }
     .search-bar input {
-      flex: 1; padding: clamp(13px, 1.8dvh, 17px) 20px; font-size: clamp(16px, 0.95vw, 19px);
+      flex: 1; padding: clamp(9px, 1.3dvh, 13px) 17px; font-size: clamp(14.5px, 0.85vw, 16.5px);
       font-family: inherit; color: var(--ink);
-      border: 1.5px solid var(--line); border-radius: 13px; background: var(--surface); outline: none;
+      border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); outline: none;
     }
     .search-bar input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
     .search-bar button {
-      padding: 0 clamp(24px, 1.8vw, 38px); border: none; border-radius: 13px; background: var(--brand); color: #fff;
-      font-size: clamp(15px, 0.85vw, 17px); font-weight: 600; cursor: pointer; font-family: inherit;
+      padding: 0 clamp(20px, 1.5vw, 30px); border: none; border-radius: 12px; background: var(--brand); color: #fff;
+      font-size: clamp(13.5px, 0.8vw, 15.5px); font-weight: 600; cursor: pointer; font-family: inherit;
     }
     .search-bar button:hover { background: var(--brand-deep); }
-    .search-hint { text-align: center; color: var(--ink-3); font-size: 13.5px; margin: 10px 0 0; }
+    .search-hint { text-align: center; color: var(--ink-3); font-size: 12.5px; margin: 8px 0 0; }
     .search-hint b { color: var(--ink-2); }
-    /* 快捷直达容器：12 列，窄屏逐级降 */
+    /* 快捷直达：宽屏一屏最多显示 12 列，更多磁贴在右侧。 */
     .quick-block { width: 100%; }
-    .quick-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; width: 100%; }
-    /* 六/七卡一行：行高锁死——卡片内容再多也只是内部滚动，卡片本身绝不变化（防闪屏关键） */
-    .start-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: clamp(190px, 23dvh, 270px); gap: 12px; width: 100%; }
-    .start-grid .widget { margin: 0; display: flex; flex-direction: column; padding: 12px 15px; min-width: 0; overflow: hidden; }
+    .quick-grid {
+      position: relative;
+      display: grid;
+      --quick-tile-width: max(88px, calc((100% - 110px) / 12));
+      grid-template-columns: repeat(var(--quick-columns), var(--quick-tile-width));
+      grid-template-rows: repeat(2, auto);
+      gap: 10px;
+      width: 100%;
+      overflow: auto hidden;
+    }
+    .quick-grid.has-scrollbar { scrollbar-width: none; }
+    .quick-grid.has-scrollbar::-webkit-scrollbar { display: none; }
+    .quick-scrollbar:not([hidden]) { display: block; }
+    .quick-scrollbar {
+      --quick-bar-size: 5px;
+      --quick-thumb-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+      appearance: none;
+      box-sizing: border-box;
+      width: 100%;
+      height: 24px;
+      border: 0;
+      margin: 2px 0 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .quick-scrollbar::-webkit-slider-runnable-track {
+      height: var(--quick-bar-size);
+      border-radius: 999px;
+      background: var(--line);
+    }
+    .quick-scrollbar::-moz-range-track {
+      height: var(--quick-bar-size);
+      border-radius: 999px;
+      background: var(--line);
+    }
+    .quick-scrollbar::-webkit-slider-thumb {
+      appearance: none;
+      width: max(32px, var(--quick-thumb-width));
+      height: var(--quick-bar-size);
+      border: 0;
+      border-radius: 999px;
+      background: var(--quick-thumb-color);
+      cursor: grab;
+    }
+    .quick-scrollbar::-moz-range-thumb {
+      width: max(32px, var(--quick-thumb-width));
+      height: var(--quick-bar-size);
+      border: 0;
+      border-radius: 999px;
+      background: var(--quick-thumb-color);
+      cursor: grab;
+    }
+    .quick-scrollbar:is(:hover, :focus-visible) {
+      --quick-thumb-color: color-mix(in srgb, var(--brand) 70%, var(--line));
+    }
+    .quick-scrollbar:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .start-grid {
+      --widget-height: clamp(190px, 23dvh, 270px);
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: minmax(var(--widget-height), auto); gap: 12px; width: 100%;
+    }
+    .start-grid .widget {
+      height: var(--widget-height); margin: 0; display: flex; flex-direction: column;
+      padding: 12px 15px; min-width: 0; overflow: hidden;
+    }
+    /* 工具名称换行时允许卡片撑高，其他卡片仍由内部处理溢出。 */
+    .start-grid .widget[data-w='tools'] { height: auto; }
     .start-grid .widget h3 { gap: 6px; }
     .w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
     .start-grid .widget h3 { font-size: 14px; }
@@ -2084,14 +2197,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       font: 13.5px/1.75 var(--mono); padding: 0;
     }
     .note::placeholder { color: var(--ink-3); font-family: inherit; }
-    .dev-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; align-content: center; }
+    .dev-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex: 1; align-content: center; }
     .dev-grid a {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-      padding: 9px 4px; border: 1px solid var(--line); border-radius: 9px;
-      font-size: 11.5px; color: var(--ink-2); text-decoration: none; text-align: center; min-width: 0;
+      padding: 7px 4px; border: 1px solid var(--line); border-radius: 9px;
+      font-size: 11.5px; line-height: 1.3; color: var(--ink-2); text-decoration: none; text-align: center; min-width: 0;
     }
     .dev-grid a:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
-    .dev-ico { font-size: 17px; font-family: var(--mono); font-weight: 700; color: var(--brand); }
+    .dev-ico { font-size: 17px; line-height: 1.15; font-family: var(--mono); font-weight: 700; color: var(--brand); }
+    .dev-name { max-width: 100%; overflow-wrap: anywhere; }
     .fw-box {
       position: relative; flex: 1; min-height: clamp(110px, 14dvh, 170px); border-radius: 10px; overflow: hidden;
       background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
@@ -2130,21 +2244,21 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       .start-grid { grid-template-columns: repeat(4, 1fr); }
     }
     @media (max-width: 1100px) {
-      .quick-grid { grid-template-columns: repeat(8, 1fr); }
+      .quick-grid { --quick-tile-width: 84px; }
     }
     @media (max-width: 900px) {
       .start-grid { grid-template-columns: repeat(2, 1fr); }
-      .quick-grid { grid-template-columns: repeat(6, 1fr); }
+      .quick-grid { --quick-tile-width: 76px; }
       .tool-row { flex-wrap: wrap; }
     }
     @media (max-width: 720px) {
-      .quick-grid { grid-template-columns: repeat(4, 1fr); }
+      .quick-grid { --quick-tile-width: 68px; }
       .clock { font-size: 40px; }
       .start-grid { grid-template-columns: 1fr; }
     }
     @media (max-height: 900px) {
       .clock { font: 700 clamp(38px, 2.9vw, 54px)/1.1 var(--mono); }
-      .start-grid { grid-auto-rows: clamp(150px, 20dvh, 215px); }
+      .start-grid { --widget-height: clamp(150px, 20dvh, 215px); }
       .date-line { font-size: 13.5px; }
       .start-wrap { gap: 6px; }
       .q-item > a { padding: 6px 4px 5px; }
@@ -2153,15 +2267,17 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       .start-grid .w-big { font-size: 30px; }
       .fw-box { min-height: 96px; }
       .start-logo { width: 88px; height: 88px; }
-      .engine { padding: 5px 14px; font-size: 13px; }
-      .search-bar input { padding: 10px 16px; font-size: 15.5px; }
+      .engine { padding: 4px 12px; font-size: 12.5px; }
+      .search-bar input { padding: 8px 14px; font-size: 14.5px; }
+      .search-bar button { padding: 0 20px; font-size: 13.5px; border-radius: 11px; }
+      .search-hint { font-size: 12px; }
       .search-hint { margin-top: 6px; }
       .tool-btn { padding: 6px 14px 6px 12px; }
       .tb-ico { font-size: 18px; }
       .tb-tx b { font-size: 13px; }
       .tb-tx i { display: none; }
       .note { font-size: 12.5px; }
-      .dev-grid a { padding: 6px 3px; font-size: 11px; }
+      .dev-grid a { padding: 4px 3px; font-size: 11px; }
       .dev-ico { font-size: 15px; }
       .wx-temp { font-size: 30px; }
     }
@@ -2213,7 +2329,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .q-item > a:hover { border-color: var(--brand); color: var(--ink); background: var(--brand-soft); }
     .q-ico { font-size: clamp(22px, 1.5vw, 30px); line-height: 1.2; }
     .q-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .q-item.edit > a { cursor: grab; border-style: dashed; }
+    .q-item.edit > a { cursor: grab; border-style: dashed; touch-action: none; }
     .q-item.edit > a:active { cursor: grabbing; }
     .q-item.dragging { opacity: 0; pointer-events: none; }
     /* 拖拽跟手副本 */
@@ -2309,53 +2425,53 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     .bp-card {
       position: fixed; z-index: 71; top: 0; right: 0; bottom: 0;
-      width: min(480px, 96vw); display: flex; flex-direction: column;
+      width: min(420px, 96vw); display: flex; flex-direction: column;
       background: var(--surface); border-left: 1px solid var(--line-hover);
       box-shadow: -18px 0 50px rgba(0, 0, 0, 0.18);
       transform: translateX(105%); transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
     }
     #bp.open .bp-back { opacity: 1; pointer-events: auto; }
     #bp.open .bp-card { transform: none; }
-    .bp-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 15px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
-    .bp-head b { font-size: 18px; }
-    .bp-x { border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 17px; padding: 2px 8px; font-family: inherit; }
+    .bp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
+    .bp-head b { font-size: 15.5px; }
+    .bp-x { border: none; background: none; cursor: pointer; color: var(--ink-3); font-size: 15px; padding: 2px 8px; font-family: inherit; }
     .bp-x:hover { color: var(--ink); }
-    .bp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 22px; }
-    .bp-status { color: var(--ink-3); font-size: 14.5px; }
+    .bp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 13px 15px 20px; }
+    .bp-status { color: var(--ink-3); font-size: 13px; }
     .bp-filter {
-      width: 100%; box-sizing: border-box; padding: 12px 14px; margin-bottom: 12px; font-size: 15px; font-family: inherit;
-      color: var(--ink); border: 1.5px solid var(--line); border-radius: 11px; background: var(--bg); outline: none;
+      width: 100%; box-sizing: border-box; padding: 9px 12px; margin-bottom: 10px; font-size: 13.5px; font-family: inherit;
+      color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); outline: none;
     }
     .bp-filter:focus { border-color: var(--brand); }
     .bp-dl {
       display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 0 14px;
-      padding: 13px 14px; border-radius: 11px; background: var(--brand); color: #fff;
-      font-weight: 600; text-decoration: none; font-size: 15px;
+      padding: 11px 13px; border-radius: 10px; background: var(--brand); color: #fff;
+      font-weight: 600; text-decoration: none; font-size: 13.5px;
     }
     .bp-dl:hover { background: var(--brand-deep); }
-    .bp-ok { color: #1f6f54; font-weight: 600; font-size: 14.5px; margin: 0 0 8px; }
-    .bp-group { display: block; color: var(--ink-3); font-size: 13px; font-weight: 600; margin: 14px 0 5px; }
+    .bp-ok { color: #1f6f54; font-weight: 600; font-size: 13px; margin: 0 0 8px; }
+    .bp-group { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; margin: 14px 0 5px; }
     .bp-item {
-      display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 10px;
-      text-decoration: none; cursor: pointer; font-size: 15px; color: var(--ink); min-width: 0;
+      display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 9px;
+      text-decoration: none; cursor: pointer; font-size: 13.5px; color: var(--ink); min-width: 0;
     }
     .bp-item:hover { background: var(--brand-soft); }
     .bp-ico {
-      position: relative; width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+      position: relative; width: 21px; height: 21px; border-radius: 5px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--bg);
     }
     .bp-ico i {
-      font-style: normal; font-weight: 700; font-size: 13px; width: 100%; height: 100%;
+      font-style: normal; font-weight: 700; font-size: 11.5px; width: 100%; height: 100%;
       display: flex; align-items: center; justify-content: center;
       background: hsl(var(--h) 60% 90%); color: hsl(var(--h) 55% 32%);
     }
     html[data-theme='dark'] .bp-ico i { background: hsl(var(--h) 35% 24%); color: hsl(var(--h) 60% 80%); }
     .bp-ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .bp-item .bp-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bp-item .bp-h { color: var(--ink-3); font-size: 12.5px; flex-shrink: 0; }
+    .bp-item .bp-h { color: var(--ink-3); font-size: 11.5px; flex-shrink: 0; }
     .bp-fd > summary {
-      list-style: none; display: flex; align-items: center; gap: 9px; padding: 9px 10px;
-      border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--ink); user-select: none;
+      list-style: none; display: flex; align-items: center; gap: 9px; padding: 7px 9px;
+      border-radius: 9px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--ink); user-select: none;
     }
     .bp-fd > summary::-webkit-details-marker { display: none; }
     .bp-fd > summary:hover { background: var(--brand-soft); }
@@ -2363,19 +2479,19 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .bp-fd[open] > summary .bp-chev { transform: rotate(90deg); }
     .bp-cnt { margin-left: auto; color: var(--ink-3); font-size: 12px; font-weight: 400; flex-shrink: 0; }
     .bp-kids { margin-left: 14px; padding-left: 10px; border-left: 1px solid var(--line); }
-    .bp-gd { color: var(--ink-2); font-size: 14.5px; line-height: 1.8; margin: 0 0 9px; }
+    .bp-gd { color: var(--ink-2); font-size: 13px; line-height: 1.75; margin: 0 0 9px; }
     .bp-gd b { color: var(--ink); }
     .bp-gd code, .bp-steps code {
-      font-family: var(--mono); font-size: 13.5px; color: var(--brand-deep);
+      font-family: var(--mono); font-size: 12.5px; color: var(--brand-deep);
       background: var(--brand-soft); padding: 1px 6px; border-radius: 6px;
     }
-    .bp-steps { margin: 0 0 10px; padding-left: 20px; color: var(--ink-2); font-size: 14.5px; line-height: 2; }
+    .bp-steps { margin: 0 0 10px; padding-left: 20px; color: var(--ink-2); font-size: 13px; line-height: 1.9; }
     .bp-warn { color: #e05656; }
     /* 自定义面板 */
     .cfg { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
     .cfg-back { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.35); opacity: 0; transition: opacity .25s ease; }
     .cfg-card {
-      position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 96vw);
+      position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 96vw);
       display: flex; flex-direction: column; background: var(--surface);
       border-left: 1px solid var(--line-hover); box-shadow: -18px 0 50px rgba(0, 0, 0, 0.18);
       transform: translateX(105%); transition: transform .28s cubic-bezier(0.2, 0.7, 0.3, 1);
@@ -2383,8 +2499,8 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .cfg.open { pointer-events: auto; }
     .cfg.open .cfg-back { opacity: 1; }
     .cfg.open .cfg-card { transform: none; }
-    .cfg-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 15px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
-    .cfg-head b { font-size: 17px; }
+    .cfg-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); color: var(--ink); flex-shrink: 0; }
+    .cfg-head b { font-size: 15.5px; }
     .cfg-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 30px; }
     .cfg-sec { padding: 15px 0; border-bottom: 1px solid var(--line); }
     .cfg-sec:last-child { border-bottom: none; }

@@ -41,3 +41,5 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 - 动效：body.fx 类由 JS 添加才启用入场动画；prefers-reduced-motion 全量退化；矩阵雨 canvas 用 destination-out 擦除式淡出（普通深色覆盖会盖住 Hero 光晕）
 - 收录数据在 src/data/tools.ts（38 条含 roast 毒舌点评）；API 价格在 model-prices.ts（标了"更新于 2026-11"，改动只动这一个文件）
 - 站内搜索 /search/：索引构建期内联成 JSON，纯前端过滤，支持 /search?q=
+- 起始页 /start/ 的内联脚本在首帧前设置快捷直达列数、横向滚动条和一屏缩放。测量前清除行内缩放并顶部对齐，缩放变化时派发 `start:layout` 让画布重算尺寸。`ResizeObserver` 只观察 `.start-wrap` 的子元素，避免缩放时反复触发布局。
+- 起始页右侧抽屉三件套（书签/历史/扩展共用的 .bp-card 与自定义面板 .cfg-card）宽度统一 420px，内部字号内边距同步缩一档；搜索区（引擎药丸/输入框/开搜按钮/提示行）整体缩小，search-block max-width 820px
