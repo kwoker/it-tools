@@ -113,9 +113,9 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <div class="w-big" id="offwork-count">--:--:--</div>
           <div class="w-sub" id="offwork-state">正在校准时钟……</div>
           <div class="w-track"><span class="w-fill" id="today-fill" style="width:0%"></span></div>
-          <div class="w-sub">今日搬砖进度 <b id="today-pct">0%</b></div>
+          <div class="w-sub" title="从今天零点开始计算">今天花掉了 <b id="today-pct">0%</b></div>
           <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
-          <div class="w-sub">本周搬砖进度 <b id="week-pct">0%</b></div>
+          <div class="w-sub" title="从周一零点开始，按七天计算">这周花掉了 <b id="week-pct">0%</b></div>
         </div>
       </section>
 
@@ -404,6 +404,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
+    import { weekProgress } from '../scripts/week-progress';
     import {
       loadData, saveData, touch, quickOf, uid, DEFAULT_QUICK, WIDGET_META,
       exportPayload, parseImport, sanitize, defaultData, STORE_KEY,
@@ -631,11 +632,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           countEl.textContent = 'FREE';
           stateEl.textContent = '已下班 · 自由人的夜晚';
         }
-        const weekFrac = isWeekend ? 1 : Math.min(1, ((day === 0 ? 7 : day) - 1 + secs / 86400) / 5);
-        const pct = Math.round(weekFrac * 100);
+        const pct = weekProgress(day, secs);
         fillEl.style.width = pct + '%';
         pctEl.textContent = pct + '%';
-        const todayFrac = isWeekend ? 1 : Math.min(1, secs / 86400);
+        const todayFrac = secs / 86400;
         const tp = Math.round(todayFrac * 100);
         todayFill.style.width = tp + '%';
         todayPct.textContent = tp + '%';

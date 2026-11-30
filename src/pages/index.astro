@@ -192,7 +192,7 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
         <div class="w-big" id="moyu-count">--:--:--</div>
         <div class="w-sub" id="moyu-state">正在校准摸鱼钟……</div>
         <div class="w-track"><span class="w-fill" id="week-fill" style="width:0%"></span></div>
-        <div class="w-sub">本周搬砖进度 <b id="week-pct">0%</b> · 摸鱼大计不容耽误</div>
+        <div class="w-sub" title="从周一零点开始，按七天计算">这周花掉了 <b id="week-pct">0%</b></div>
       </div>
 
       <div class="widget">
@@ -293,6 +293,8 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
 </Base>
 
 <script>
+  import { weekProgress } from '../scripts/week-progress';
+
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Hero 矩阵雨：深浅色同款绿雨+金点缀，日间只是背景换亮色 ──
@@ -432,8 +434,7 @@ const dailyPool = TOOLS.map((t) => ({ name: t.name, desc: t.desc, link: `/tool/$
       stateEl.textContent = '已下班 · 自由人的夜晚';
     }
     if (fillEl && pctEl) {
-      const weekFrac = isWeekend ? 1 : Math.min(1, ((day === 0 ? 7 : day) - 1 + secsToday / 86400) / 5);
-      const pct = Math.round(weekFrac * 100);
+      const pct = weekProgress(day, secsToday);
       fillEl!.style.width = pct + '%';
       pctEl!.textContent = pct + '%';
     }
