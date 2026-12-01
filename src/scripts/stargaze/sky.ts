@@ -57,6 +57,143 @@ const COMMON = /* glsl */ `
     normal = normalize(vec3(0.42, 0.78, -0.46));
     tangent = normalize(cross(normal, vec3(0.0, 0.0, 1.0)));
   }
+
+  // 山脊用周期性谐波造出明显的主峰与鞍部，再叠一层细碎岩棱。
+  // 三层相位与频率都不同，高度略有交叠，天际线因此有真正的远近层次而非平行线。
+  float ridgeFar(float azimuth) {
+    float peaks = 0.5 + 0.32 * sin(azimuth * 2.0 + 0.7)
+                + 0.16 * sin(azimuth * 5.0 + 2.1)
+                + 0.08 * sin(azimuth * 11.0 + 4.3);
+    return 0.085 + 0.115 * peaks + 0.012 * fbm(vec3(azimuth * 9.0, 0.0, 3.0));
+  }
+  float ridgeMid(float azimuth) {
+    float peaks = 0.5 + 0.34 * sin(azimuth * 3.0 + 2.4)
+                + 0.18 * sin(azimuth * 7.0 + 0.6)
+                + 0.10 * sin(azimuth * 15.0 + 1.7);
+    return 0.030 + 0.105 * peaks + 0.010 * fbm(vec3(azimuth * 13.0, 0.0, 17.0));
+  }
+  float ridgeNear(float azimuth) {
+    float peaks = 0.5 + 0.36 * sin(azimuth * 4.0 + 4.1)
+                + 0.20 * sin(azimuth * 9.0 + 3.2)
+                + 0.12 * sin(azimuth * 19.0 + 0.9);
+    return -0.045 + 0.095 * peaks + 0.008 * fbm(vec3(azimuth * 21.0, 0.0, 29.0));
+  }
+
+  // 北极光：一道挂在北天高处的帘幕，横向铺展、纵向拉出细密光柱，
+  // 底缘随噪声起伏并缓慢摆动；颜色从氧绿过渡到氮的青紫与玫红。
+  // 用方位角与 dir.y（仰角正弦）钉在天球上，随镜头转动自然巡天。
+  vec3 renderAurora(vec3 dir, float time) {
+    // 只钉在北天顶的「一块」：以正北（+Z）为中心、偏高仰角的局部帘幕，
+    // 用方位角 + 仰角两个窗口圈定范围，边缘全部柔和淡出，不铺满全天。
+    float az = atan(dir.x, dir.z);
+    float elevation = dir.y;
+    float horizontal = 1.0 - smoothstep(0.20, 0.52, abs(az));
+    float vertical = smoothstep(0.24, 0.40, elevation)
+                   * (1.0 - smoothstep(0.76, 0.94, elevation));
+    float window = horizontal * vertical;
+    if (window < 0.001) return vec3(0.0);
+
+    // 帘幕底缘随噪声起伏并缓慢摆动，形成自然的波浪弧
+    float fold = fbm(vec3(az * 3.0 + time * 0.015, 0.0, 5.0));
+    float sway = 0.018 * sin(time * 0.16 + az * 6.0)
+               + 0.012 * sin(time * 0.09 - az * 11.0);
+    float base = 0.40 + 0.07 * fold + sway;
+    float height = elevation - base;
+    if (height < -0.06 || height > 0.42) return vec3(0.0);
+
+    // 上下边缘用平滑包络渐入渐出，绝不留硬切线
+    float envelope = smoothstep(-0.06, 0.015, height)
+                   * (1.0 - smoothstep(0.24, 0.42, height));
+    // 竖向帘幕：沿方位角的高频噪声随高度轻微倾斜，连续调制亮度
+    float rays = fbm(vec3(az * 22.0 + height * 3.0 + time * 0.02, height * 0.8, 9.0));
+    float fine = fbm(vec3(az * 46.0 + height * 5.0, height * 1.2, time * 0.04));
+    float columns = 0.14 + 0.86 * pow(clamp(rays * 0.55 + fine * 0.45, 0.0, 1.0), 2.1);
+    float shimmer = 0.6 + 0.4 * fbm(vec3(az * 8.0, height * 2.0, time * 0.10));
+    float body = envelope * columns * shimmer;
+    float rim = exp(-abs(height) * 26.0) * (0.3 + 0.7 * columns) * shimmer;
+
+    // 炫彩：底缘氧绿 → 青 → 紫 → 顶缘玫红；横向再让各道帘幕偏色不同
+    vec3 green = vec3(0.16, 1.0, 0.46);
+    vec3 teal = vec3(0.08, 0.76, 1.0);
+    vec3 violet = vec3(0.62, 0.26, 1.0);
+    vec3 rose = vec3(1.0, 0.28, 0.58);
+    vec3 tint = mix(green, teal, smoothstep(0.0, 0.12, height));
+    tint = mix(tint, violet, smoothstep(0.10, 0.26, height));
+    tint = mix(tint, rose, smoothstep(0.24, 0.40, height));
+    float hueDrift = 0.5 + 0.5 * sin(az * 7.0 + time * 0.06);
+    tint = mix(tint, mix(teal, rose, 0.55), hueDrift * 0.22);
+
+    // 帘幕外一圈极淡冷辉，让极光与夜空融合而不是硬贴上去
+    float glow = exp(-max(height, 0.0) * 8.0) * 0.010;
+    return (tint * body * 0.78 + vec3(0.55, 1.0, 0.72) * rim * 0.34
+            + vec3(0.14, 0.42, 0.80) * glow) * window;
+  }
+
+  // 月亮：钉在天球上的一轮盈凸月。月面用切平面局部坐标绘制月海与环形山，
+  // 明暗界线取球面法线与光照方向的零等值线，因此是弧而不是一条直边。
+  const float MOON_RADIUS = 0.050;
+
+  vec3 moonDirection() {
+    // 默认视角里落在画面右上，与银河和极光错开；小幅推近时仍在视野内
+    return normalize(vec3(0.40, 0.58, 1.0));
+  }
+
+  // 撞击坑：坑内压暗、坑缘一圈亮环
+  float moonCrater(vec2 uv, vec2 center, float radius) {
+    float d = length(uv - center);
+    float bowl = 1.0 - smoothstep(radius * 0.55, radius, d);
+    float rim = exp(-abs(d - radius) * 90.0);
+    return -bowl * 0.20 + rim * 0.10;
+  }
+
+  void renderMoon(vec3 dir, out vec3 discColor, out float discMask, out vec3 halo) {
+    vec3 moonDir = moonDirection();
+    float d = length(dir - moonDir);
+
+    // 月华：紧贴月缘的亮晕 + 外圈极淡的冷辉，后处理辉光还会再放大一次
+    halo = vec3(0.55, 0.62, 0.85) * exp(-d * d / (MOON_RADIUS * MOON_RADIUS * 9.0)) * 0.10
+         + vec3(0.30, 0.40, 0.65) * exp(-d * 22.0) * 0.055;
+
+    discMask = 1.0 - smoothstep(MOON_RADIUS - 0.0015, MOON_RADIUS + 0.0015, d);
+    if (discMask < 0.001) {
+      discColor = vec3(0.0);
+      return;
+    }
+
+    vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir));
+    vec3 north = normalize(cross(moonDir, east));
+    vec2 uv = vec2(dot(dir - moonDir, east), dot(dir - moonDir, north)) / MOON_RADIUS;
+    float r2 = dot(uv, uv);
+    float sphereZ = sqrt(max(0.0, 1.0 - min(r2, 1.0)));
+
+    // 月海：大尺度冷灰暗斑 + 细碎月面纹理，明暗对比拉够才看得清
+    float maria = fbm(vec3(uv * 1.9 + vec2(3.0, -1.0), 0.0));
+    float darkSea = smoothstep(0.42, 0.68, maria);
+    float grain = fbm(vec3(uv * 7.0, 0.0));
+    vec3 highland = vec3(0.94, 0.92, 0.86);
+    vec3 mare = vec3(0.30, 0.34, 0.43);
+    vec3 albedo = mix(highland, mare, darkSea) * (0.86 + 0.18 * grain);
+
+    // 几处亮坑与从主坑向外发散的辐射纹
+    float craters = moonCrater(uv, vec2(0.32, 0.30), 0.17)
+                  + moonCrater(uv, vec2(-0.22, -0.38), 0.12)
+                  + moonCrater(uv, vec2(0.08, 0.58), 0.09)
+                  + moonCrater(uv, vec2(-0.52, 0.20), 0.07);
+    float rays = pow(abs(sin(atan(uv.y - 0.30, uv.x - 0.32) * 9.0)), 22.0)
+               * exp(-length(uv - vec2(0.32, 0.30)) * 2.2);
+    albedo += vec3(0.55, 0.55, 0.52) * craters + vec3(0.10, 0.10, 0.09) * rays;
+
+    // 明暗界线：dot(球面法线, 光向) 的零等值线；光向偏一些才是盈凸月而非满月，
+    // 未照亮的月面留一层极淡的地照微光
+    float illum = dot(vec3(uv, sphereZ), normalize(vec3(0.80, 0.12, 0.58)));
+    float lit = smoothstep(-0.05, 0.09, illum);
+    float limb = 0.35 + 0.65 * sphereZ;
+    vec3 surface = albedo * (0.10 + 0.90 * lit) * limb;
+    surface += vec3(0.09, 0.11, 0.16) * (1.0 - lit) * limb;
+
+    // 只略高于 1，避免月面过曝成一片白、月海与明暗界线被冲掉
+    discColor = surface * 1.18;
+  }
 `;
 
 const VERTEX = /* glsl */ `
@@ -98,7 +235,8 @@ const SCENE_FRAGMENT = /* glsl */ `
     float lat = dot(dir, normal);
     float along = dot(dir, tangent);
     float boost = 1.0 + log2(zoom) * 1.15;
-    float dream = smoothstep(1.0, 6.0, zoom);
+    // 推近时收敛 unresolved 星雾：真实望远镜里银河仍是一片暗星，不是灰雾
+    float haze = 1.0 - 0.5 * smoothstep(1.0, 6.0, zoom);
 
     // 银道面不是均匀亮带：银心方向厚、反银心方向薄
     float coreSide = smoothstep(0.9, -0.8, along);
@@ -126,9 +264,9 @@ const SCENE_FRAGMENT = /* glsl */ `
     vec3 warm = vec3(1.0, 0.82, 0.62);
     vec3 tint = mix(cool, warm, coreSide * 0.8);
     // 放大时雾光不跟着变亮：真实望远镜里银河仍是一片暗星，不是一片灰雾
-    float grain = 0.022 + stream * 0.1 + fine * 0.04 + knots * 0.1;
+    float grain = 0.022 + (stream * 0.1 + fine * 0.04 + knots * 0.1) * haze;
     vec3 color = tint * band * grain * (1.0 - dustMask * 0.96);
-    color += cool * wide * 0.012;
+    color += cool * wide * 0.012 * haze;
     // 银心方向：大范围暖晕 + 中央亮结，但不做成对称的圆形光斑
     float core = exp(-along * along * 3.2) * exp(-lat * lat * 14.0);
     color += warm * core * 0.14;
@@ -223,15 +361,13 @@ const SCENE_FRAGMENT = /* glsl */ `
     viewBasis(right, up, forward);
     vec3 dir = normalize(forward + (p.x * right + p.y * up) * u_fov);
 
-    // 天地分界就是一条起伏的山脊线，随方位角变化，不是一条死板直线
+    // 三层山峦各自起伏：天际线取最高的峰，近处的山会挡住远山
     float azimuth = atan(dir.z, dir.x);
-    float ridge = -0.055
-      + 0.045 * fbm(vec3(azimuth * 2.4, 0.0, 0.0))
-      + 0.016 * fbm(vec3(azimuth * 8.5, 0.0, 5.0));
-    // 地侧再叠两层更低的山脊，越往下越近、越暗，形成纵深
-    float ridgeMid = ridge - 0.028 + 0.014 * fbm(vec3(azimuth * 5.0, 0.0, 17.0));
-    float ridgeNear = ridge - 0.058 + 0.01 * fbm(vec3(azimuth * 11.0, 0.0, 29.0));
-    float above = smoothstep(ridge - 0.002, ridge + 0.002, dir.y);
+    float far = ridgeFar(azimuth);
+    float mid = ridgeMid(azimuth);
+    float near = ridgeNear(azimuth);
+    float ridge = max(far, max(mid, near));
+    float above = smoothstep(ridge - 0.001, ridge + 0.001, dir.y);
 
     vec3 color = vec3(0.004, 0.007, 0.018);
     if (above > 0.001) {
@@ -252,34 +388,49 @@ const SCENE_FRAGMENT = /* glsl */ `
       // 大气质量：天顶几乎无消光，贴近地平线星光被吃掉大半并偏红
       float heightAbove = max(dir.y - ridge, 0.0);
       float airmass = mix(0.28, 1.0, smoothstep(0.0, 0.8, dir.y));
+      // 月光会把附近的星光压淡，越靠近月亮越明显
+      float moonDistance = length(dir - moonDirection());
+      float moonWash = 1.0 - 0.82 * exp(-moonDistance * 7.0);
       // 四层星场：远层极密极暗，近层稀疏明亮，整体密度随银纬变化
-      color += starLayer(dir, 190.0, 1.0, 0.13, 0.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
-      color += starLayer(dir, 88.0, 7.0, 0.10, 0.8, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
-      color += starLayer(dir, 38.0, 13.0, 0.075, 1.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
-      color += starLayer(dir, 15.0, 29.0, 0.04, 2.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      vec3 stars = starLayer(dir, 190.0, 1.0, 0.13, 0.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      stars += starLayer(dir, 88.0, 7.0, 0.10, 0.8, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      stars += starLayer(dir, 38.0, 13.0, 0.075, 1.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      stars += starLayer(dir, 15.0, 29.0, 0.04, 2.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      color += stars * moonWash;
+
+      // 月华先铺在星场之上，月面最后覆盖，山脊仍会挡住低空的月亮
+      vec3 moonDisc = vec3(0.0);
+      float moonMask = 0.0;
+      vec3 moonHalo = vec3(0.0);
+      renderMoon(dir, moonDisc, moonMask, moonHalo);
+      color += moonHalo;
+
+      // 北极光帘幕：钉在北天顶，星点仍能透过它，随镜头转动自然巡天
+      color += renderAurora(dir, u_time);
 
       // 地平线的大气辉光：落日余温与远处城市光污染
-      color += vec3(0.42, 0.2, 0.1) * exp(-heightAbove * 17.0) * 0.13;
-      color += vec3(0.1, 0.14, 0.3) * exp(-heightAbove * 6.0) * 0.045;
+      color += vec3(0.42, 0.2, 0.1) * exp(-heightAbove * 17.0) * 0.10;
+      color += vec3(0.10, 0.13, 0.26) * exp(-heightAbove * 6.0) * 0.030;
+      color = mix(color, moonDisc, moonMask);
     }
 
-    // 大地：三层山峦剪影，越远的山越亮（大气散射），近景压到近黑但不留死板色块
-    float layerMid = smoothstep(ridgeMid - 0.002, ridgeMid + 0.002, dir.y);
-    float layerNear = smoothstep(ridgeNear - 0.002, ridgeNear + 0.002, dir.y);
-    float groundNoise = fbm(vec3(dir.x * 7.0, 0.0, dir.z * 7.0));
-    vec3 nearColor = vec3(0.007, 0.01, 0.02) + vec3(0.01, 0.012, 0.024) * groundNoise;
-    vec3 midColor = vec3(0.018, 0.026, 0.052);
-    vec3 farColor = vec3(0.045, 0.056, 0.1);
+    // 大地：越远的山越亮（大气散射），近景压到近黑；层间用软过渡而非发光描边
+    float layerNear = smoothstep(near - 0.0015, near + 0.0015, dir.y);
+    float layerMid = smoothstep(mid - 0.0015, mid + 0.0015, dir.y);
+    float groundNoise = fbm(vec3(dir.x * 9.0, 0.0, dir.z * 9.0));
+    // 地面随方位起伏出山谷与坡面的明暗，避免低头时是一整块死黑
+    float terrain = fbm(vec3(dir.x * 2.4, 0.0, dir.z * 2.4));
+    float slopes = 0.5 + 0.5 * fbm(vec3(dir.x * 18.0, 0.0, dir.z * 18.0));
+    vec3 nearColor = vec3(0.010, 0.014, 0.026)
+                   + vec3(0.010, 0.013, 0.026) * groundNoise
+                   + vec3(0.004, 0.006, 0.014) * terrain * slopes;
+    vec3 midColor = vec3(0.018, 0.026, 0.050) + vec3(0.006, 0.008, 0.016) * terrain;
+    vec3 farColor = vec3(0.034, 0.045, 0.082) + vec3(0.012, 0.014, 0.026) * groundNoise;
     vec3 ground = mix(nearColor, midColor, layerNear);
     ground = mix(ground, farColor, layerMid);
-    // 贴着地平线的薄雾，把山脊与夜空揉在一起
-    ground += vec3(0.07, 0.06, 0.075) * exp(-abs(dir.y - ridge) * 26.0) * 0.55;
+    // 贴着天际线的薄雾，把山脊与夜空揉在一起，但不再给每层镀冷光
+    ground += vec3(0.05, 0.045, 0.06) * exp(-abs(dir.y - ridge) * 30.0) * 0.4;
     color = mix(ground, color, above);
-    // 三条山脊各镀一线冷光，勾出层层远去的轮廓
-    float edges = exp(-abs(dir.y - ridge) * 320.0) * 0.36
-                + exp(-abs(dir.y - ridgeMid) * 260.0) * 0.16
-                + exp(-abs(dir.y - ridgeNear) * 220.0) * 0.08;
-    color += vec3(0.2, 0.24, 0.4) * edges;
 
     gl_FragColor = vec4(color, 1.0);
   }
