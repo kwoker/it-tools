@@ -268,10 +268,22 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 
       var lastScale = 1;
       var fitFrame = 0;
+      // 手机端（≤720px）单列本来就随内容纵向滚动，等比缩小只会把整页压成小字居中一块，直接禁用。
+      function fitDisabled() {
+        return window.matchMedia('(max-width: 720px)').matches;
+      }
       function fitStartPage() {
         fitFrame = 0;
         startWrap.style.transform = '';
         startWrap.style.height = '';
+        if (fitDisabled()) {
+          startWrap.style.justifyContent = '';
+          if (lastScale !== 1) {
+            lastScale = 1;
+            window.dispatchEvent(new Event('start:layout'));
+          }
+          return;
+        }
         // 从顶部测量可避免漏算居中时向上溢出的部分。
         startWrap.style.justifyContent = 'flex-start';
         var rect = startWrap.getBoundingClientRect();
