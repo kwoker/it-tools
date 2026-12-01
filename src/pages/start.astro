@@ -2246,6 +2246,11 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       :global(body.page-tight) { overflow-y: auto; }
       .start-wrap { justify-content: flex-start; height: auto; min-height: 100%; }
     }
+    /* 手机端单列：卡片放开固定高度，随内容撑开，不再被 overflow:hidden 裁字 */
+    @media (max-width: 720px) {
+      .start-grid { grid-auto-rows: auto; }
+      .start-grid .widget { height: auto; min-height: 0; overflow: visible; }
+    }
   </style>
 
   <style is:global>
