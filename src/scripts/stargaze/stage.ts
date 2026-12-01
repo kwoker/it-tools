@@ -57,7 +57,8 @@ const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 14;
 const MIN_PITCH = -0.18;
 const MAX_PITCH = 1.5;
-const INITIAL = { yaw: 0, pitch: 0.46, zoom: 1 };
+// 默认多抬头 7°，把银河与月亮一起送进高空，山脊只留作低空参照
+const INITIAL = { yaw: 0, pitch: 0.58, zoom: 1 };
 const view = {
   yaw: 0, pitch: 0, zoom: 1,
   targetYaw: 0, targetPitch: 0, targetZoom: 1,

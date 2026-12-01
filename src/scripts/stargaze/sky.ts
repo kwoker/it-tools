@@ -54,7 +54,9 @@ const COMMON = /* glsl */ `
 
   // 银河坐标系：法线指向银极，切线沿银道面，供银河、尘埃、星场密度共用
   void galaxyFrame(out vec3 normal, out vec3 tangent) {
-    normal = normalize(vec3(0.42, 0.78, -0.46));
+    // 银道面整体高挂天幕：横跨视野时两端都保持在 23° 以上仰角，
+    // 不再像旧版那样右端一路斜落到山脊上
+    normal = normalize(vec3(0.30, 1.0, -0.95));
     tangent = normalize(cross(normal, vec3(0.0, 0.0, 1.0)));
   }
 
@@ -94,7 +96,8 @@ const COMMON = /* glsl */ `
     float main = exp(-pow((az + 0.72) / 0.26, 2.0));
     float secondary = 0.55 * exp(-pow((az + 0.28) / 0.22, 2.0));
     float arc = 0.35 + 0.65 * clamp(main + secondary, 0.0, 1.0);
-    float top = 0.12 + 0.26 * arc + 0.12 * main * main;
+    // 顶缘压在 15° 仰角以内，帘幕只在山脊上方薄薄一层，不铺满半屏
+    float top = 0.09 + 0.14 * arc + 0.045 * main * main;
     float vertical = smoothstep(0.02, 0.12, elevation)
                    * (1.0 - smoothstep(top - 0.05, top + 0.10, elevation));
     float window = horizontal * vertical;
@@ -154,14 +157,15 @@ const COMMON = /* glsl */ `
             + vec3(0.14, 0.42, 0.80) * glow) * window;
   }
 
-  // 月亮：钉在天球上的一轮蛾眉残月（约两成受光）。月面用切平面局部坐标
+  // 月亮：钉在天球上的一轮蛾眉残月（约两成受光），高悬东侧约 50° 仰角。
+  // 月面用切平面局部坐标
   // 绘制月海与环形山，明暗界线取球面法线与光照方向的零等值线，
   // 因此是弧而不是一条直边；暗面留极淡地照，亮缘仍有环形山亮环。
   const float MOON_RADIUS = 0.050;
 
   vec3 moonDirection() {
     // 独悬东侧高空（银纬 +0.33，银河带上方），与西北低空的极光对角相望
-    return normalize(vec3(0.66, 0.58, 1.0));
+    return normalize(vec3(0.40, 0.66, 0.64));
   }
 
   // 撞击坑：坑内压暗、坑缘一圈亮环
