@@ -79,63 +79,89 @@ const COMMON = /* glsl */ `
     return -0.045 + 0.095 * peaks + 0.008 * fbm(vec3(azimuth * 21.0, 0.0, 29.0));
   }
 
-  // 北极光：一道挂在北天高处的帘幕，横向铺展、纵向拉出细密光柱，
-  // 底缘随噪声起伏并缓慢摆动；颜色从氧绿过渡到氮的青紫与玫红。
-  // 用方位角与 dir.y（仰角正弦）钉在天球上，随镜头转动自然巡天。
+  // 北极光：真实极光只出现在高纬、贴着北方低空的「极光椭圆」上，
+  // 不会升到天顶、更不会横跨银河。这里把帘幕钉在西北低空（az≈-0.7），
+  // 底缘贴近山脊、向上抽出竖向光柱并渐隐成绿→青→紫的弧带，
+  // 与斜贯天幕的银河分开。
   vec3 renderAurora(vec3 dir, float time) {
-    // 只钉在北天顶的「一块」：以正北（+Z）为中心、偏高仰角的局部帘幕，
-    // 用方位角 + 仰角两个窗口圈定范围，边缘全部柔和淡出，不铺满全天。
     float az = atan(dir.x, dir.z);
     float elevation = dir.y;
-    float horizontal = 1.0 - smoothstep(0.20, 0.52, abs(az));
-    float vertical = smoothstep(0.24, 0.40, elevation)
-                   * (1.0 - smoothstep(0.76, 0.94, elevation));
+
+    // 横向以西北为中心，两端柔和淡出；纵向取极光椭圆的一段。
+    // 弧顶由一道主峰加一道次峰叠出：主峰处帘幕抽得更高，向银河一侧渐低，
+    // 因此既不是平顶色带，也不会斜着爬去撞上银河。
+    float horizontal = exp(-pow((az + 0.72) / 0.55, 2.0));
+    float main = exp(-pow((az + 0.72) / 0.26, 2.0));
+    float secondary = 0.55 * exp(-pow((az + 0.28) / 0.22, 2.0));
+    float arc = 0.35 + 0.65 * clamp(main + secondary, 0.0, 1.0);
+    float top = 0.12 + 0.26 * arc + 0.12 * main * main;
+    float vertical = smoothstep(0.02, 0.12, elevation)
+                   * (1.0 - smoothstep(top - 0.05, top + 0.10, elevation));
     float window = horizontal * vertical;
     if (window < 0.001) return vec3(0.0);
 
     // 帘幕底缘随噪声起伏并缓慢摆动，形成自然的波浪弧
     float fold = fbm(vec3(az * 3.0 + time * 0.015, 0.0, 5.0));
-    float sway = 0.018 * sin(time * 0.16 + az * 6.0)
-               + 0.012 * sin(time * 0.09 - az * 11.0);
-    float base = 0.40 + 0.07 * fold + sway;
+    float sway = 0.014 * sin(time * 0.16 + az * 6.0)
+               + 0.009 * sin(time * 0.09 - az * 11.0);
+    float base = 0.075 + 0.030 * fold + sway;
     float height = elevation - base;
-    if (height < -0.06 || height > 0.42) return vec3(0.0);
+    float localTop = top - base;
+    if (height < -0.04 || height > localTop + 0.06) return vec3(0.0);
 
-    // 上下边缘用平滑包络渐入渐出，绝不留硬切线
-    float envelope = smoothstep(-0.06, 0.015, height)
-                   * (1.0 - smoothstep(0.24, 0.42, height));
-    // 竖向帘幕：沿方位角的高频噪声随高度轻微倾斜，连续调制亮度
-    float rays = fbm(vec3(az * 22.0 + height * 3.0 + time * 0.02, height * 0.8, 9.0));
-    float fine = fbm(vec3(az * 46.0 + height * 5.0, height * 1.2, time * 0.04));
-    float columns = 0.14 + 0.86 * pow(clamp(rays * 0.55 + fine * 0.45, 0.0, 1.0), 2.1);
-    float shimmer = 0.6 + 0.4 * fbm(vec3(az * 8.0, height * 2.0, time * 0.10));
-    float body = envelope * columns * shimmer;
-    float rim = exp(-abs(height) * 26.0) * (0.3 + 0.7 * columns) * shimmer;
+    // 大尺度明暗：沿弧带分出主亮段与暗隙，连续渐入渐出而不是把帘幕切断
+    float segments = 0.45 + 0.55 * noise3(vec3(az * 3.2, 0.0, 7.0));
+    segments *= 0.75 + 0.25 * noise3(vec3(az * 9.0 + time * 0.02, 0.0, 3.0));
 
-    // 炫彩：底缘氧绿 → 青 → 紫 → 顶缘玫红；横向再让各道帘幕偏色不同
-    vec3 green = vec3(0.16, 1.0, 0.46);
-    vec3 teal = vec3(0.08, 0.76, 1.0);
-    vec3 violet = vec3(0.62, 0.26, 1.0);
-    vec3 rose = vec3(1.0, 0.28, 0.58);
-    vec3 tint = mix(green, teal, smoothstep(0.0, 0.12, height));
-    tint = mix(tint, violet, smoothstep(0.10, 0.26, height));
-    tint = mix(tint, rose, smoothstep(0.24, 0.40, height));
+    // 帘幕竖纹：细密窄纹叠两层噪声漂移，纹路随高度轻微倾斜。
+    // 暗隙不全黑，才像连续褶皱的帘幕而非一根根探照灯光柱
+    float drift = time * 0.03;
+    float lean = az * 52.0 + height * 1.8;
+    float n1 = noise3(vec3(lean, height * 0.5, drift));
+    float n2 = noise3(vec3(az * 96.0 + height * 1.2, 0.0, drift * 1.4));
+    float strand = 0.5 + 0.5 * sin(az * 165.0 + height * 2.0 + 9.0 * n1);
+    float strandFine = 0.5 + 0.5 * sin(az * 310.0 - height * 3.0 + 3.0 * n2);
+    float columns = 0.32 + 0.68 * pow(clamp(0.58 * strand + 0.42 * n2, 0.0, 1.0), 1.5);
+    columns *= 0.82 + 0.18 * strandFine;
+    float shimmer = 0.60 + 0.40 * noise3(vec3(az * 8.0, height * 1.6, time * 0.09));
+
+    // 相对高度决定色阶，同时让帘幕向上指数渐隐、顶端不收成尖锥
+    float h = clamp(height / max(localTop, 0.06), 0.0, 1.0);
+    float falloff = exp(-h * 1.5);
+    float envelope = smoothstep(-0.035, 0.008, height);
+    float body = envelope * columns * segments * shimmer * falloff * (0.45 + 0.75 * arc);
+    // 底缘一条连续的亮线：真实极光最亮的就是 100km 附近的氧绿下边缘
+    float rim = exp(-pow((height - 0.004) * 38.0, 2.0))
+              * (0.35 + 0.65 * columns) * segments;
+
+    // 炫彩：底缘氧绿主导 → 中段青 → 高处紫；高层氧红线只出现在主峰亮段，
+    // 真实极光也是强帘幕顶端才泛玫红，不会整条弧带一起花
+    vec3 green = vec3(0.20, 1.0, 0.42);
+    vec3 teal = vec3(0.10, 0.85, 0.72);
+    vec3 violet = vec3(0.55, 0.30, 0.95);
+    vec3 rose = vec3(1.0, 0.32, 0.55);
+    vec3 tint = mix(green, teal, smoothstep(0.10, 0.45, h));
+    tint = mix(tint, violet, smoothstep(0.38, 0.78, h));
+    float redCap = main * smoothstep(0.38, 0.92, h) * 0.85;
+    tint = mix(tint, rose, redCap);
+    tint *= mix(1.0, 0.85, smoothstep(0.60, 1.0, h));
     float hueDrift = 0.5 + 0.5 * sin(az * 7.0 + time * 0.06);
-    tint = mix(tint, mix(teal, rose, 0.55), hueDrift * 0.22);
+    tint = mix(tint, mix(teal, rose, 0.55), hueDrift * 0.12);
 
     // 帘幕外一圈极淡冷辉，让极光与夜空融合而不是硬贴上去
-    float glow = exp(-max(height, 0.0) * 8.0) * 0.010;
-    return (tint * body * 0.78 + vec3(0.55, 1.0, 0.72) * rim * 0.34
+    float glow = exp(-max(height, 0.0) * 9.0) * 0.012;
+    return (tint * body * 1.55 + vec3(0.50, 1.0, 0.60) * rim * 0.55
             + vec3(0.14, 0.42, 0.80) * glow) * window;
   }
 
-  // 月亮：钉在天球上的一轮盈凸月。月面用切平面局部坐标绘制月海与环形山，
-  // 明暗界线取球面法线与光照方向的零等值线，因此是弧而不是一条直边。
+  // 月亮：钉在天球上的一轮蛾眉残月（约两成受光）。月面用切平面局部坐标
+  // 绘制月海与环形山，明暗界线取球面法线与光照方向的零等值线，
+  // 因此是弧而不是一条直边；暗面留极淡地照，亮缘仍有环形山亮环。
   const float MOON_RADIUS = 0.050;
 
   vec3 moonDirection() {
-    // 默认视角里落在画面右上，与银河和极光错开；小幅推近时仍在视野内
-    return normalize(vec3(0.40, 0.58, 1.0));
+    // 独悬东侧高空（银纬 +0.33，银河带上方），与西北低空的极光对角相望
+    return normalize(vec3(0.66, 0.58, 1.0));
   }
 
   // 撞击坑：坑内压暗、坑缘一圈亮环
@@ -150,9 +176,9 @@ const COMMON = /* glsl */ `
     vec3 moonDir = moonDirection();
     float d = length(dir - moonDir);
 
-    // 月华：紧贴月缘的亮晕 + 外圈极淡的冷辉，后处理辉光还会再放大一次
-    halo = vec3(0.55, 0.62, 0.85) * exp(-d * d / (MOON_RADIUS * MOON_RADIUS * 9.0)) * 0.10
-         + vec3(0.30, 0.40, 0.65) * exp(-d * 22.0) * 0.055;
+    // 月华：只紧贴月缘一小圈，蛾眉月不需要铺天盖地的光晕
+    halo = vec3(0.55, 0.62, 0.85) * exp(-d * d / (MOON_RADIUS * MOON_RADIUS * 4.0)) * 0.075
+         + vec3(0.30, 0.40, 0.65) * exp(-d * 34.0) * 0.030;
 
     discMask = 1.0 - smoothstep(MOON_RADIUS - 0.0015, MOON_RADIUS + 0.0015, d);
     if (discMask < 0.001) {
@@ -183,13 +209,15 @@ const COMMON = /* glsl */ `
                * exp(-length(uv - vec2(0.32, 0.30)) * 2.2);
     albedo += vec3(0.55, 0.55, 0.52) * craters + vec3(0.10, 0.10, 0.09) * rays;
 
-    // 明暗界线：dot(球面法线, 光向) 的零等值线；光向偏一些才是盈凸月而非满月，
-    // 未照亮的月面留一层极淡的地照微光
-    float illum = dot(vec3(uv, sphereZ), normalize(vec3(0.80, 0.12, 0.58)));
-    float lit = smoothstep(-0.05, 0.09, illum);
+    // 明暗界线：dot(球面法线, 光向) 的零等值线；光向带明显负 z（太阳在月后侧方），
+    // 零等值线被推到 uv.x≈0.66 的弧上，只留一道细窄亮弧，才是蛾眉月而非半轮
+    float illum = dot(vec3(uv, sphereZ), normalize(vec3(0.90, 0.08, -0.82)));
+    float lit = smoothstep(-0.03, 0.05, illum);
     float limb = 0.35 + 0.65 * sphereZ;
-    vec3 surface = albedo * (0.10 + 0.90 * lit) * limb;
-    surface += vec3(0.09, 0.11, 0.16) * (1.0 - lit) * limb;
+    vec3 surface = albedo * (0.08 + 0.92 * lit) * limb;
+    // 暗面只留一层极淡的地照，亮缘附近仍看得到环形山的亮环
+    surface += vec3(0.035, 0.042, 0.065) * (1.0 - lit) * limb;
+    surface += vec3(0.24, 0.24, 0.22) * max(craters, 0.0) * lit * limb;
 
     // 只略高于 1，避免月面过曝成一片白、月海与明暗界线被冲掉
     discColor = surface * 1.18;
@@ -388,9 +416,9 @@ const SCENE_FRAGMENT = /* glsl */ `
       // 大气质量：天顶几乎无消光，贴近地平线星光被吃掉大半并偏红
       float heightAbove = max(dir.y - ridge, 0.0);
       float airmass = mix(0.28, 1.0, smoothstep(0.0, 0.8, dir.y));
-      // 月光会把附近的星光压淡，越靠近月亮越明显
+      // 蛾眉月的光很弱，只在月缘一小圈把星光轻轻压淡，不污染整片天幕
       float moonDistance = length(dir - moonDirection());
-      float moonWash = 1.0 - 0.82 * exp(-moonDistance * 7.0);
+      float moonWash = 1.0 - 0.35 * exp(-moonDistance * 16.0);
       // 四层星场：远层极密极暗，近层稀疏明亮，整体密度随银纬变化
       vec3 stars = starLayer(dir, 190.0, 1.0, 0.13, 0.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
       stars += starLayer(dir, 88.0, 7.0, 0.10, 0.8, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
@@ -405,7 +433,7 @@ const SCENE_FRAGMENT = /* glsl */ `
       renderMoon(dir, moonDisc, moonMask, moonHalo);
       color += moonHalo;
 
-      // 北极光帘幕：钉在北天顶，星点仍能透过它，随镜头转动自然巡天
+      // 北极光帘幕：钉在西北低空，星点仍能透过它，随镜头转动自然巡天
       color += renderAurora(dir, u_time);
 
       // 地平线的大气辉光：落日余温与远处城市光污染
