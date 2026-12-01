@@ -133,21 +133,22 @@ export function setupMuyu(widget: HTMLElement) {
     }
   }
 
+  // 击中帧前置:0% 即打击瞬间,后面全是回弹,消除「先抬手再落下」的视觉延迟
   function playStrike() {
     if (reduceMotion.matches || !mallet.animate) return;
     malletStrike?.cancel();
     woodBounce?.cancel();
     malletStrike = mallet.animate([
-      { transform: 'rotate(-46deg)' },
-      { transform: 'rotate(-56deg)', offset: .16, easing: 'ease-out' },
-      { transform: 'rotate(-30deg)', offset: .72 },
+      { transform: 'rotate(-56deg)' },
+      { transform: 'rotate(-32deg)', offset: .34, easing: 'ease-out' },
+      { transform: 'rotate(-40deg)', offset: .6, easing: 'ease-in-out' },
       { transform: 'rotate(-35deg)' },
-    ], { duration: 145 });
+    ], { duration: 160 });
     woodBounce = wood.animate([
-      { transform: 'scale(1.04, .92)' },
-      { transform: 'scale(.98, 1.03)', offset: .5 },
+      { transform: 'scale(1.05, .9)' },
+      { transform: 'scale(.98, 1.03)', offset: .45, easing: 'ease-out' },
       { transform: 'scale(1)' },
-    ], { duration: 150, easing: 'ease-out' });
+    ], { duration: 160, easing: 'ease-out' });
   }
 
   function showFeedback(message: string, floating = false) {
@@ -187,7 +188,19 @@ export function setupMuyu(widget: HTMLElement) {
     if (event.key === ' ') event.preventDefault();
   });
 
-  button.addEventListener('click', async () => {
+  // 按下即响:click 要等抬起,pointerdown 在触点瞬间触发,打击感零延迟
+  button.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    button.click();
+  });
+
+  // pointerdown 已处理鼠标敲击,click 仅保留键盘激活与程序化调用(detail === 0),避免一次点击计两次数
+  button.addEventListener('click', (event) => {
+    if (event.detail > 0) return;
+    void tap();
+  });
+
+  async function tap() {
     playStrike();
     if (pending >= 8) {
       showFeedback('等一下再敲');
@@ -208,7 +221,7 @@ export function setupMuyu(widget: HTMLElement) {
     } finally {
       pending--;
     }
-  });
+  }
 
   document.addEventListener('visibilitychange', updateConnection);
   window.addEventListener('focus', () => { if (active) void updatePersonalTaps(); });

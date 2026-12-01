@@ -1,0 +1,661 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const title = '赛博木鱼 · 数字禅房 | 码得清玩具箱';
+const description = '全屏赛博木鱼禅房：敲的是木鱼，静的是内心。木声本地合成、涟漪与功德齐飞，计数与起始页实时同步，每七敲浮现一句禅语。';
+const burstSlots = [0, 1, 2, 3];
+---
+
+<Base title={title} description={description} nav="toys">
+  <!-- 全屏禅房舞台：盖住整站框架，ESC 出定后露出下面的正常页面 -->
+  <div id="my-stage">
+    <span class="my-chan" aria-hidden="true">禅</span>
+    <div class="my-halo" aria-hidden="true"></div>
+    <div class="my-halo two" aria-hidden="true"></div>
+
+    <header class="my-hud">
+      <h1>🪵 赛博木鱼</h1>
+      <p>数字禅房 · 一敲一念</p>
+    </header>
+    <div class="my-ctrl">
+      <button class="my-btn" id="my-sound" type="button" aria-label="开关木鱼声"></button>
+      <button class="my-btn ghost" id="my-exit" type="button">收工 ESC</button>
+    </div>
+
+    <div class="my-center">
+      <div class="my-altar">
+        <div class="my-cushion" aria-hidden="true"></div>
+        <div id="my-rings" aria-hidden="true">
+          {burstSlots.map(() => <><span></span><span></span></>)}
+        </div>
+        <div id="my-dust" aria-hidden="true">
+          {burstSlots.map(() => <><span></span><span></span></>)}
+        </div>
+        <button id="my-fish" type="button" aria-label="敲一下木鱼">
+          <span class="my-mallet" aria-hidden="true"></span>
+          <span class="my-wood" aria-hidden="true"></span>
+        </button>
+        <div id="my-floats" aria-hidden="true">
+          {burstSlots.map(() => <span></span>)}
+        </div>
+      </div>
+      <div class="my-stats">
+        <p class="row">
+          <span>全站累计 <b id="my-total">—</b> 敲</span>
+          <span class="sep">·</span>
+          <span>我敲了 <b id="my-personal">0</b> 下</span>
+        </p>
+        <em id="my-state">正在连接…</em>
+      </div>
+      <p class="my-feedback" id="my-feedback" role="status"></p>
+    </div>
+
+    <p class="my-quote" id="my-quote">敲的是木鱼，静的是内心。</p>
+    <p class="my-bigquote" id="my-bigquote" aria-hidden="true"></p>
+    <div class="my-flash" id="my-flash" aria-hidden="true"></div>
+  </div>
+
+  <!-- 出定后露出的正常页面 -->
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 赛博木鱼</nav>
+    <h1>🪵 赛博木鱼</h1>
+    <p class="sub">刚才在禅房里敲了几下？这里是它的注解：一件被我们做得很庄重的摸鱼玩具。</p>
+  </section>
+
+  <section class="prose">
+    <h2>为什么是木鱼</h2>
+    <p>
+      木鱼睁眼不闭，古人敲它，是提醒自己：<b>觉知不能断</b>。程序员也一样——写代码的每一分钟，
+      都在和自己的注意力、情绪与贪念过招。敲下的一瞬，你只做一件事：落、响、静。
+      这几乎是我们一天里唯一完整的当下。
+    </p>
+    <p>
+      所以这间禅房没有排行榜，也没有 KPI。功德数字会一直涨，但它不为炫耀，只为证明：
+      你曾一次又一次，把飞出去的念头收回来。声音落下之处，念头随之而安。
+    </p>
+    <p><b>敲的是木鱼，静的是内心。</b>烦恼 −1，专注 +1，如此往复，即是修行。</p>
+    <h2>玩法</h2>
+    <ul>
+      <li><b>点击木鱼</b>或按<b>空格</b>敲击，长按空格可以连击——敲得太急，功德系统会限流。</li>
+      <li>每七敲，浮现一句禅语；底部的文案会随时间轮转。</li>
+      <li>右上角可开关声音。木鱼是空腔木声，由浏览器本地合成，不加载任何音频文件。</li>
+      <li><b>ESC</b> 出定，回到这段文字。老板突袭？按 <b>B</b> 或点右上角 🕶️，秒切正经工作屏。</li>
+    </ul>
+    <p>
+      计数与起始页的小木鱼<b>实时同步</b>：全站累计的那串数字，是你的、也是每一个摸鱼人共同攒下的功德。
+      想要更多正当摸鱼理由，去 <a href="/toys/">玩具箱</a> 逛逛。
+    </p>
+  </section>
+</Base>
+
+<style>
+  /* 舞台强制暖夜禅房：木鱼不分昼夜 */
+  #my-stage {
+    --zen-serif: "Songti SC", "STSong", "SimSun", "Noto Serif SC", serif;
+    position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+    display: flex; flex-direction: column;
+    background: radial-gradient(ellipse at 50% 118%, #241a10 0%, #120e09 55%, #070605 100%);
+    color: #ece5d8; user-select: none;
+  }
+  #my-stage[hidden] { display: none; }
+  .my-chan {
+    position: absolute; left: 50%; top: 52%; z-index: 0;
+    transform: translate(-50%, -50%); font-family: var(--zen-serif);
+    font-size: 72vmin; line-height: 1; color: #f4e8c8; opacity: .032; pointer-events: none;
+  }
+  .my-halo {
+    position: absolute; left: 50%; top: 56%; width: 74vmin; height: 74vmin;
+    transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, #ffd98f17 0%, transparent 62%);
+    animation: my-breathe 7s ease-in-out infinite;
+  }
+  .my-halo.two {
+    width: 120vmin; height: 120vmin; animation: none;
+    background: radial-gradient(circle, #ffd98f0c 0%, transparent 60%);
+  }
+  @keyframes my-breathe { 50% { transform: translate(-50%, -50%) scale(1.09); } }
+
+  .my-hud { position: absolute; top: 22px; left: 26px; z-index: 5; pointer-events: none; text-shadow: 0 2px 12px #000a; }
+  .my-hud h1 { margin: 0; font-size: 22px; letter-spacing: -.3px; }
+  .my-hud p { margin: 6px 0 0; font-size: 13px; color: #cbb98f; letter-spacing: .2em; }
+  .my-ctrl { position: absolute; top: 22px; right: 20px; z-index: 6; display: flex; gap: 10px; }
+  .my-btn {
+    font-family: inherit; font-size: 13px; padding: 6px 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--brand); background: var(--brand); color: #fff;
+  }
+  .my-btn.ghost { background: rgba(255,255,255,.04); border-color: #ffffff40; color: #e0d6c2; }
+
+  .my-center {
+    position: relative; z-index: 2; flex: 1; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 22px; padding-bottom: 2vh;
+  }
+  .my-altar { position: relative; display: grid; place-items: center; }
+  .my-cushion {
+    position: absolute; bottom: -9%; z-index: 0; width: 124%; height: 32%;
+    border-radius: 50%; background: radial-gradient(ellipse at 50% 28%, #46311f, #2a1c12 72%);
+    box-shadow: 0 26px 60px #000c, inset 0 3px 6px #ffffff14;
+  }
+  #my-rings, #my-dust, #my-floats { position: absolute; inset: 0; pointer-events: none; }
+  #my-rings { z-index: 1; }
+  #my-dust { z-index: 2; }
+  #my-floats { z-index: 4; }
+  #my-fish {
+    position: relative; z-index: 3; width: clamp(230px, 42vmin, 460px); aspect-ratio: 10/7;
+    border: none; background: transparent; cursor: pointer; touch-action: manipulation; padding: 0;
+  }
+  #my-fish:focus-visible { outline: 2px solid #ffd98f; outline-offset: 6px; border-radius: 18px; }
+  .my-wood {
+    position: absolute; left: 7%; bottom: 12%; width: 74%; height: 58%;
+    border-radius: 42% 52% 40% 32% / 65% 70% 34% 34%; transform-origin: center bottom;
+    background: repeating-linear-gradient(167deg, transparent 0 9px, #4a1f182e 10px 15px),
+      linear-gradient(168deg, #f2b078, #c06a40 54%, #7c3d26);
+    box-shadow: inset 0 4px 3px #ffdfab9b, inset 0 -10px 6px #57291768, 0 16px 34px #1e110766;
+  }
+  .my-wood::after {
+    content: ''; position: absolute; inset: auto 13% 17% 12%; height: 9px;
+    border-radius: 50%; background: #4c2418; box-shadow: 0 2px 0 #eda372;
+  }
+  .my-mallet {
+    position: absolute; z-index: 2; width: 47%; height: 5.5%; top: 1%; right: 1%;
+    border-radius: 999px; background: linear-gradient(#e2a876, #865035);
+    transform: rotate(-35deg); transform-origin: 88% 50%; box-shadow: 0 4px 10px #0006;
+  }
+  .my-mallet::before {
+    content: ''; position: absolute; width: clamp(18px, 3.4vmin, 34px); aspect-ratio: 1;
+    left: -2%; top: 50%; transform: translate(-38%, -50%); border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #e9ac7e, #81432c 85%);
+  }
+  #my-rings span {
+    position: absolute; left: 50%; top: 58%; width: 38vmin; height: 38vmin;
+    margin: -19vmin 0 0 -19vmin; border: 2px solid #eccf95; border-radius: 50%; opacity: 0;
+  }
+  #my-dust span {
+    position: absolute; left: 32%; top: 30%; width: 36%; height: 32%; opacity: 0;
+    background:
+      radial-gradient(circle at 15% 66%, #ffd98f 1.5px, transparent 2.5px),
+      radial-gradient(circle at 42% 33%, #fff6dd 1px, transparent 2px),
+      radial-gradient(circle at 64% 74%, #ffd98f 2px, transparent 3px),
+      radial-gradient(circle at 88% 45%, #ffd98f 1.5px, transparent 2.5px);
+  }
+  #my-floats span {
+    position: absolute; top: 14%; opacity: 0; font-size: clamp(15px, 2.6vmin, 22px); font-weight: 700;
+    color: #ffd98f; text-shadow: 0 2px 14px #000000a0; white-space: nowrap;
+  }
+
+  .my-stats { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .my-stats .row { margin: 0; display: flex; align-items: baseline; gap: 12px; font-size: 14px; color: #b8ac93; }
+  .my-stats b {
+    display: inline-block; font: 700 clamp(18px, 2.6vmin, 26px)/1 var(--mono);
+    color: #f0d9a6; font-variant-numeric: tabular-nums;
+  }
+  #my-personal { color: #ffd98f; }
+  .my-stats em { font-style: normal; font-size: 12px; color: #b8ac93; opacity: .55; }
+  .my-feedback { min-height: 20px; margin: -12px 0 0; font-size: 13px; color: #e8b06a; }
+
+  .my-quote {
+    position: relative; z-index: 2; margin: 0 0 26px; text-align: center;
+    font-family: var(--zen-serif); font-size: clamp(15px, 2vmin, 19px);
+    color: #cbb98f; letter-spacing: .12em;
+  }
+  .my-bigquote {
+    position: absolute; left: 50%; top: 24%; z-index: 4; margin: 0; opacity: 0; pointer-events: none;
+    transform: translate(-50%, -50%); font-family: var(--zen-serif);
+    font-size: clamp(20px, 4vmin, 34px); color: #f0d9a6; letter-spacing: .3em;
+    text-shadow: 0 0 30px #ffd98f4d, 0 2px 14px #000c; white-space: nowrap;
+  }
+  .my-flash {
+    position: absolute; left: 50%; top: 60%; z-index: 6;
+    width: min(100vmin, 880px); aspect-ratio: 1; transform: translate(-50%, -50%);
+    pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, #ffe9c05e, transparent 68%);
+  }
+
+  @media (max-width: 560px) {
+    .my-hud { top: 14px; left: 14px; }
+    .my-hud h1 { font-size: 17px; }
+    .my-hud p { font-size: 11px; }
+    .my-ctrl { top: 14px; right: 12px; }
+    .my-center { gap: 18px; }
+    .my-stats .row { font-size: 12px; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .my-bigquote { white-space: normal; width: 86vw; text-align: center; letter-spacing: .18em; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .my-halo { animation: none; }
+  }
+</style>
+
+<script>
+  import { apiBase } from '../../scripts/start/sync';
+  import { personalTaps } from '../../scripts/start/muyu-personal';
+
+  const stage = document.getElementById('my-stage')!;
+  const fishBtn = document.getElementById('my-fish') as HTMLButtonElement;
+  const mallet = fishBtn.querySelector<HTMLElement>('.my-mallet')!;
+  const wood = fishBtn.querySelector<HTMLElement>('.my-wood')!;
+  const rings = document.getElementById('my-rings')!;
+  const dust = document.getElementById('my-dust')!;
+  const floats = document.getElementById('my-floats')!;
+  const flash = document.getElementById('my-flash')!;
+  const totalEl = document.getElementById('my-total')!;
+  const personalEl = document.getElementById('my-personal')!;
+  const stateEl = document.getElementById('my-state')!;
+  const feedbackEl = document.getElementById('my-feedback')!;
+  const quoteEl = document.getElementById('my-quote')!;
+  const bigQuoteEl = document.getElementById('my-bigquote')!;
+  const soundBtn = document.getElementById('my-sound') as HTMLButtonElement;
+
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const formatter = new Intl.NumberFormat('zh-CN');
+
+  // ── 文案池：短浮字 / 七敲禅语 / 底部轮转偈语 ──
+  const FLOATS = ['功德 +1', '烦恼 −1', '心无挂碍', '一念清净'];
+  const BIG_QUOTES = [
+    '应无所住，而生其心',
+    '色即是空，空即是码',
+    '一行代码一菩提',
+    '念起即觉，觉之即无',
+    '过去心不可得',
+    '万法归一，一归何处',
+    '菩提本无树，代码亦非台',
+  ];
+  const ZEN_LINES = [
+    '敲的是木鱼，静的是内心。',
+    '木鱼不语，答案自在心中。',
+    '节奏即呼吸，呼吸即当下。',
+    '声音落下之处，念头随之而安。',
+    '不为功德，只为此刻的专注与安宁。',
+    '代码是逻辑的修行，敲鱼是心灵的归处。',
+    '心静，则码稳；念动，则 bug 生。',
+  ];
+  let floatIdx = 0;
+  let bigIdx = 0;
+  let zenIdx = 0;
+
+  // ── 计数服务：与起始页小木鱼同一个 Durable Object，WS 实时优先、HTTP 轮询兜底 ──
+  const POLL_INTERVAL = 15_000;
+  let endpoint: URL | undefined;
+  try {
+    const localWorker = ['localhost', '127.0.0.1'].includes(location.hostname) && location.port === '8787';
+    endpoint = new URL('/api/muyu', (localWorker ? location.origin : apiBase()) || location.origin);
+  } catch {
+    endpoint = undefined;
+  }
+
+  let total = -1;
+  let savedPersonalTaps = 0;
+  let temporaryPersonalTaps = 0;
+  let enabled = true;
+  let onPage = true;
+  let active = false;
+  let live = false;
+  let socket: WebSocket | undefined;
+  let pollTimer: number | undefined;
+  let retryTimer: number | undefined;
+  let retryDelay = 1_000;
+  let refreshing = false;
+  let pending = 0;
+
+  function paint(payload: { total?: unknown }) {
+    const next = payload?.total;
+    if (typeof next !== 'number' || !Number.isSafeInteger(next) || next < 0) return false;
+    if (next > total) {
+      total = next;
+      totalEl.textContent = formatter.format(total);
+    }
+    return true;
+  }
+
+  async function updatePersonalTaps(increment = false) {
+    try {
+      const saved = await personalTaps(increment);
+      savedPersonalTaps = Math.max(savedPersonalTaps, saved);
+    } catch {
+      if (increment) temporaryPersonalTaps++;
+    }
+    personalEl.textContent = formatter.format(savedPersonalTaps + temporaryPersonalTaps);
+  }
+
+  async function refresh() {
+    if (!active || !endpoint || live || refreshing) return;
+    refreshing = true;
+    try {
+      const response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(8_000) });
+      if (!response.ok || !paint(await response.json())) throw new Error('Invalid count');
+      if (active && !live) stateEl.textContent = '定时同步';
+    } catch {
+      if (active && !live) stateEl.textContent = '连接中断，重试中…';
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  function connect() {
+    if (!active || !endpoint || socket) return;
+    let connection: WebSocket;
+    try {
+      const socketUrl = new URL(endpoint);
+      socketUrl.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+      connection = new WebSocket(socketUrl);
+    } catch {
+      return; // 受限环境继续用 HTTP 同步。
+    }
+    socket = connection;
+    const watchdog = window.setTimeout(() => connection.close(), 8_000);
+    connection.addEventListener('message', (event) => {
+      if (socket !== connection) return;
+      try {
+        if (!paint(JSON.parse(event.data))) return;
+      } catch {
+        return;
+      }
+      window.clearTimeout(watchdog);
+      live = true;
+      retryDelay = 1_000;
+      stateEl.textContent = '实时共享';
+    });
+    connection.addEventListener('close', () => {
+      window.clearTimeout(watchdog);
+      if (socket !== connection) return;
+      socket = undefined;
+      live = false;
+      if (!active) return;
+      stateEl.textContent = '正在重连…';
+      void refresh();
+      retryTimer = window.setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 30_000);
+    });
+  }
+
+  function updateConnection() {
+    const next = enabled && onPage && !document.hidden;
+    if (active === next) return;
+    active = next;
+    if (active) {
+      connect();
+      void refresh();
+      void updatePersonalTaps();
+      pollTimer = window.setInterval(refresh, POLL_INTERVAL);
+    } else {
+      window.clearInterval(pollTimer);
+      window.clearTimeout(retryTimer);
+      const previous = socket;
+      socket = undefined;
+      live = false;
+      previous?.close();
+    }
+  }
+
+  document.addEventListener('visibilitychange', updateConnection);
+  window.addEventListener('pagehide', () => { onPage = false; updateConnection(); });
+  window.addEventListener('pageshow', () => { onPage = true; updateConnection(); });
+  void updatePersonalTaps();
+  updateConnection();
+
+  // ── 敲击特效：复用元素和动画，只改变缩放、位移与透明度 ──
+  const supportsEffects = typeof Animation === 'function' && typeof KeyframeEffect === 'function';
+  const effects: Animation[] = [];
+  function createEffect(element: Element, frames: Keyframe[], timing: KeyframeEffectOptions) {
+    if (!supportsEffects) return;
+    const animation = new Animation(new KeyframeEffect(element, frames, timing), document.timeline);
+    effects.push(animation);
+    return animation;
+  }
+
+  function replay(animation: Animation | undefined) {
+    if (!animation) return;
+    animation.currentTime = 0;
+    animation.play();
+  }
+
+  // AudioContext 首次创建有可感延迟:页面空闲时预热,点击时只需 resume
+  function warmAudio() {
+    if (muted || audioCtx) return;
+    try {
+      audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      if (audioCtx.state === 'suspended') void audioCtx.resume();
+    } catch { /* 无声环境忽略 */ }
+  }
+  if ('requestIdleCallback' in window) requestIdleCallback(warmAudio);
+  else window.setTimeout(warmAudio, 1_500);
+
+  // 击中帧前置:0% 即打击瞬间,后面全是回弹,消除「先抬手再落下」的视觉延迟
+  const malletStrike = createEffect(mallet, [
+    { transform: 'rotate(-62deg)' },
+    { transform: 'rotate(-28deg)', offset: .3, easing: 'ease-out' },
+    { transform: 'rotate(-40deg)', offset: .58, easing: 'ease-in-out' },
+    { transform: 'rotate(-35deg)' },
+  ], { duration: 260 });
+  const woodBounce = createEffect(wood, [
+    { transform: 'scale(1.07, .88)' },
+    { transform: 'scale(.98, 1.03)', offset: .4, easing: 'ease-out' },
+    { transform: 'scale(1)' },
+  ], { duration: 260 });
+  const flashPulse = createEffect(flash, [{ opacity: .27 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
+  const personalBump = createEffect(personalEl, [
+    { transform: 'scale(1.28)' }, { transform: 'scale(1)' },
+  ], { duration: 180, easing: 'ease-out' });
+  const quoteFade = createEffect(quoteEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 800, easing: 'ease-out' });
+  const bigQuoteAnim = createEffect(bigQuoteEl, [
+    { opacity: 0, transform: 'translate(-50%, -40%) scale(.94)' },
+    { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: .2 },
+    { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: .72 },
+    { opacity: 0, transform: 'translate(-50%, -56%) scale(1.02)' },
+  ], { duration: 2_800, easing: 'ease-out' });
+
+  const BURST_INTERVAL = 160;
+  const ringNodes = Array.from(rings.children);
+  const dustNodes = Array.from(dust.children);
+  const bursts = Array.from(floats.querySelectorAll('span'), (popup, index) => {
+    popup.style.left = `${[34, 50, 40, 56][index]}%`;
+    const drift = index % 2 === 0 ? -24 : 20;
+    const ringEffects = [0, 75].map((delay, layer) => createEffect(ringNodes[index * 2 + layer]!, [
+      { transform: 'scale(.45)', opacity: layer === 0 ? .9 : .55 },
+      { transform: 'scale(2.3)', opacity: 0 },
+    ], { duration: 550, delay, easing: 'cubic-bezier(.2,.6,.35,1)' }));
+    const dustEffects = [-1, 1].map((direction, layer) => createEffect(dustNodes[index * 2 + layer]!, [
+      { transform: `translate(0, ${layer * 8}px) scale(.8)`, opacity: .95 },
+      { transform: `translate(${direction * 40 + drift / 2}px, ${-68 - layer * 26}px) rotate(${direction * 15}deg) scale(1.15)`, opacity: 0 },
+    ], { duration: 600, easing: 'ease-out' }));
+    const popupEffect = createEffect(popup, [
+      { opacity: 0, transform: 'translate(0, 14px) scale(.85)' },
+      { opacity: 1, transform: `translate(${drift * .4}px, -8px) scale(1)`, offset: .18 },
+      { opacity: 0, transform: `translate(${drift}px, -68px) scale(1)` },
+    ], { duration: 620, easing: 'ease-out' });
+    return { popup, animations: [...ringEffects, ...dustEffects, popupEffect] };
+  });
+
+  let nextBurstAt = 0;
+  let burstIndex = 0;
+  function playStrike() {
+    if (reduceMotion.matches || !supportsEffects) {
+      showFeedback(FLOATS[floatIdx++ % FLOATS.length]!);
+      return;
+    }
+    replay(malletStrike);
+    replay(woodBounce);
+
+    // 连敲始终有击打反馈，较重的特效按固定频率出场，四组刚好覆盖最长动画。
+    const now = performance.now();
+    if (now < nextBurstAt) return;
+    nextBurstAt = now + BURST_INTERVAL;
+    const burst = bursts[burstIndex++ % bursts.length]!;
+    burst.popup.textContent = FLOATS[floatIdx++ % FLOATS.length]!;
+    burst.animations.forEach(replay);
+    replay(flashPulse);
+  }
+
+  function clearEffects() {
+    effects.forEach((animation) => animation.cancel());
+    nextBurstAt = 0;
+  }
+  reduceMotion.addEventListener('change', clearEffects);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearEffects();
+  });
+
+  let feedbackTimer: number | undefined;
+  function showFeedback(message: string) {
+    if (feedbackEl.textContent !== message) feedbackEl.textContent = message;
+    window.clearTimeout(feedbackTimer);
+    feedbackTimer = window.setTimeout(() => { feedbackEl.textContent = ''; }, 2_000);
+  }
+
+  function showBigQuote() {
+    if (reduceMotion.matches || !bigQuoteAnim) return;
+    bigQuoteEl.textContent = BIG_QUOTES[bigIdx++ % BIG_QUOTES.length]!;
+    replay(bigQuoteAnim);
+  }
+
+  // ── 木鱼声：WebAudio 本地合成「笃」，无音频文件 ──
+  let audioCtx: AudioContext | undefined;
+  let audioOutput: GainNode | undefined;
+  let noiseBuffer: AudioBuffer | undefined;
+  let muted = false;
+  try {
+    muted = localStorage.getItem('mqdq-muyu-muted') === '1';
+  } catch { /* 忽略 */ }
+  function paintSoundBtn() {
+    soundBtn.textContent = muted ? '🔇 静音' : '🔊 声音';
+  }
+  paintSoundBtn();
+  soundBtn.addEventListener('click', () => {
+    muted = !muted;
+    try {
+      localStorage.setItem('mqdq-muyu-muted', muted ? '1' : '0');
+    } catch { /* 忽略 */ }
+    paintSoundBtn();
+  });
+
+  function playSound() {
+    if (muted) return;
+    try {
+      audioCtx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      if (audioCtx.state === 'suspended') void audioCtx.resume();
+      if (!audioOutput) {
+        audioOutput = audioCtx.createGain();
+        audioOutput.gain.value = .8;
+        audioOutput.connect(audioCtx.destination);
+      }
+      if (!noiseBuffer) {
+        // 瞬态噪声首次敲击时生成，后续共用采样。
+        const n = Math.floor(audioCtx.sampleRate * .028);
+        noiseBuffer = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      }
+      const t = audioCtx.currentTime;
+      const detune = Math.random() * 22; // 每敲微微变调，避免机械感
+      // 空腔主音：木鱼「笃」的低频衰减
+      const body = audioCtx.createOscillator();
+      const bodyGain = audioCtx.createGain();
+      body.type = 'sine';
+      body.frequency.setValueAtTime(170 + detune, t);
+      body.frequency.exponentialRampToValueAtTime(128, t + .1);
+      bodyGain.gain.setValueAtTime(.6, t);
+      bodyGain.gain.exponentialRampToValueAtTime(.001, t + .16);
+      body.connect(bodyGain).connect(audioOutput);
+      body.start(t);
+      body.stop(t + .18);
+      // 木皮泛音
+      const harm = audioCtx.createOscillator();
+      const harmGain = audioCtx.createGain();
+      harm.type = 'triangle';
+      harm.frequency.setValueAtTime(460 + detune * 2, t);
+      harmGain.gain.setValueAtTime(.16, t);
+      harmGain.gain.exponentialRampToValueAtTime(.001, t + .07);
+      harm.connect(harmGain).connect(audioOutput);
+      harm.start(t);
+      harm.stop(t + .09);
+      // 敲击瞬态：极短噪声过带通
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2_100;
+      bp.Q.value = 1;
+      const noiseGain = audioCtx.createGain();
+      noiseGain.gain.value = .45;
+      noise.connect(bp).connect(noiseGain).connect(audioOutput);
+      noise.start(t);
+    } catch { /* 无声环境忽略 */ }
+  }
+
+  // ── 敲击主流程 ──
+  let tapCount = 0;
+  async function tap() {
+    if (stage.hidden) return;
+    playStrike();
+    playSound();
+    tapCount++;
+    if (tapCount % 7 === 0) showBigQuote();
+    if (!endpoint) {
+      showFeedback('计数服务不可用，静心就好');
+      return;
+    }
+    if (pending >= 8) {
+      showFeedback('等一下再敲');
+      return;
+    }
+    pending++;
+    try {
+      const response = await fetch(endpoint, { method: 'POST', signal: AbortSignal.timeout(8_000) });
+      if (response.status === 429) {
+        showFeedback('敲得太快啦');
+        return;
+      }
+      if (!response.ok || !paint(await response.json())) throw new Error('Invalid tap');
+      void updatePersonalTaps(true);
+      if (!stage.hidden && !document.hidden && !reduceMotion.matches) replay(personalBump);
+    } catch {
+      showFeedback('暂未确认，请稍后再敲');
+    } finally {
+      pending--;
+    }
+  }
+
+  // 按下即响:click 要等抬起,pointerdown 在触点瞬间触发,打击感零延迟;
+  // preventDefault 阻止点击抢焦点,空格敲击时不会点亮 :focus-visible 金框;
+  // click 仅保留键盘激活(detail === 0),避免鼠标双触发
+  fishBtn.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    if (event.button !== 0) return;
+    void tap();
+  });
+  fishBtn.addEventListener('click', (event) => {
+    if (event.detail === 0) void tap();
+  });
+
+  // 空格连击：节流 170ms 兜底按住不松的情况；ESC 出定（老板屏开着时先归老板屏）
+  let lastSpace = 0;
+  addEventListener('keydown', (event) => {
+    if (stage.hidden) return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      const now = performance.now();
+      if (now - lastSpace < 170) return;
+      lastSpace = now;
+      void tap();
+    } else if (event.key === 'Escape') {
+      if (!document.documentElement.dataset.boss) exit();
+    }
+  });
+
+  function exit() {
+    stage.hidden = true;
+    clearEffects();
+    enabled = false;
+    updateConnection();
+    scrollTo({ top: 0 });
+  }
+  document.getElementById('my-exit')!.addEventListener('click', exit);
+
+  // 底部偈语轮转
+  function rotateQuote() {
+    if (stage.hidden) return;
+    zenIdx = (zenIdx + 1) % ZEN_LINES.length;
+    quoteEl.textContent = ZEN_LINES[zenIdx]!;
+    if (!document.hidden && !reduceMotion.matches) replay(quoteFade);
+  }
+  window.setInterval(rotateQuote, 9_000);
+</script>

@@ -40,6 +40,9 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 - 暗色主题：`html[data-theme=dark]` + localStorage `mqdq-theme`；body 用 `overflow-x: clip`（hidden 会废掉后代 sticky——已不用 sticky，但坑要记住）
 - 动效：body.fx 类由 JS 添加才启用入场动画；prefers-reduced-motion 全量退化；矩阵雨 canvas 用 destination-out 擦除式淡出（普通深色覆盖会盖住 Hero 光晕）
 - 收录数据在 src/data/tools.ts（38 条含 roast 毒舌点评）；API 价格在 model-prices.ts（标了"更新于 2026-11"，改动只动这一个文件）
+- 木鱼计数走 CF Worker `/api/muyu`（muyu-counter.js：Durable Object SQL 单行计数 + WebSocket 广播 + KV 限流），Origin 白名单硬编码三域名 + localhost；起始页小木鱼（src/components/Muyu.astro + src/scripts/start/muyu.ts）与玩具箱大屏（src/pages/toys/muyu.astro）共用同一计数与 IndexedDB 个人计数（src/scripts/start/muyu-personal.ts），改接口/白名单两处都要看
+- 木鱼敲击事件约定（两处控件一致）：鼠标敲击走 `pointerdown`（按下即响，打击类交互禁止用 click——它要等抬起，天然慢 80~150ms）+ `preventDefault`（防止抢焦点，空格敲击会点亮 `:focus-visible` 金框成大方块）；`click` 仅保留 `detail === 0` 的键盘/程序化激活，否则一次点击计两次数；槌子/木鱼动画 0% 必须是击中帧，后面全是回弹，不得先抬手再落下
+- 玩具箱全屏玩具模式：舞台 fixed z-index 9999 盖住整站，ESC 收工后露出下方正常页面（先例 /toys/fireworks/ 与 /toys/muyu/）；老板屏开着时 ESC 先归老板屏，判断 `document.documentElement.dataset.boss`
 - 站内搜索 /search/：索引构建期内联成 JSON，纯前端过滤，支持 /search?q=
 - 起始页 /start/ 的内联脚本在首帧前设置快捷直达列数、横向滚动条和一屏缩放。测量前清除行内缩放并顶部对齐，缩放变化时派发 `start:layout` 让画布重算尺寸。`ResizeObserver` 只观察 `.start-wrap` 的子元素，避免缩放时反复触发布局。
 - 起始页右侧抽屉三件套（书签/历史/扩展共用的 .bp-card 与自定义面板 .cfg-card）宽度统一 420px，内部字号内边距同步缩一档；搜索区（引擎药丸/输入框/开搜按钮/提示行）整体缩小，search-block max-width 820px
