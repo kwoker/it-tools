@@ -29,6 +29,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== location.origin) return; /* 跨域（不蒜子/热榜 API）直连不缓存 */
+  if (url.pathname === '/api/muyu') return; /* 共享敲击数始终读服务端 */
 
   /* HTML：网络优先 */
   var isHTML = req.headers.get('accept') && req.headers.get('accept').indexOf('text/html') !== -1;

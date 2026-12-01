@@ -14,7 +14,7 @@ export type Todo = {
 
 export type Quick = { emoji: string; name: string; url: string };
 
-export type WidgetId = 'clock' | 'weather' | 'note' | 'todo' | 'tools' | 'fireworks';
+export type WidgetId = 'clock' | 'weather' | 'note' | 'todo' | 'tools' | 'fireworks' | 'muyu';
 export type WidgetCfg = { id: WidgetId; on: boolean };
 
 export type Wallpaper = {
@@ -47,6 +47,7 @@ export const WIDGET_META: { id: WidgetId; name: string; icon: string }[] = [
   { id: 'todo', name: '今日待办', icon: '✅' },
   { id: 'tools', name: '开发小工具', icon: '🧰' },
   { id: 'fireworks', name: '烟花', icon: '🎆' },
+  { id: 'muyu', name: '赛博木鱼', icon: '🪵' },
 ];
 
 export const DEFAULT_QUICK: Quick[] = [
@@ -143,7 +144,11 @@ export function sanitize(raw: any): StartData {
       seen.add(id);
       list.push({ id, on: x.on !== false });
     }
-    for (const w of WIDGET_META) if (!seen.has(w.id)) list.push({ id: w.id, on: true });
+    for (const w of WIDGET_META) {
+      if (seen.has(w.id)) continue;
+      if (w.id === 'muyu') list.splice(list.findIndex((widget) => widget.id === 'fireworks') + 1, 0, { id: w.id, on: true });
+      else list.push({ id: w.id, on: true });
+    }
     d.widgets = list;
   }
 

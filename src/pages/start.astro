@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Muyu from '../components/Muyu.astro';
 import { DEFAULT_QUICK } from '../scripts/start/store';
 
 const title = '起始页 · 搜索、快捷直达与待办 | 码得清';
@@ -173,6 +174,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <a class="w-sub" href="/toys/fireworks/" style="display:block">全屏烟花 →</a>
         </div>
       </section>
+      <Muyu />
     </div>
   </div>
 
@@ -201,7 +203,13 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         }
         if (Array.isArray(d.widgets)) {
           var grid = document.getElementById('start-grid');
-          if (grid) d.widgets.forEach(function (w, i) {
+          var widgets = d.widgets;
+          if (!widgets.some(function (w) { return w && w.id === 'muyu'; })) {
+            widgets = widgets.slice();
+            var fwIndex = widgets.findIndex(function (w) { return w && w.id === 'fireworks'; });
+            widgets.splice(fwIndex < 0 ? widgets.length : fwIndex + 1, 0, { id: 'muyu', on: true });
+          }
+          if (grid) widgets.forEach(function (w, i) {
             if (!w || !w.id) return;
             var el = grid.querySelector('[data-w="' + w.id + '"]');
             if (!el) return;
@@ -405,6 +413,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 
   <script>
     import { weekProgress } from '../scripts/week-progress';
+    import { setupMuyu } from '../scripts/start/muyu';
     import {
       loadData, saveData, touch, quickOf, uid, DEFAULT_QUICK, WIDGET_META,
       exportPayload, parseImport, sanitize, defaultData, STORE_KEY,
@@ -1016,6 +1025,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
 
     /* ═══════════ 组件布局 ═══════════ */
     const widgetGrid = $('start-grid');
+    const setMuyuVisible = setupMuyu($('muyu-widget'));
     function applyWidgets() {
       data.widgets.forEach((w, i) => {
         const el = widgetGrid.querySelector<HTMLElement>(`[data-w="${w.id}"]`);
@@ -1023,6 +1033,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         el.style.order = String(i);
         el.style.display = w.on ? '' : 'none';
       });
+      setMuyuVisible(data.widgets.some((w) => w.id === 'muyu' && w.on));
     }
     function renderWidgetCfg() {
       $('cfg-widgets').innerHTML = data.widgets.map((w, i) => {
@@ -2095,7 +2106,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .quick-scrollbar:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
     .start-grid {
       --widget-height: clamp(190px, 23dvh, 270px);
-      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+      display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
       grid-auto-rows: minmax(var(--widget-height), auto); gap: 12px; width: 100%;
     }
     .start-grid .widget {
@@ -2184,9 +2195,10 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     .tb-tx b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
     .tb-tx i { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
     @media (max-width: 1500px) {
-      .start-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .start-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     }
     @media (max-width: 1100px) {
+      .start-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .quick-grid { --quick-tile-width: 84px; }
     }
     @media (max-width: 900px) {

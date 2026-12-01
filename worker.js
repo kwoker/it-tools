@@ -1,3 +1,7 @@
+import { routeMuyu } from './muyu-counter.js';
+
+export { MuyuCounter } from './muyu-counter.js';
+
 /* 根路径兜底：html_handling 为 none 时 / 不自动映射 index.html，由 Worker 显式服务
    it-tools 为 Astro 目录式输出（/tool/xxx/ → /tool/xxx/index.html），无后缀路径依次回退：
    <path>/index.html → <path>.html（对齐主线路 nginx try_files $uri $uri/） */
@@ -16,6 +20,7 @@ export default {
     try { path = decodeURIComponent(path); } catch (e) { /* 保留原样 */ }
 
     if (path === '/api/sync') return apiSync(request, env, url);
+    if (path === '/api/muyu') return routeMuyu(request, env, url);
 
     /* 重建"干净"请求查资产——严禁把原请求当 init 传给 new Request：
        会继承浏览器导航的 mode/sec-fetch-* 头，ASSETS 层对 navigate 请求一律 404
