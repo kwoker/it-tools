@@ -1,0 +1,409 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = `接水管通电 · 无限闯关 | ${SITE.name}玩具箱`;
+const description = '旋转管道，让电流从起点 stream 到终点。无限关卡，越玩越烧脑；每日挑战，所有人同一题。纯浏览器本地运行。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <!-- 全屏舞台：盖住整站，ESC 收工（老板屏开着时 ESC 先归老板屏） -->
+  <div id="cn-stage">
+    <header class="cn-hud">
+      <div class="cn-hud-l">
+        <h1>⚡ 接水管通电</h1>
+        <p id="cn-mode-label">第 1 关</p>
+      </div>
+      <div class="cn-hud-r">
+        <span class="cn-stat">段位 <b id="cn-rank">见习水工</b></span>
+        <span class="cn-stat">⭐ <b id="cn-stars">0</b></span>
+        <span class="cn-stat">🔥 连签 <b id="cn-streak">0</b> 天</span>
+        <button class="cn-btn ghost" id="cn-music" type="button" title="背景音乐开关">🔊 音乐</button>
+        <button class="cn-btn ghost" id="cn-exit" type="button">收工 ESC</button>
+      </div>
+    </header>
+
+    <main class="cn-main">
+      <div class="cn-side">
+        <div class="cn-card">
+          <h2>今日目标</h2>
+          <p class="cn-tip" id="cn-goal">把电流从 <b>🔌 起点</b> 接到 <b>💡 终点</b>，点击管道旋转 90°。</p>
+          <div class="cn-legend">
+            <span><i class="lg-src"></i>起点</span><span><i class="lg-end"></i>终点</span>
+            <span><i class="lg-on"></i>已通电</span><span><i class="lg-off"></i>未通电</span>
+          </div>
+        </div>
+        <div class="cn-card cn-tools">
+          <h2>道具</h2>
+          <button class="cn-btn tool" id="cn-hint" type="button">👀 摆正一根管 <span id="cn-hint-n">1</span></button>
+          <p class="cn-tip">卡住了？用提示摆正一根管道。</p>
+          <button class="cn-btn tool" id="cn-share" type="button">📤 分享得提示</button>
+          <p class="cn-tip">分享后 +1 个提示，游戏照常玩。</p>
+        </div>
+        <div class="cn-card">
+          <h2>闯关</h2>
+          <button class="cn-btn" id="cn-next" type="button" hidden>下一关 →</button>
+          <button class="cn-btn ghost" id="cn-retry" type="button">↺ 重来</button>
+          <button class="cn-btn ghost" id="cn-daily" type="button">📅 每日挑战</button>
+          <button class="cn-btn ghost" id="cn-normal" type="button">♾️ 继续闯关</button>
+        </div>
+      </div>
+
+      <div class="cn-board-wrap">
+        <div id="cn-board" class="cn-board" role="grid" aria-label="管道网格"></div>
+        <div id="cn-toast" class="cn-toast" aria-live="polite"></div>
+      </div>
+    </main>
+
+    <footer class="cn-foot">
+      <span>点击管道旋转 · <b>平滑递增</b>难度 · 关卡无限生成</span>
+      <span>数据本地保存，不上传</span>
+    </footer>
+  </div>
+
+  <!-- 收工后露出的说明页 -->
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 接水管通电</nav>
+    <h1>⚡ 接水管通电</h1>
+    <p class="sub">旋转管道，让电流从起点流到终点。无限关卡越玩越烧脑，每天还有所有人同题的挑战关。</p>
+  </section>
+  <section class="prose">
+    <h2>玩法</h2>
+    <ul>
+      <li><b>点击管道</b>：每次旋转 90°，让开口对准相邻的管道。</li>
+      <li><b>无限关卡</b>：每关由关卡号生成，永远有下一关；网格随关卡平滑变大。</li>
+      <li><b>每日挑战</b>：全站同题，当天固定布局，睡前再来一局。</li>
+      <li><b>分享得提示</b>：卡关时分享可换一个「摆正一根管」道具。</li>
+      <li><b>ESC</b>：收工回到正常页面；老板键 <b>B</b> 全站通用。</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  #cn-stage {
+    position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+    background: radial-gradient(ellipse at 50% 0%, #16233a 0%, #0b1018 60%, #070a10 100%);
+    color: #e8f2ec; overflow: hidden;
+  }
+  #cn-stage[hidden] { display: none; }
+  .cn-hud {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 14px 22px; border-bottom: 1px solid rgba(255,255,255,.1);
+    background: rgba(6,10,16,.5); backdrop-filter: blur(8px); flex-wrap: wrap;
+  }
+  .cn-hud-l h1 { margin: 0; font-size: 20px; letter-spacing: -.3px; }
+  .cn-hud-l p { margin: 4px 0 0; font-size: 13px; color: #9fb2ca; }
+  .cn-hud-r { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .cn-stat { font-size: 12px; color: #9fb2ca; }
+  .cn-stat b { color: #7ee2a8; font-weight: 700; }
+  .cn-btn {
+    font-family: inherit; font-size: 13px; padding: 8px 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--brand); background: var(--brand); color: #fff; transition: transform .15s, filter .15s;
+  }
+  .cn-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .cn-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  .cn-btn.ghost { background: transparent; border-color: rgba(255,255,255,.25); color: #cfe3d8; }
+  .cn-btn.tool { width: 100%; margin: 4px 0 6px; }
+  .cn-btn.tool span { color: #ffe08a; }
+  .cn-main { flex: 1; display: flex; gap: 24px; padding: 20px 24px; min-height: 0; }
+  .cn-side { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+  .cn-card {
+    background: rgba(14,22,34,.72); border: 1px solid rgba(255,255,255,.09); border-radius: 14px;
+    padding: 14px 16px; backdrop-filter: blur(6px);
+  }
+  .cn-card h2 { margin: 0 0 10px; font-size: 14px; color: #cfe3d8; letter-spacing: .3px; }
+  .cn-tip { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: #96a8bd; }
+  .cn-tip b { color: #7ee2a8; }
+  .cn-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; font-size: 11px; color: #9fb2ca; }
+  .cn-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .cn-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .lg-src { background: #ffb347; } .lg-end { background: #ff6b6b; }
+  .lg-on { background: #7ee2a8; box-shadow: 0 0 8px #7ee2a8; } .lg-off { background: #4a5a70; }
+  .cn-board-wrap { flex: 1; display: grid; place-items: center; min-width: 0; position: relative; }
+  .cn-board {
+    display: grid; gap: 5px; padding: 16px; border-radius: 18px;
+    background: rgba(8,14,22,.65); border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 24px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+    /* 尺寸由 JS 按容器可用空间算成正方形，见 fitBoard() */
+  }
+  /* 格子是 innerHTML 动态插入的，没有 Astro scoped 属性，全部用 :global */
+  :global(.cn-cell) {
+    position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden;
+    border-radius: 10px; cursor: pointer; background: rgba(38,52,72,.55);
+    border: 1px solid rgba(255,255,255,.06); transition: background .2s, box-shadow .2s;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  :global(.cn-cell:hover) { background: rgba(56,76,102,.7); }
+  :global(.cn-cell.on) { background: rgba(31,111,84,.35); box-shadow: inset 0 0 16px rgba(126,226,168,.18); }
+  :global(.cn-cell.src) { outline: 2px solid #ffb347; outline-offset: -2px; }
+  :global(.cn-cell.end) { outline: 2px solid #ff6b6b; outline-offset: -2px; }
+  :global(.cn-cell svg) { width: 100%; height: 100%; display: block; pointer-events: none; }
+  /* 管道 SVG 是 innerHTML 动态插入的，没有 Astro scoped 属性，必须用 :global */
+  :global(.cn-cell .pipe) { stroke: #64748b; stroke-width: 5; stroke-linecap: round; fill: none; transition: stroke .25s; }
+  :global(.cn-cell.on .pipe) { stroke: #7ee2a8; filter: drop-shadow(0 0 4px rgba(126,226,168,.9)); }
+  :global(.cn-cell .hub) { fill: #64748b; transition: fill .25s; }
+  :global(.cn-cell.on .hub) { fill: #7ee2a8; }
+  :global(.cn-cell .ico) { font-size: 11px; position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .cn-toast {
+    position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+    font-size: 13px; padding: 8px 16px; border-radius: 10px; pointer-events: none; opacity: 0;
+    background: rgba(6,10,16,.9); border: 1px solid rgba(255,255,255,.12); transition: opacity .2s;
+  }
+  .cn-toast.show { opacity: 1; }
+  .cn-foot {
+    display: flex; justify-content: space-between; padding: 10px 24px; font-size: 11px;
+    color: #6b7f96; border-top: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; gap: 8px;
+  }
+  .cn-foot b { color: #7ee2a8; }
+  @media (max-width: 760px) {
+    .cn-main { flex-direction: column; padding: 12px; gap: 10px; }
+    .cn-side { width: auto; flex-direction: row; flex-wrap: wrap; overflow: visible; }
+    .cn-card { flex: 1; min-width: 140px; }
+    .cn-hud-r .cn-stat { display: none; }
+    .cn-foot { display: none; }
+  }
+</style>
+
+<script>
+  import {
+    startLevel, startDaily, rotateCell, energized, checkWin, useHint, result,
+  } from '../../games/connect/engine';
+  import { beijingDate } from '../../games/connect/rng';
+  import {
+    loadProgress, saveProgress, completeLevel, completeDaily, rankOf, grantShareReward,
+  } from '../../games/connect/progress';
+  import { webStore } from '../../games/connect/storage';
+  import type { GameState } from '../../games/connect/types';
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const stage = $('cn-stage');
+  const board = $('cn-board');
+  const toast = $('cn-toast');
+  let progress = loadProgress(webStore);
+  let state: GameState;
+  let mode: 'level' | 'daily' = 'level';
+
+  function todayKey() { return beijingDate(); }
+
+  function start(m: 'level' | 'daily', id?: number) {
+    mode = m;
+    state = m === 'daily' ? startDaily(todayKey()) : startLevel(id ?? Math.max(1, progress.maxLevel + 1));
+    $('cn-next').hidden = true;
+    render();
+  }
+
+  function pipeSvg(mask: number): string {
+    // 管道图形：中心点 + 四个方向的短线，按掩码画
+    const seg: string[] = [];
+    if (mask & 1) seg.push('<line class="pipe" x1="50" y1="50" x2="50" y2="0"/>');
+    if (mask & 2) seg.push('<line class="pipe" x1="50" y1="50" x2="100" y2="50"/>');
+    if (mask & 4) seg.push('<line class="pipe" x1="50" y1="50" x2="50" y2="100"/>');
+    if (mask & 8) seg.push('<line class="pipe" x1="50" y1="50" x2="0" y2="50"/>');
+    // 直线管（N+S 或 E+W）旋转 90° 后图形一样，加一个随朝向变化的小标记给旋转反馈
+    if (mask === 5) seg.push('<circle class="hub mark" cx="50" cy="26" r="3"/>');      // 竖管：标记在上方
+    else if (mask === 10) seg.push('<circle class="hub mark" cx="74" cy="50" r="3"/>'); // 横管：标记在右方
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${seg.join('')}<circle class="hub" cx="50" cy="50" r="7"/></svg>`;
+  }
+
+  // 棋盘按容器可用宽高的较小值取正方形：flex/grid 里 aspect-ratio 无尺寸基准，必须显式算
+  function fitBoard() {
+    const wrap = board.parentElement!;
+    const size = Math.max(180, Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight) - 8));
+    board.style.width = `${size}px`;
+    board.style.height = `${size}px`;
+  }
+  addEventListener('resize', fitBoard);
+
+  function render() {
+    const { level } = state;
+    fitBoard();
+    // minmax(0,1fr) 防止 SVG 的 min-content 高度把行撑开
+    board.style.gridTemplateColumns = `repeat(${level.cols}, minmax(0, 1fr))`;
+    board.style.gridTemplateRows = `repeat(${level.rows}, minmax(0, 1fr))`;
+    const live = energized(state);
+    board.innerHTML = level.cells.map((cell, i) => {
+      const cls = ['cn-cell'];
+      if (live.has(i)) cls.push('on');
+      if (i === level.start) cls.push('src');
+      if (i === level.end) cls.push('end');
+      const ico = i === level.start ? '🔌' : i === level.end ? '💡' : '';
+      return `<div class="${cls.join(' ')}" role="gridcell" data-i="${i}" aria-label="管道 ${i}">${pipeSvg(cell.mask)}${ico ? `<span class="ico">${ico}</span>` : ''}</div>`;
+    }).join('');
+
+    $('cn-mode-label').textContent = mode === 'daily'
+      ? `每日挑战 · ${level.dailyKey}`
+      : `第 ${level.id} 关 · ${level.rows}×${level.cols}`;
+    $('cn-hint-n').textContent = String(progress.hints);
+    ($('cn-hint') as HTMLButtonElement).disabled = progress.hints <= 0 || state.won;
+    $('cn-rank').textContent = rankOf(progress.stars);
+    $('cn-stars').textContent = String(progress.stars);
+    $('cn-streak').textContent = String(progress.streak);
+    saveProgress(webStore, progress);
+  }
+
+  function showToast(msg: string) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout((toast as any)._t);
+    (toast as any)._t = setTimeout(() => toast.classList.remove('show'), 1800);
+  }
+
+  // ── 背景音乐：Web Audio 程序化合成五声音阶循环，零外部音频文件 ──
+  // 默认有声：浏览器禁止无手势自动播放，故进页面先尝试启动；
+  // 若被拦截（AudioContext 处于 suspended），在用户首次点击棋盘/按钮的手势里 resume 并开播。
+  const musicBtn = $('cn-music') as HTMLButtonElement;
+  let audioCtx: AudioContext | undefined;
+  let musicTimer: ReturnType<typeof setInterval> | undefined;
+  let musicOn = true; // 默认开，按钮点击关闭
+  let noteIdx = 0;
+
+  // 五声音阶（宫商角徵羽），C 大调五声，听起来柔和不易腻
+  const MELODY = [261.63, 293.66, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66,
+                  261.63, 329.63, 392.0, 523.25, 440.0, 392.0, 329.63, 293.66];
+  const BASS = [130.81, 130.81, 174.61, 174.61, 196.0, 196.0, 130.81, 130.81]; // 低音铺底
+
+  function ensureCtx(): AudioContext {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      // 自动播放被拦截时，ctx 处于 suspended；等首次用户手势再 resume（见 unlockAudio）
+      audioCtx.onstatechange = () => {
+        if (audioCtx!.state === 'running' && musicOn && !musicTimer) startMusic();
+      };
+    }
+    return audioCtx;
+  }
+
+  // 首次用户手势：浏览器要求音频必须在手势里 resume，否则一直 suspended
+  function unlockAudio() {
+    if (audioCtx && audioCtx.state === 'suspended') void audioCtx.resume();
+  }
+  addEventListener('pointerdown', unlockAudio, { once: true });
+
+  // 弹一个音：正弦主音 + 轻微泛音，ADSR 包络让声音柔和
+  function playNote(freq: number, when: number, dur: number, gain: number, type: OscillatorType = 'sine') {
+    const ctx = ensureCtx();
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    // ADSR：快起、缓落，避免爆音
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(gain, when + 0.02);
+    env.gain.exponentialRampToValueAtTime(gain * 0.3, when + dur * 0.5);
+    env.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc.connect(env).connect(ctx.destination);
+    osc.start(when);
+    osc.stop(when + dur + 0.05);
+  }
+
+  function scheduleBar() {
+    const ctx = ensureCtx();
+    const t = ctx.currentTime + 0.05;
+    const step = 0.34; // 每个音符时长（秒）
+    // 主旋律：每拍一个音
+    for (let i = 0; i < 8; i++) {
+      const freq = MELODY[noteIdx % MELODY.length]!;
+      playNote(freq, t + i * step, step * 0.9, 0.055);
+      noteIdx++;
+    }
+    // 低音铺底：每两拍一个音，音量更轻
+    const bassIdx = Math.floor((noteIdx - 8) / 8) % BASS.length;
+    for (let i = 0; i < 4; i++) {
+      const bass = BASS[(bassIdx + i) % BASS.length]!;
+      playNote(bass, t + i * step * 2, step * 1.6, 0.035, 'triangle');
+    }
+  }
+
+  function startMusic() {
+    if (musicTimer) return;
+    const ctx = ensureCtx();
+    // ctx 未 running（自动播放被拦截）时不调度，等首次手势 resume 后由 onstatechange 触发
+    if (ctx.state !== 'running') return;
+    scheduleBar();
+    musicTimer = setInterval(scheduleBar, 0.34 * 8 * 1000); // 每小节循环
+  }
+
+  function stopMusic() {
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = undefined; }
+    if (audioCtx && audioCtx.state === 'running') void audioCtx.suspend();
+  }
+
+  function setMusic(on: boolean) {
+    musicOn = on;
+    musicBtn.textContent = on ? '🔊 音乐' : '🔇 音乐';
+    if (on) startMusic(); else stopMusic();
+  }
+
+  musicBtn.addEventListener('click', () => setMusic(!musicOn));
+
+  // 老板键切到工作屏时自动静音，切回来恢复（Base.astro 把状态挂在 documentElement.dataset.boss）
+  new MutationObserver(() => {
+    const bossOn = !!document.documentElement.dataset.boss;
+    if (bossOn && musicOn) stopMusic();
+    else if (!bossOn && musicOn && !stage.hidden && !musicTimer) startMusic();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-boss'] });
+
+  board.addEventListener('click', (e) => {
+    const cell = (e.target as HTMLElement).closest('.cn-cell') as HTMLElement | null;
+    if (!cell || state.won) return;
+    const idx = Number(cell.dataset.i);
+    state = rotateCell(state, idx);
+    state = checkWin(state);
+    render();
+    if (state.won) onWin();
+  });
+
+  function onWin() {
+    const r = result(state);
+    if (mode === 'daily') progress = completeDaily(progress, todayKey(), r.stars);
+    else progress = completeLevel(progress, state.level.id, r.stars);
+    saveProgress(webStore, progress);
+    render();
+    $('cn-next').hidden = mode === 'daily';
+    showToast(`🎉 通关！${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} · ${r.moves} 步 / ${r.seconds}s`);
+  }
+
+  $('cn-hint').addEventListener('click', () => {
+    if (progress.hints <= 0 || state.won) return;
+    progress = { ...progress, hints: progress.hints - 1 };
+    state = useHint(state);
+    state = checkWin(state);
+    render();
+    if (state.won) onWin(); else showToast('👀 已摆正一根管道');
+  });
+
+  $('cn-share').addEventListener('click', async () => {
+    const text = mode === 'daily'
+      ? `我在「接水管通电」完成了 ${todayKey()} 的每日挑战！段位：${rankOf(progress.stars)}。来试试：${location.href}`
+      : `我在「接水管通电」闯到第 ${progress.maxLevel} 关，段位：${rankOf(progress.stars)}。来挑战：${location.href}`;
+    try {
+      if (navigator.share) await navigator.share({ title: '接水管通电', text, url: location.href });
+      else { await navigator.clipboard.writeText(text); showToast('📋 战绩已复制，分享得提示'); }
+    } catch { showToast('分享已取消'); return; }
+    progress = grantShareReward(progress);
+    saveProgress(webStore, progress);
+    render();
+  });
+
+  $('cn-retry').addEventListener('click', () => start(mode, state.level.id));
+  $('cn-next').addEventListener('click', () => start('level', state.level.id + 1));
+  $('cn-daily').addEventListener('click', () => start('daily'));
+  $('cn-normal').addEventListener('click', () => start('level', Math.max(1, progress.maxLevel + 1)));
+
+  function exit() {
+    stage.hidden = true;
+    if (musicOn) stopMusic(); // 收工静音，回到页面时不打断别人
+    scrollTo({ top: 0 });
+  }
+  $('cn-exit').addEventListener('click', exit);
+  addEventListener('keydown', (e) => {
+    if (stage.hidden) return;
+    if (e.key === 'Escape' && !document.documentElement.dataset.boss) exit();
+  });
+
+  // 首关：有存档就从最高关继续
+  start('level', Math.max(1, progress.maxLevel + 1));
+
+  // 背景音乐默认开：尝试启动；被自动播放策略拦截时，首次手势后由 onstatechange 自动续上
+  setMusic(true);
+</script>
