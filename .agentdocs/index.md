@@ -26,11 +26,12 @@
 npm run build
 tar -czf /tmp/it-tools-deploy.tar.gz -C dist . -C .. nginx.conf
 scp -i ~/.ssh/kwoker_aliyun /tmp/it-tools-deploy.tar.gz root@39.107.221.123:/tmp/
-ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkdir -p /var/www/it-tools && tar -xzf /tmp/it-tools-deploy.tar.gz -C /var/www/it-tools && chmod -R a+rX /var/www/it-tools && rm /tmp/it-tools-deploy.tar.gz'
-# 只改了 nginx.conf 时：docker restart it-tools-nginx（单文件 bind mount，inode 坑，同 law-tools）
+ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkdir -p /var/www/it-tools && tar -xzf /tmp/it-tools-deploy.tar.gz -C /var/www/it-tools && chmod -R a+rX /var/www/it-tools && rm /tmp/it-tools-deploy.tar.gz && docker restart it-tools-nginx'
 ```
 
-- 静态文件更新**不需要**动容器/traefik；只有 nginx.conf 变化才 restart 容器
+- **发版必须 `docker restart it-tools-nginx`，不是可选步骤**：`rm -rf /var/www/it-tools && mkdir -p` 会换目录 inode，容器 bind mount 仍指向旧目录 → 线上首页 403、其他页 404（2026-12-02 发接水管游戏时实踩，重启容器后全部恢复 200）。这条优先级高于"静态文件更新不用动容器"的旧说法
+- 只改 nginx.conf 时同样要 restart（单文件 bind mount，inode 坑，同 law-tools）
+- traefik 不用动（域名路由不变）
 - ACME 首签失败（DNS 未生效时加载过路由）→ `docker restart dokploy-traefik` 触发重签
 
 ## 技术备忘
