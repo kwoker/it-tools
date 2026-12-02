@@ -5,7 +5,7 @@ import { DEFAULT_QUICK } from '../scripts/start/store';
 
 const title = '起始页 · 搜索、快捷直达与待办 | 码得清';
 const description =
-  '把码得清设成浏览器起始页：多引擎搜索、天气、下班倒计时、今日待办、便签与快捷直达，支持同步码跨设备恢复。';
+  '把码得清设成浏览器起始页：多引擎搜索、观星台、下班倒计时、今日待办、便签与快捷直达，支持同步码跨设备恢复。';
 
 /* 快捷直达：与 store.ts 的默认列表共用一份，用户改过后由前端接管 */
 const QUICK_LINKS = DEFAULT_QUICK;
@@ -120,20 +120,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         </div>
       </section>
 
-      <section class="widget" data-w="weather">
-        <h3><span>🌤 天气</span><button class="w-act" id="wx-city-btn" type="button" title="更换城市">北京</button></h3>
-        <div class="w-body wx-body">
-          <div class="wx-main">
-            <span class="wx-ico" id="wx-ico">☁️</span>
-            <b class="wx-temp" id="wx-temp">--°</b>
-            <span class="wx-txt" id="wx-txt">读取中</span>
-          </div>
-          <div class="w-sub" id="wx-line1">正在获取天气……</div>
-          <div class="w-sub" id="wx-line2">&nbsp;</div>
-          <div class="w-sub wx-tip" id="wx-tip">&nbsp;</div>
-        </div>
-      </section>
-
       <section class="widget" data-w="note">
         <h3>📌 便签 <span class="w-act" id="note-state"></span></h3>
         <div class="w-body">
@@ -164,6 +150,18 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
               <span class="dev-ico">{d.emoji}</span><span class="dev-name">{d.name}</span>
             </a>
           ))}
+        </div>
+      </section>
+
+      <section class="widget" data-w="stargaze">
+        <h3><span>🔭 观星台</span><a class="w-act" href="/toys/stargaze/" title="打开全屏观星台">全屏 →</a></h3>
+        <div class="w-body sg-body">
+          <a class="sg-box" href="/toys/stargaze/" title="去观星台抬头看整片天" aria-label="去观星台抬头看整片天">
+            <canvas id="sg-mini" class="sg-mini" aria-hidden="true"></canvas>
+            <span class="sg-veil" aria-hidden="true"></span>
+            <span class="sg-caption">抬头看天 · 这片夜空归你转动</span>
+          </a>
+          <a class="w-sub" href="/toys/stargaze/" style="display:block">全屏观星台 →</a>
         </div>
       </section>
 
@@ -204,6 +202,11 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         if (Array.isArray(d.widgets)) {
           var grid = document.getElementById('start-grid');
           var widgets = d.widgets;
+          if (!widgets.some(function (w) { return w && w.id === 'stargaze'; })) {
+            widgets = widgets.slice();
+            var fwIndex = widgets.findIndex(function (w) { return w && w.id === 'fireworks'; });
+            widgets.splice(fwIndex < 0 ? widgets.length : fwIndex, 0, { id: 'stargaze', on: true });
+          }
           if (!widgets.some(function (w) { return w && w.id === 'muyu'; })) {
             widgets = widgets.slice();
             var fwIndex = widgets.findIndex(function (w) { return w && w.id === 'fireworks'; });
@@ -235,16 +238,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           var row = document.getElementById('engine-row');
           if (row) row.querySelectorAll('.engine').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-e') === d.engine); });
         }
-        try {
-          var wxc = JSON.parse(localStorage.getItem('mqdq-start-wx') || 'null');
-          if (wxc && wxc.data && d.weather && wxc.key === d.weather.lat + ',' + d.weather.lon) {
-            var w = wxc.data;
-            var t1 = document.getElementById('wx-temp'); if (t1) t1.textContent = w.temp + '°';
-            var l1 = document.getElementById('wx-line1'); if (l1) l1.textContent = '今天 ' + w.todayMin + '°~' + w.todayMax + '°' + (w.todayPop ? ' · 降水 ' + w.todayPop + '%' : '');
-            var l2 = document.getElementById('wx-line2'); if (l2) l2.textContent = '明天 ' + w.tomorrowMin + '°~' + w.tomorrowMax + '°' + (w.tomorrowPop ? ' · 降水 ' + w.tomorrowPop + '%' : '');
-            var cb = document.getElementById('wx-city-btn'); if (cb) cb.textContent = d.weather.name;
-          }
-        } catch (e2) { /* 忽略 */ }
       } catch (err) { /* 坏数据不拦路 */ }
 
       // 首帧和后续更新使用同一套列数、滚动条和缩放逻辑。
@@ -324,7 +317,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     </div>
   </div>
 
-  <!-- 自定义面板：组件 / 快捷直达 / 天气 / 背景 / 数据 / 同步 -->
+  <!-- 自定义面板：组件 / 快捷直达 / 背景 / 数据 / 同步 -->
   <div id="cfg" class="cfg" aria-hidden="true">
     <div class="cfg-back" id="cfg-back"></div>
     <aside class="cfg-card" role="dialog" aria-modal="true" aria-label="自定义起始页">
@@ -344,17 +337,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
             <button class="cfg-btn" id="q-reset" type="button">恢复默认</button>
           </div>
           <p class="cfg-tip">编辑模式下可拖动排序、点 ✎ 编辑、点 ✕ 删除；列表末尾的 ＋ 随时可加新的。最多 60 个。</p>
-        </section>
-
-        <section class="cfg-sec" id="cfg-weather">
-          <h4>🌤 天气城市</h4>
-          <div class="cfg-row">
-            <input class="cfg-input" id="wx-city-input" placeholder="输入城市名，如 石家庄" autocomplete="off" />
-            <button class="cfg-btn" id="wx-city-search" type="button">搜索</button>
-            <button class="cfg-btn" id="wx-locate" type="button">定位</button>
-          </div>
-          <div class="cfg-hits" id="wx-city-hits"></div>
-          <p class="cfg-tip">当前：<b id="wx-city-now">北京</b>（open-meteo 数据，无需登录）</p>
         </section>
 
         <section class="cfg-sec" id="cfg-wallpaper">
@@ -379,7 +361,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
             <label class="cfg-btn cfg-file">导入 JSON<input type="file" id="data-import" accept="application/json,.json" /></label>
             <button class="cfg-btn danger" id="data-clear" type="button">清空本机</button>
           </div>
-          <p class="cfg-tip">导出包含待办、便签、快捷直达、组件布局、外观和城市；不含同步码。</p>
+          <p class="cfg-tip">导出包含待办、便签、快捷直达、组件布局、外观和搜索引擎；不含同步码。</p>
         </section>
 
         <section class="cfg-sec" id="cfg-sync">
@@ -436,10 +418,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       deriveId, encryptPayload, decryptPayload, getRemote, putRemote,
       type SyncMeta,
     } from '../scripts/start/sync';
-    import {
-      fetchWeather, wxInfo, weatherTip, loadWeatherCache, loadStaleWeather, searchCity,
-      type Weather, type CityHit,
-    } from '../scripts/start/weather';
+    import { setupStargazeMini } from '../scripts/start/stargaze-mini';
 
     /* ── 基础工具 ── */
     const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -1038,6 +1017,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     /* ═══════════ 组件布局 ═══════════ */
     const widgetGrid = $('start-grid');
     const setMuyuVisible = setupMuyu($('muyu-widget'));
+    const setStargazeVisible = setupStargazeMini($('sg-mini') as HTMLCanvasElement);
     function applyWidgets() {
       data.widgets.forEach((w, i) => {
         const el = widgetGrid.querySelector<HTMLElement>(`[data-w="${w.id}"]`);
@@ -1046,6 +1026,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         el.style.display = w.on ? '' : 'none';
       });
       setMuyuVisible(data.widgets.some((w) => w.id === 'muyu' && w.on));
+      setStargazeVisible(data.widgets.some((w) => w.id === 'stargaze' && w.on));
     }
     function renderWidgetCfg() {
       $('cfg-widgets').innerHTML = data.widgets.map((w, i) => {
@@ -1180,103 +1161,7 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       }
     });
 
-    /* ═══════════ 天气 ═══════════ */
-    let wxBusy = false;
-    let wxToken = 0;
-    function paintWeather(w: Weather, stale = false) {
-      const info = wxInfo(w.code);
-      $('wx-ico').textContent = info.icon;
-      $('wx-temp').textContent = `${w.temp}°`;
-      $('wx-txt').textContent = info.text + (stale ? ' · 缓存' : '');
-      $('wx-line1').textContent = `今天 ${w.todayMin}°~${w.todayMax}°${w.todayPop ? ` · 降水 ${w.todayPop}%` : ''}`;
-      const ti = wxInfo(w.tomorrowCode);
-      $('wx-line2').textContent = `明天 ${ti.icon} ${w.tomorrowMin}°~${w.tomorrowMax}°${w.tomorrowPop ? ` · 降水 ${w.tomorrowPop}%` : ''}`;
-      $('wx-tip').textContent = weatherTip(w);
-      $('wx-city-btn').textContent = data.weather.name;
-      $('wx-city-now').textContent = data.weather.name;
-    }
-    function paintWeatherError() {
-      $('wx-ico').textContent = '🌐';
-      $('wx-temp').textContent = '--°';
-      $('wx-txt').textContent = '离线';
-      $('wx-line1').textContent = '天气加载失败，检查网络后点城市名重试';
-      $('wx-line2').textContent = ' ';
-      $('wx-tip').textContent = ' ';
-      $('wx-city-btn').textContent = data.weather.name;
-    }
-    async function loadWeather(force = false) {
-      const key = `${data.weather.lat},${data.weather.lon}`;
-      const token = ++wxToken;
-      const cached = force ? null : loadWeatherCache(key);
-      if (cached) { paintWeather(cached); return; }
-      const stale = loadStaleWeather(key);
-      if (stale) paintWeather(stale, true);
-      if (wxBusy) return;
-      wxBusy = true;
-      try {
-        const w = await fetchWeather(data.weather.lat, data.weather.lon, key);
-        if (token === wxToken) paintWeather(w);
-      } catch {
-        if (token === wxToken && !stale) paintWeatherError();
-      } finally {
-        wxBusy = false;
-      }
-    }
-
-    /* 城市搜索 */
-    let cityHits: CityHit[] = [];
-    async function doCitySearch() {
-      const q = ($('wx-city-input') as HTMLInputElement).value.trim();
-      const box = $('wx-city-hits');
-      if (!q) { toast('先输入城市名'); return; }
-      box.innerHTML = '<p class="cfg-tip">搜索中…</p>';
-      try {
-        cityHits = await searchCity(q);
-        if (!cityHits.length) { box.innerHTML = '<p class="cfg-tip">没找到，换个写法试试</p>'; return; }
-        box.innerHTML = cityHits.map((c, i) =>
-          `<button class="cfg-hit" type="button" data-ci="${i}">${esc(c.name)}<i>${esc(c.admin || '')}</i></button>`).join('');
-      } catch {
-        box.innerHTML = '<p class="cfg-tip">搜索失败，检查网络</p>';
-      }
-    }
-    $('wx-city-search').addEventListener('click', doCitySearch);
-    ($('wx-city-input') as HTMLInputElement).addEventListener('keydown', (ev) => {
-      if ((ev as KeyboardEvent).key === 'Enter') { ev.preventDefault(); doCitySearch(); }
-    });
-    $('wx-city-hits').addEventListener('click', (ev) => {
-      const b = (ev.target as HTMLElement).closest('[data-ci]') as HTMLElement | null;
-      if (!b) return;
-      const c = cityHits[Number(b.dataset.ci)];
-      if (!c) return;
-      data.weather = { name: c.name, lat: c.lat, lon: c.lon };
-      commit();
-      $('wx-city-hits').innerHTML = '';
-      ($('wx-city-input') as HTMLInputElement).value = '';
-      $('wx-city-now').textContent = c.name;
-      loadWeather(true);
-      toast('天气城市已切换到 ' + c.name);
-    });
-    $('wx-locate').addEventListener('click', () => {
-      if (!navigator.geolocation) { toast('浏览器不支持定位'); return; }
-      toast('正在定位…');
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          data.weather = {
-            name: '当前位置',
-            lat: Number(pos.coords.latitude.toFixed(4)),
-            lon: Number(pos.coords.longitude.toFixed(4)),
-          };
-          commit();
-          $('wx-city-now').textContent = '当前位置';
-          loadWeather(true);
-          toast('已按当前位置更新天气');
-        },
-        (err) => toast('定位失败：' + (err.message || '被拒绝')),
-        { timeout: 9000, maximumAge: 10 * 60_000 },
-      );
-    });
-    $('wx-city-btn').addEventListener('click', () => openCfg('cfg-weather'));
-
+    /* ═══════════ 观星台（迷你星空） ═══════════ */
     /* ═══════════ 今日待办 ═══════════ */
     const todoList = $('todo-list');
     const todoForm = $('todo-form') as HTMLFormElement;
@@ -1744,7 +1629,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
         quickCustom: data.quickCustom,
         widgets: data.widgets,
         wallpaper: data.wallpaper,
-        weather: data.weather,
         engine: data.engine,
       };
     }
@@ -1961,8 +1845,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       noteEl.value = data.note;
       engine = data.engine in ENGINES ? data.engine : 'baidu';
       paintEngine();
-      $('wx-city-now').textContent = data.weather.name;
-      loadWeather(true);
       renderSyncUI();
     }
 
@@ -1989,8 +1871,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     renderWidgetCfg();
     renderWpPresets();
     paintTodos();
-    $('wx-city-now').textContent = data.weather.name;
-    loadWeather();
     renderSyncUI();
     syncBoot();
 
@@ -2149,13 +2029,26 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     :global(html[data-theme='dark']) .pri-btn.p2 { border-color: #7a2e26; color: #ff8a80; }
     :global(html[data-theme='dark']) .pri-btn.p2:hover { background: #3a1a1a; }
     .todo-count { color: var(--ink-3); font-weight: 400; font-size: 12px; margin-left: 4px; }
-    /* 天气 */
-    .wx-body { justify-content: center; gap: 4px; }
-    .wx-main { display: flex; align-items: baseline; gap: 8px; }
-    .wx-ico { font-size: clamp(26px, 1.8vw, 34px); line-height: 1; }
-    .wx-temp { font-family: var(--mono); font-size: clamp(28px, 2vw, 38px); color: var(--ink); line-height: 1; }
-    .wx-txt { color: var(--ink-3); font-size: 13px; }
-    .wx-tip { color: var(--brand); }
+    /* 观星台：迷你星空铺满卡片，悬停时轻微提亮 */
+    .sg-body { gap: 6px; }
+    .sg-box {
+      position: relative; flex: 1; min-height: clamp(110px, 14dvh, 170px);
+      display: block; border-radius: 10px; overflow: hidden; text-decoration: none;
+      background: radial-gradient(ellipse at 50% 120%, #101828 0%, #05070d 70%);
+      border: 1px solid var(--line);
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .sg-box:hover { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand-soft); }
+    .sg-mini { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .sg-veil {
+      position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(5,7,13,.34) 0%, transparent 32%, transparent 70%, rgba(5,7,13,.72) 100%);
+    }
+    .sg-caption {
+      position: absolute; left: 0; right: 0; bottom: 9px; z-index: 1;
+      text-align: center; font-size: 11.5px; letter-spacing: .5px;
+      color: rgba(232, 238, 255, .82); text-shadow: 0 1px 6px rgba(0,0,0,.9);
+    }
     /* 便签：撑满卡片高度，等宽字体，无边框融入卡片；内容多了内部滚动，不撑卡 */
     .note {
       flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; overflow-y: auto;
@@ -2246,7 +2139,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
       .note { font-size: 12.5px; }
       .dev-grid a { padding: 4px 3px; font-size: 11px; }
       .dev-ico { font-size: 15px; }
-      .wx-temp { font-size: 30px; }
     }
     /* 内容超过一屏时放开滚动。注意：start-wrap 固定 height:100% + flex-start 顶对齐，
        卡片行高已锁死，内容高度在首帧就是确定的，不会出现「先画出下半屏再跳回顶部」的闪动 */
@@ -2502,14 +2394,6 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
     }
     .wp-preset.on { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
     .wp-preset.none { background: var(--bg); color: var(--ink-3); text-shadow: none; }
-    .cfg-hits { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-    .cfg-hit {
-      text-align: left; border: none; background: var(--brand-soft); color: var(--ink);
-      padding: 8px 10px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px;
-    }
-    .cfg-hit:hover { background: var(--brand); color: #fff; }
-    .cfg-hit i { font-style: normal; color: var(--ink-3); font-size: 11.5px; margin-left: 8px; }
-    .cfg-hit:hover i { color: rgba(255, 255, 255, .75); }
     .sync-pill { margin-left: auto; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--code-bg); color: var(--ink-3); }
     .sync-pill.ok { background: var(--brand-soft); color: var(--brand); }
     .sync-pill.warn { background: #fff3d6; color: #a57000; }

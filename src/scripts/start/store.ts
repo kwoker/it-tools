@@ -1,4 +1,4 @@
-/* 起始页数据层：待办 / 便签 / 快捷直达 / 组件布局 / 外观 / 天气城市
+/* 起始页数据层：待办 / 便签 / 快捷直达 / 组件布局 / 外观
    全部收在一个 localStorage 键里（v2），首次加载时自动从旧键迁移。
    模块顶层不碰 window，构建期也能安全 import。 */
 
@@ -14,7 +14,7 @@ export type Todo = {
 
 export type Quick = { emoji: string; name: string; url: string };
 
-export type WidgetId = 'clock' | 'weather' | 'note' | 'todo' | 'tools' | 'fireworks' | 'muyu';
+export type WidgetId = 'clock' | 'note' | 'todo' | 'tools' | 'stargaze' | 'fireworks' | 'muyu';
 export type WidgetCfg = { id: WidgetId; on: boolean };
 
 export type Wallpaper = {
@@ -22,8 +22,6 @@ export type Wallpaper = {
   value: string;     // css 背景值 / 图片 URL 或 dataURL
   overlay: number;   // 0 ~ 0.8
 };
-
-export type WeatherCfg = { name: string; lat: number; lon: number };
 
 export type StartData = {
   v: number;
@@ -33,7 +31,6 @@ export type StartData = {
   quickCustom: boolean;   // false = 用默认列表
   widgets: WidgetCfg[];
   wallpaper: Wallpaper;
-  weather: WeatherCfg;
   engine: string;
   updated: number;
 };
@@ -42,10 +39,10 @@ export const STORE_KEY = 'mqdq-start-v2';
 
 export const WIDGET_META: { id: WidgetId; name: string; icon: string }[] = [
   { id: 'clock', name: '下班倒计时', icon: '⏰' },
-  { id: 'weather', name: '天气', icon: '🌤' },
   { id: 'note', name: '便签', icon: '📌' },
   { id: 'todo', name: '今日待办', icon: '✅' },
   { id: 'tools', name: '开发小工具', icon: '🧰' },
+  { id: 'stargaze', name: '观星台', icon: '🔭' },
   { id: 'fireworks', name: '烟花', icon: '🎆' },
   { id: 'muyu', name: '赛博木鱼', icon: '🪵' },
 ];
@@ -77,8 +74,6 @@ export const DEFAULT_QUICK: Quick[] = [
   { emoji: '🎧', name: '微信读书', url: 'https://weread.qq.com/' },
 ];
 
-const DEFAULT_WEATHER: WeatherCfg = { name: '北京', lat: 39.9042, lon: 116.4074 };
-
 export function uid(): string {
   try { return crypto.randomUUID(); } catch { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 }
@@ -96,7 +91,6 @@ export function defaultData(): StartData {
     quickCustom: false,
     widgets: defaultWidgets(),
     wallpaper: { type: 'none', value: '', overlay: 0.32 },
-    weather: { ...DEFAULT_WEATHER },
     engine: 'baidu',
     updated: 0,
   };
@@ -144,10 +138,16 @@ export function sanitize(raw: any): StartData {
       seen.add(id);
       list.push({ id, on: x.on !== false });
     }
+    // 旧存档里的 weather 组件项在上方已被丢弃；缺失的新组件按默认顺序
+    // 插到「它后面第一个仍存在的组件」之前，观星台因此紧贴在烟花前面
     for (const w of WIDGET_META) {
       if (seen.has(w.id)) continue;
-      if (w.id === 'muyu') list.splice(list.findIndex((widget) => widget.id === 'fireworks') + 1, 0, { id: w.id, on: true });
-      else list.push({ id: w.id, on: true });
+      const metaIndex = WIDGET_META.findIndex((m) => m.id === w.id);
+      const next = WIDGET_META.slice(metaIndex + 1).find((m) => seen.has(m.id));
+      const at = next ? list.findIndex((widget) => widget.id === next.id) : -1;
+      if (at < 0) list.push({ id: w.id, on: true });
+      else list.splice(at, 0, { id: w.id, on: true });
+      seen.add(w.id);
     }
     d.widgets = list;
   }
@@ -163,13 +163,6 @@ export function sanitize(raw: any): StartData {
           overlay: Math.min(0.8, Math.max(0, Number(raw.wallpaper.overlay) || 0)),
         };
       }
-    }
-  }
-
-  if (raw.weather && typeof raw.weather === 'object') {
-    const lat = Number(raw.weather.lat), lon = Number(raw.weather.lon);
-    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-      d.weather = { name: str(raw.weather.name, 30) || '北京', lat, lon };
     }
   }
 
@@ -252,7 +245,6 @@ export function exportPayload(d: StartData) {
       quickCustom: d.quickCustom,
       widgets: d.widgets,
       wallpaper: d.wallpaper,
-      weather: d.weather,
       engine: d.engine,
     },
   };
