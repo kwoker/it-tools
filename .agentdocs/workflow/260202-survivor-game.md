@@ -121,7 +121,7 @@ src/pages/toys/survivor.astro  # Canvas 2D 渲染 + HUD + 升级卡牌 + 音效
 - [x] 阶段十一：修龙卷风整图发亮 + 默认单弹道升级 + 拾取圈与经验飞入动画（types/config/engine/render）
 - [x] 阶段十二：关卡难度曲线 + 时间进度条 + 怪潮波次事件（types/config/engine）
 - [x] 阶段十三：HUD 进度条 + 强制横屏（CSS 旋转 + orientation.lock + 拖拽坐标换算 + resize）与文案
-- [ ] 阶段十四：自测脚本更新 + `npm run build` + 浏览器实测 + 提交发版
+- [x] 阶段十四：自测脚本更新 + `npm run build` + 浏览器实测 + 提交发版（`0561c09`，线上 200 验证通过）
 
 后续（用户要求网页试水后再做）：
 - [ ] 阶段十五：小程序适配契约文档（`.agentdocs/frontend/survivor-miniapp-contract.md`，登记索引）
