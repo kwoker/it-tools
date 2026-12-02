@@ -16,6 +16,7 @@ const description = '从地面抬头看一整片天：拖动鼠标转动天空�
       <p>抬头看天 · 这片夜空归你转动</p>
     </header>
     <div class="sg-ctrl">
+      <button class="sg-btn ghost" id="sg-spin" type="button" title="切换夜空自转速度（T）">⏱ 常转</button>
       <button class="sg-btn ghost" id="sg-reset" type="button" title="回到默认视角（空格 / R）">⌖ 复位视角</button>
       <button class="sg-btn ghost" id="sg-exit" type="button">回到人间 ESC</button>
     </div>
@@ -25,10 +26,11 @@ const description = '从地面抬头看一整片天：拖动鼠标转动天空�
       <span>方位 <b id="sg-az">000°</b></span>
       <span>仰角 <b id="sg-alt">20°</b></span>
       <span>倍率 <b id="sg-zoom">1.0×</b></span>
+      <span>星时 <b id="sg-stime">00:00:00</b></span>
     </div>
 
     <!-- 操作提示：常驻在右上角，随时可查 -->
-    <p class="sg-hint">按住拖动转天空 · 滚轮推近银河 · 点一颗星听宇宙说话</p>
+    <p class="sg-hint">地球在自转，夜空自己会走<span class="sg-hint-extra"> · 拖动能抢着转 · 滚轮推近银河 · T 换转速 · 点一颗星听宇宙说话</span></p>
     <p class="sg-bigquote" id="sg-bigquote" aria-hidden="true"></p>
     <p class="sg-quote" id="sg-quote">宇宙不语，却把答案写在每一颗星上。</p>
     <p class="sg-drift" id="sg-drift" aria-hidden="true"></p>
@@ -38,7 +40,7 @@ const description = '从地面抬头看一整片天：拖动鼠标转动天空�
   <section class="detail-hero">
     <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 观星台</nav>
     <h1>🔭 观星台</h1>
-    <p class="sub">刚才抬头看了多久?这里是它的注解:一片可以自己转动、自己推近,而且越看越像真的假星空。</p>
+    <p class="sub">刚才抬头看了多久?这里是它的注解:一片随地球自转会自己走、也能自己转动、自己推近,而且越看越像真的假星空。</p>
   </section>
 
   <section class="prose">
@@ -50,6 +52,8 @@ const description = '从地面抬头看一整片天：拖动鼠标转动天空�
     </p>
     <p>
       它不对照任何真实天象,却严格遵守抬头看天的规矩:星星钉在<b>天球</b>上,
+      地球自西向东自转,整片天球便绕着<b>北天极</b>自东向西缓缓转,于是东升西落、月亮也会慢慢走;
+      山脊与大地守在原处,极光是大气里的事,也不跟着星辰转。
       绝大多数只是针尖大的暗星,少数亮星才带得起十字光芒;颜色从蓝白到橙红,不是一片惨白。
       你往左拖,整片天空就往左转;你抬头,地平线就往下沉;<b>银道面星密、两侧星疏</b>,
       暗尘埃带把银河劈出裂隙,贴着地平线的星被大气吃光、泛红、轻轻眨眼。
@@ -62,10 +66,11 @@ const description = '从地面抬头看一整片天：拖动鼠标转动天空�
     <p><b>我们都是星尘。</b>构成你的每个原子,都曾在一颗恒星的核心燃烧。偶尔抬头,算是回家看看。</p>
     <h2>玩法</h2>
     <ul>
+      <li><b>地球一直在自转</b>:默认按 180 倍快进的恒星时巡天,星星东升西落、月亮缓缓西沉;按 <b>T</b> 或点右上角按钮在静止 / 缓转 / 常转 / 快转间切换,左上角「星时」跟着走。<b>空格或 R</b> 把夜空一并拨回入夜那一刻。</li>
       <li><b>按住鼠标拖动</b>转动天空:左右换方位、上下改仰角,像真的在地上转头。</li>
       <li><b>滚轮向前推近</b>,银河的暗尘埃裂隙、星流与彩色星云会随倍率逐层浮现;向后拉远,看见整片天幕。</li>
       <li><b>点一下星空</b>,光波会从指尖荡开,它会回应你一句宇宙想说的话。</li>
-      <li>方向键也能巡天,<b>+ / -</b> 缩放,<b>空格或 R</b> 回到默认视角;左上角仪表实时显示方位、仰角与倍率。</li>
+      <li>方向键也能巡天,<b>+ / -</b> 缩放,<b>空格或 R</b> 回到默认视角并让夜空回到入夜那一刻;左上角仪表实时显示方位、仰角、倍率与星时。</li>
       <li><b>ESC</b> 回到人间;老板突袭?按 <b>B</b> 秒切正经工作屏。</li>
     </ul>
     <p>
@@ -157,9 +162,11 @@ const description = '从地面抬头看一整片天：拖动鼠标转动天空�
     .sg-hud { top: 14px; left: 14px; }
     .sg-hud h1 { font-size: 17px; }
     .sg-hud p { font-size: 11px; }
-    .sg-ctrl { top: 14px; right: 12px; }
+    .sg-ctrl { top: 14px; right: 12px; gap: 6px; }
+    .sg-btn { font-size: 11px; padding: 5px 8px; }
     .sg-readout { top: 72px; left: 14px; gap: 8px; font-size: 9px; }
     .sg-hint { top: 62px; right: 12px; font-size: 10px; letter-spacing: 0; padding: 5px 8px; max-width: 46vw; }
+    .sg-hint-extra { display: none; }
     .sg-quote { bottom: 44px; }
     .sg-drift { display: none; }
   }

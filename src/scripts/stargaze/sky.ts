@@ -39,6 +39,18 @@ const COMMON = /* glsl */ `
     return mat2(c, -s, s, c);
   }
 
+  // 北天极：北纬 35° 处，它悬在正北天空约 35° 高，而不是天顶。
+  // 地球自西向东自转，天球便绕这根轴自东向西转，星星因此东升西落。
+  const vec3 CELESTIAL_POLE = vec3(0.0, 0.5736, 0.8192);
+
+  // 把视线方向反旋回「天球固定坐标」：等价于让整片天球绕极轴正向转过 a。
+  // 用 Rodrigues 公式，不必为任意轴另建一组正交基。
+  vec3 spinBack(vec3 v, float a) {
+    float c = cos(a), s = sin(a);
+    return v * c - cross(CELESTIAL_POLE, v) * s
+         + CELESTIAL_POLE * dot(CELESTIAL_POLE, v) * (1.0 - c);
+  }
+
   // 恒星色温：从蓝白（OB）连续过渡到白（AF）、淡黄（G）、橙红（KM）。
   // 肉眼可见星以白黄为主，蓝白与橙红都是少数，所以中段拉得最宽。
   vec3 starColor(float t) {
@@ -246,6 +258,7 @@ const SCENE_FRAGMENT = /* glsl */ `
   uniform float u_pitch;
   uniform float u_fov;
   uniform float u_zoom;
+  uniform float u_spin;
   varying vec2 v_uv;
 
   ${COMMON}
@@ -392,6 +405,11 @@ const SCENE_FRAGMENT = /* glsl */ `
     vec3 right, up, forward;
     viewBasis(right, up, forward);
     vec3 dir = normalize(forward + (p.x * right + p.y * up) * u_fov);
+    // 把恒星、银河、星云、月亮连同计算它们所需的相机基向量一起反旋回天球固定系，
+    // 于是整片天球相对地面绕北天极转了 u_spin；山脊、大地与极光仍用未旋转的 dir。
+    vec3 skyDir = spinBack(dir, u_spin);
+    vec3 skyRight = spinBack(right, u_spin);
+    vec3 skyUp = spinBack(up, u_spin);
 
     // 三层山峦各自起伏：天际线取最高的峰，近处的山会挡住远山
     float azimuth = atan(dir.z, dir.x);
@@ -404,37 +422,37 @@ const SCENE_FRAGMENT = /* glsl */ `
     vec3 color = vec3(0.004, 0.007, 0.018);
     if (above > 0.001) {
       // 深空底色：接近黑，只留一点点冷蓝，真实夜空的天极并不发亮
-      float depth = fbm(dir * 1.6 + vec3(3.0));
+      float depth = fbm(skyDir * 1.6 + vec3(3.0));
       color += vec3(0.002, 0.003, 0.009) + vec3(0.005, 0.007, 0.018) * depth;
 
       vec3 normal, tangent;
       galaxyFrame(normal, tangent);
-      float galacticLat = dot(dir, normal);
+      float galacticLat = dot(skyDir, normal);
 
       float dustMask = 0.0;
-      color += renderGalaxy(dir, u_zoom, dustMask);
+      color += renderGalaxy(skyDir, u_zoom, dustMask);
       float nebulaMask = 0.0;
-      color += renderNebula(dir, dustMask, u_zoom, u_time, nebulaMask);
+      color += renderNebula(skyDir, dustMask, u_zoom, u_time, nebulaMask);
 
       float pxAngle = u_fov / shortSide;
       // 大气质量：天顶几乎无消光，贴近地平线星光被吃掉大半并偏红
       float heightAbove = max(dir.y - ridge, 0.0);
       float airmass = mix(0.28, 1.0, smoothstep(0.0, 0.8, dir.y));
       // 蛾眉月的光很弱，只在月缘一小圈把星光轻轻压淡，不污染整片天幕
-      float moonDistance = length(dir - moonDirection());
+      float moonDistance = length(skyDir - moonDirection());
       float moonWash = 1.0 - 0.35 * exp(-moonDistance * 16.0);
       // 四层星场：远层极密极暗，近层稀疏明亮，整体密度随银纬变化
-      vec3 stars = starLayer(dir, 190.0, 1.0, 0.13, 0.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
-      stars += starLayer(dir, 88.0, 7.0, 0.10, 0.8, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
-      stars += starLayer(dir, 38.0, 13.0, 0.075, 1.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
-      stars += starLayer(dir, 15.0, 29.0, 0.04, 2.4, right, up, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      vec3 stars = starLayer(skyDir, 190.0, 1.0, 0.13, 0.4, skyRight, skyUp, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      stars += starLayer(skyDir, 88.0, 7.0, 0.10, 0.8, skyRight, skyUp, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      stars += starLayer(skyDir, 38.0, 13.0, 0.075, 1.4, skyRight, skyUp, pxAngle, galacticLat, airmass, dustMask, u_zoom);
+      stars += starLayer(skyDir, 15.0, 29.0, 0.04, 2.4, skyRight, skyUp, pxAngle, galacticLat, airmass, dustMask, u_zoom);
       color += stars * moonWash;
 
       // 月华先铺在星场之上，月面最后覆盖，山脊仍会挡住低空的月亮
       vec3 moonDisc = vec3(0.0);
       float moonMask = 0.0;
       vec3 moonHalo = vec3(0.0);
-      renderMoon(dir, moonDisc, moonMask, moonHalo);
+      renderMoon(skyDir, moonDisc, moonMask, moonHalo);
       color += moonHalo;
 
       // 北极光帘幕：钉在西北低空，星点仍能透过它，随镜头转动自然巡天
@@ -528,6 +546,8 @@ const COMPOSITE_FRAGMENT = /* glsl */ `
 export type SkyFrame = {
   /** 累计秒数，驱动闪烁与云气漂移 */
   time: number;
+  /** 天球绕北天极转过的角度，弧度；由地球自转驱动 */
+  spin: number;
   /** 方位角，弧度；拖拽水平移动改变 */
   yaw: number;
   /** 仰角，弧度；拖拽垂直移动改变 */
@@ -624,6 +644,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
       pitch: gl.getUniformLocation(sceneProgram, 'u_pitch'),
       fov: gl.getUniformLocation(sceneProgram, 'u_fov'),
       zoom: gl.getUniformLocation(sceneProgram, 'u_zoom'),
+      spin: gl.getUniformLocation(sceneProgram, 'u_spin'),
     },
     bright: {
       tex: gl.getUniformLocation(brightProgram, 'u_tex'),
@@ -751,7 +772,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
   window.addEventListener('resize', resize);
 
   return {
-    draw({ time, yaw, pitch, fov, zoom }: SkyFrame) {
+    draw({ time, spin, yaw, pitch, fov, zoom }: SkyFrame) {
       resize();
       if (!initialized || !scene || !bright || !blurA || !blurB || !bloomNear || !bloomFar) return;
 
@@ -763,6 +784,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
       gl.uniform1f(uniforms.scene.pitch, pitch);
       gl.uniform1f(uniforms.scene.fov, fov);
       gl.uniform1f(uniforms.scene.zoom, zoom);
+      gl.uniform1f(uniforms.scene.spin, spin);
       drawTo(scene);
 
       gl.useProgram(brightProgram);

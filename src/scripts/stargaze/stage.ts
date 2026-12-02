@@ -9,6 +9,7 @@ const bigQuoteEl = document.getElementById('sg-bigquote')!;
 const quoteEl = document.getElementById('sg-quote')!;
 const driftEl = document.getElementById('sg-drift')!;
 const resetBtn = document.getElementById('sg-reset') as HTMLButtonElement;
+const spinBtn = document.getElementById('sg-spin') as HTMLButtonElement;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ── 文案池：点星浮现的大字 / 底部轮转短句 ──
@@ -50,6 +51,7 @@ if (!sky) {
   canvas.hidden = true;
   overlay.hidden = true;
   resetBtn.disabled = true;
+  spinBtn.disabled = true;
 }
 
 // ── 观测状态：方位角 yaw、仰角 pitch、缩放 zoom ──
@@ -66,6 +68,7 @@ const view = {
 const hudAz = document.getElementById('sg-az')!;
 const hudAlt = document.getElementById('sg-alt')!;
 const hudZoom = document.getElementById('sg-zoom')!;
+const hudStime = document.getElementById('sg-stime')!;
 
 function setView(yaw: number, pitch: number, zoom: number) {
   view.targetYaw = yaw;
@@ -77,6 +80,41 @@ setView(INITIAL.yaw, INITIAL.pitch, INITIAL.zoom);
 view.yaw = view.targetYaw;
 view.pitch = view.targetPitch;
 view.zoom = view.targetZoom;
+
+// ── 地球自转：天球绕北天极的周日运动 ──
+// 真实恒星日 23 小时 56 分 4 秒，角速度约 15°/小时；直接按真实速度看几乎不动，
+// 所以这里把时间按倍数快进，让「抬头看的一会儿」也能看见东升西落。
+const SIDEREAL_DAY = 86_164;
+const REAL_RATE = (Math.PI * 2) / SIDEREAL_DAY;
+const SPIN_SPEEDS = [
+  { label: '静止', rate: 0 },
+  { label: '缓转', rate: REAL_RATE * 60 },
+  { label: '常转', rate: REAL_RATE * 180 },
+  { label: '快转', rate: REAL_RATE * 600 },
+];
+let speedIdx = reduceMotion.matches ? 0 : 2;
+// 天球已转过的角度（取模避免长时间运行后精度下降），以及快进后的恒星时
+let spin = 0;
+let skySeconds = 0;
+
+function paintSpinButton() {
+  const speed = SPIN_SPEEDS[speedIdx]!;
+  spinBtn.textContent = speed.rate === 0
+    ? '⏸ 自转静止'
+    : `⏱ ${speed.label} ×${Math.round(speed.rate / REAL_RATE)}`;
+}
+function cycleSpin() {
+  speedIdx = (speedIdx + 1) % SPIN_SPEEDS.length;
+  paintSpinButton();
+}
+// 复位视角：连同夜空一起拨回入夜那一刻，恢复月亮、银河与极光的初始构图
+function resetView() {
+  setView(INITIAL.yaw, INITIAL.pitch, INITIAL.zoom);
+  spin = 0;
+  skySeconds = 0;
+}
+paintSpinButton();
+spinBtn.addEventListener('click', cycleSpin);
 
 // ── 拖拽巡天：按住左键拖动即转动镜头 ──
 let dragging = false;
@@ -143,13 +181,14 @@ addEventListener('keydown', (event) => {
     case 'Minus':
     case 'NumpadSubtract': setView(view.targetYaw, view.targetPitch, view.targetZoom / 1.25); break;
     case 'Space':
-    case 'KeyR': setView(INITIAL.yaw, INITIAL.pitch, INITIAL.zoom); break;
+    case 'KeyR': resetView(); break;
+    case 'KeyT': cycleSpin(); break;
     default: return;
   }
   event.preventDefault();
 });
 
-resetBtn.addEventListener('click', () => setView(INITIAL.yaw, INITIAL.pitch, INITIAL.zoom));
+resetBtn.addEventListener('click', resetView);
 
 // ── 叠加层：流星与点击涟漪 ──
 type Meteor = {
@@ -291,7 +330,13 @@ function frame(now: number) {
   view.pitch += (view.targetPitch - view.pitch) * ease;
   view.zoom += (view.targetZoom - view.zoom) * ease;
 
-  sky?.draw({ time: elapsed, yaw: view.yaw, pitch: view.pitch, fov: BASE_FOV / view.zoom, zoom: view.zoom });
+  // 把真实流逝的每一秒按档位快进成夜空里的时间，天球随之绕极轴转动
+  const rate = SPIN_SPEEDS[speedIdx]!.rate;
+  const spinStep = rate * dt;
+  spin = (spin + spinStep) % (Math.PI * 2);
+  skySeconds = (skySeconds + (rate / REAL_RATE) * dt) % SIDEREAL_DAY;
+
+  sky?.draw({ time: elapsed, spin, yaw: view.yaw, pitch: view.pitch, fov: BASE_FOV / view.zoom, zoom: view.zoom });
   drawMeteors(dt);
 
   hudTick += dt;
@@ -302,6 +347,11 @@ function frame(now: number) {
     hudAz.textContent = `${az.toFixed(0).padStart(3, '0')}°`;
     hudAlt.textContent = `${(view.pitch * 180 / Math.PI).toFixed(0).padStart(2, '0')}°`;
     hudZoom.textContent = `${view.zoom.toFixed(1)}×`;
+    // 星时钟：把快进后的恒星时显示成 时分秒，转速越快它走得越快
+    const hours = Math.floor(skySeconds / 3600);
+    const minutes = Math.floor((skySeconds % 3600) / 60);
+    const seconds = Math.floor(skySeconds % 60);
+    hudStime.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
   rafId = requestAnimationFrame(frame);
 }
