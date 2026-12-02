@@ -52,6 +52,8 @@
 - 实现：`src/pages/toys/connect.astro` 内 Web Audio 合成（正弦主音 + 三角波低音铺底 + ADSR 包络），五声音阶循环，每小节 `setInterval` 调度，零外部音频文件
 - 收工（ESC/按钮）时停音乐；老板键切到工作屏时经 `MutationObserver` 监听 `documentElement.dataset.boss` 自动静音，切回恢复
 - 小程序复刻：Web Audio 换成 `wx.createInnerAudioContext` 或音频文件循环播放，开关与场景规则保持一致
+- **音量不能太小**：主音 gain 0.16 + 八度泛音、低音 gain 0.09（初版 0.055/0.035 用户反馈"没声音"，实际振荡器在调度但电平太低听不见）
+- **静音后必须能恢复**：`stopMusic()` 会 `suspend()` ctx，再开时按钮点击回调里先 `resume()` 再 `setMusic(true)`；不能只依赖 `once:true` 的首次解锁监听（它会消耗掉）
 
 ## 本次踩坑（网页渲染层）
 

@@ -279,21 +279,26 @@ const description = '旋转管道，让电流从起点 stream 到终点。无限
   }
   addEventListener('pointerdown', unlockAudio, { once: true });
 
-  // 弹一个音：正弦主音 + 轻微泛音，ADSR 包络让声音柔和
+  // 弹一个音：正弦主音 + 八度泛音，ADSR 包络让声音柔和但清晰可闻
   function playNote(freq: number, when: number, dur: number, gain: number, type: OscillatorType = 'sine') {
     const ctx = ensureCtx();
     const osc = ctx.createOscillator();
+    const harm = ctx.createOscillator(); // 八度泛音，提升辨识度
     const env = ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
-    // ADSR：快起、缓落，避免爆音
+    harm.type = 'sine';
+    harm.frequency.value = freq * 2;
+    // ADSR：快起、缓落，避免爆音；起始音量翻倍后回落，听感更明确
     env.gain.setValueAtTime(0, when);
-    env.gain.linearRampToValueAtTime(gain, when + 0.02);
-    env.gain.exponentialRampToValueAtTime(gain * 0.3, when + dur * 0.5);
+    env.gain.linearRampToValueAtTime(gain, when + 0.015);
+    env.gain.exponentialRampToValueAtTime(gain * 0.5, when + dur * 0.6);
     env.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    osc.connect(env).connect(ctx.destination);
-    osc.start(when);
-    osc.stop(when + dur + 0.05);
+    osc.connect(env);
+    harm.connect(env);
+    env.connect(ctx.destination);
+    osc.start(when); harm.start(when);
+    osc.stop(when + dur + 0.05); harm.stop(when + dur + 0.05);
   }
 
   function scheduleBar() {
@@ -303,22 +308,23 @@ const description = '旋转管道，让电流从起点 stream 到终点。无限
     // 主旋律：每拍一个音
     for (let i = 0; i < 8; i++) {
       const freq = MELODY[noteIdx % MELODY.length]!;
-      playNote(freq, t + i * step, step * 0.9, 0.055);
+      playNote(freq, t + i * step, step * 0.9, 0.16);
       noteIdx++;
     }
     // 低音铺底：每两拍一个音，音量更轻
     const bassIdx = Math.floor((noteIdx - 8) / 8) % BASS.length;
     for (let i = 0; i < 4; i++) {
       const bass = BASS[(bassIdx + i) % BASS.length]!;
-      playNote(bass, t + i * step * 2, step * 1.6, 0.035, 'triangle');
+      playNote(bass, t + i * step * 2, step * 1.6, 0.09, 'triangle');
     }
   }
 
   function startMusic() {
     if (musicTimer) return;
     const ctx = ensureCtx();
-    // ctx 未 running（自动播放被拦截）时不调度，等首次手势 resume 后由 onstatechange 触发
-    if (ctx.state !== 'running') return;
+    // ctx 未 running 时主动 resume：页面初始化时可能被自动播放策略拦截，
+    // 但随后的用户手势（点棋盘/按钮）会走到这里，resume 后 onstatechange 再调度
+    if (ctx.state !== 'running') { void ctx.resume(); return; }
     scheduleBar();
     musicTimer = setInterval(scheduleBar, 0.34 * 8 * 1000); // 每小节循环
   }
@@ -334,7 +340,12 @@ const description = '旋转管道，让电流从起点 stream 到终点。无限
     if (on) startMusic(); else stopMusic();
   }
 
-  musicBtn.addEventListener('click', () => setMusic(!musicOn));
+  // 按钮点击是合法用户手势，直接 resume 再开，确保静音后能恢复
+  musicBtn.addEventListener('click', () => {
+    const ctx = ensureCtx();
+    if (ctx.state === 'suspended' && !musicOn) void ctx.resume();
+    setMusic(!musicOn);
+  });
 
   // 老板键切到工作屏时自动静音，切回来恢复（Base.astro 把状态挂在 documentElement.dataset.boss）
   new MutationObserver(() => {
