@@ -1,33 +1,53 @@
 // 技能表 / 怪物表 / 关卡曲线：数据驱动，调数值只改这里
+// 二轮：大地图、怪海、8+1 技能（含磁铁），目标是「怪多、技能酷、有危机感」
 
 import type { EnemyType, SkillId } from './types';
 
-export const WORLD_W = 1000;
-export const WORLD_H = 640;
+// 大地图：远大于屏幕，玩家居中、边界夹紧，靠障碍物辨认方位
+export const WORLD_W = 2400;
+export const WORLD_H = 1400;
 export const MAX_LEVEL = 20;
+export const MAX_ENEMIES = 400;
+export const MAX_ORBS = 600;
 
 // ---------- 技能各等级数值 ----------
-export const bladeCd = (lv: number) => Math.max(0.2, 0.55 - lv * 0.07);
-export const bladeCount = (lv: number) => 2 + Math.floor(lv / 2);
+export const bladeCd = (lv: number) => Math.max(0.18, 0.5 - lv * 0.07);
+export const bladeCount = (lv: number) => 3 + Math.floor(lv * 1.2);
 export const bladeDmg = (lv: number) => 16 + lv * 8;
 
-export const orbitCount = (lv: number) => 1 + lv;
-export const orbitRadius = (lv: number) => 58 + lv * 9;
-export const orbitDmg = (lv: number) => 6 + lv * 4;
+export const orbitCount = (lv: number) => 2 + lv * 2;
+export const orbitRadius = (lv: number) => 62 + lv * 10;
+export const orbitDmg = (lv: number) => 8 + lv * 5;
 
-export const chainCd = (lv: number) => Math.max(0.9, 2.4 - lv * 0.3);
-export const chainJumps = (lv: number) => 1 + lv;
-export const chainDmg = (lv: number) => 14 + lv * 9;
+export const chainCd = (lv: number) => Math.max(0.9, 2.2 - lv * 0.3);
+export const chainJumps = (lv: number) => 2 + lv * 2;
+export const chainDmg = (lv: number) => 16 + lv * 10;
 
-export const blastCd = (lv: number) => Math.max(1.2, 3.6 - lv * 0.4);
-export const blastRadius = (lv: number) => 95 + lv * 22;
-export const blastDmg = (lv: number) => 18 + lv * 12;
+export const blastCd = (lv: number) => Math.max(1.1, 3.2 - lv * 0.4);
+export const blastRadius = (lv: number) => 105 + lv * 26;
+export const blastDmg = (lv: number) => 20 + lv * 14;
 
-export const frostRadius = (lv: number) => 85 + lv * 20;
-export const frostSlow = (lv: number) => Math.min(0.8, 0.25 + lv * 0.12);
+export const frostRadius = (lv: number) => 95 + lv * 24;
+export const frostSlow = (lv: number) => Math.min(0.82, 0.28 + lv * 0.13);
 
-export const vampHeal = (lv: number) => lv; // 每次击杀回血
-export const vampRegen = (lv: number) => lv * 0.35; // 每秒固定回血
+export const vampHeal = (lv: number) => lv + 1; // 每次击杀回血
+export const vampRegen = (lv: number) => lv * 0.5; // 每秒固定回血
+
+// 回旋镖：飞出去再回来，往返穿透成排怪
+export const boomerangCd = (lv: number) => Math.max(1.4, 3.4 - lv * 0.4);
+export const boomerangCount = (lv: number) => 1 + Math.floor(lv / 2);
+export const boomerangRange = (lv: number) => 260 + lv * 55;
+export const boomerangDmg = (lv: number) => 20 + lv * 12;
+export const boomerangPierce = (lv: number) => 4 + lv * 2;
+
+// 龙卷风：在怪群处生成，持续吸附伤害
+export const tornadoCd = (lv: number) => Math.max(2.4, 6 - lv * 0.7);
+export const tornadoRadius = (lv: number) => 100 + lv * 28;
+export const tornadoDmg = (lv: number) => 12 + lv * 8;
+export const tornadoLife = (lv: number) => 3 + lv * 0.6;
+
+// 磁力：扩大经验拾取半径（手动捡的核心配套技能）
+export const magnetRadius = (lv: number) => 34 + lv * 30;
 
 export interface SkillDef {
   id: SkillId;
@@ -63,14 +83,25 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     id: 'vamp', name: '吸血光环', icon: '💚', color: '#7ee2a8', maxLevel: 5,
     desc: (lv) => `击杀回血 ${vampHeal(lv)}，每秒回复 ${vampRegen(lv).toFixed(1)} 生命`,
   },
+  boomerang: {
+    id: 'boomerang', name: '回旋镖', icon: '🪃', color: '#ffb86b', maxLevel: 5,
+    desc: (lv) => `${boomerangCount(lv)} 只回旋镖飞出再返回，穿透 ${boomerangPierce(lv)} 次，每击 ${boomerangDmg(lv)} 伤害`,
+  },
+  tornado: {
+    id: 'tornado', name: '龙卷风', icon: '🌪️', color: '#9fe8ff', maxLevel: 5,
+    desc: (lv) => `每 ${tornadoCd(lv).toFixed(1)}s 生成龙卷风，半径 ${tornadoRadius(lv)}，持续 ${tornadoLife(lv).toFixed(1)}s`,
+  },
+  magnet: {
+    id: 'magnet', name: '磁力核心', icon: '🧲', color: '#c0ff8a', maxLevel: 5,
+    desc: (lv) => `经验拾取范围扩大到 ${magnetRadius(lv)}（默认只能贴身捡）`,
+  },
 };
 
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 
-/** 升到下一级所需经验 */
+/** 升到下一级所需经验：怪多球多，升级曲线相应抬高 */
 export function xpForLevel(lv: number): number {
-  // 1→2 需 3 个经验球，之后平滑上升，约 85~95 秒升到 20 级
-  return Math.round(3 + lv * 1.6 + lv * lv * 0.16);
+  return Math.round(4 + lv * 2.2 + lv * lv * 0.22);
 }
 
 /** 关卡配置：关卡号 → 固定参数，无限关卡零内容成本 */
@@ -87,22 +118,22 @@ export interface LevelConfig {
 export function levelConfig(id: number): LevelConfig {
   const n = Math.max(0, id - 1);
   return {
-    hpMul: 1 + n * 0.3,
-    speedMul: 1 + n * 0.06,
-    spawnInterval: Math.max(0.5, 1.25 - n * 0.05),
-    bossHp: Math.round(520 * (1 + n * 0.45)),
-    killTarget: 200 + n * 45,
-    unlockRunner: Math.max(12, 28 - n * 2),
-    unlockTank: Math.max(35, 65 - n * 3),
+    hpMul: 1 + n * 0.35,
+    speedMul: 1 + n * 0.07,
+    spawnInterval: Math.max(0.16, 0.52 - n * 0.03),
+    bossHp: Math.round(760 * (1 + n * 0.5)),
+    killTarget: 420 + n * 90,
+    unlockRunner: Math.max(8, 18 - n * 1.5),
+    unlockTank: Math.max(24, 42 - n * 2),
   };
 }
 
-/** 怪物基础属性 */
+/** 怪物基础属性：单只不强、成群致命 */
 export const ENEMY_BASE: Record<EnemyType, {
   hp: number; speed: number; radius: number; damage: number; xp: number; color: string;
 }> = {
-  grunt: { hp: 12, speed: 46, radius: 11, damage: 8, xp: 1, color: '#ff7b7b' },
-  runner: { hp: 8, speed: 82, radius: 9, damage: 6, xp: 1, color: '#ffd166' },
-  tank: { hp: 46, speed: 28, radius: 18, damage: 14, xp: 3, color: '#b088f9' },
-  boss: { hp: 900, speed: 34, radius: 42, damage: 22, xp: 0, color: '#ff4d6d' },
+  grunt: { hp: 10, speed: 52, radius: 11, damage: 7, xp: 1, color: '#ff7b7b' },
+  runner: { hp: 7, speed: 94, radius: 9, damage: 6, xp: 1, color: '#ffd166' },
+  tank: { hp: 40, speed: 32, radius: 18, damage: 13, xp: 3, color: '#b088f9' },
+  boss: { hp: 760, speed: 38, radius: 44, damage: 24, xp: 0, color: '#ff4d6d' },
 };

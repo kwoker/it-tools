@@ -55,7 +55,7 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 ## 当前任务文档
 
 - `workflow/260203-banwei-game.md` — 接水管通电闯关游戏（网页试水 + 后续小程序复刻）：设计要点、阶段 TODO、渲染层踩坑记录。**游戏功能迭代时先读此文档**
-- `workflow/260202-survivor-game.md` — 割草幸存者闯关游戏（网页试水 + 后续小程序复刻）：爽感设计、技能池、技术分层、阶段 TODO。**新游戏开发时先读此文档**
+- `workflow/260202-survivor-game.md` — 割草幸存者闯关游戏（网页试水 + 后续小程序复刻）：爽感设计、8 技能池、二轮「怪多/技能酷/横屏大地图/手动捡经验」改造方案、阶段 TODO。**迭代此游戏时先读此文档**
 
 ## 全局重要记忆
 
@@ -63,4 +63,4 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 - **Astro scoped CSS 对 JS 动态插入的 DOM 无效**：`innerHTML` 拼出来的元素没有 `data-astro-cid-*` 属性，`.class .child` 形式的 scoped 选择器不匹配，样式必须包 `:global()`。接水管页面因此踩过管道全不可见的坑
 - **grid 布局里 `1fr` 会被子组件 min-content 撑开**：需要 `minmax(0,1fr)` + 子组件 `min-width/height:0` + `overflow:hidden` 三件套；flex 居中容器里 `aspect-ratio` 无尺寸基准，正方形尺寸要用 JS 按容器算
 - **对象 spread 顺序陷阱**：`{...p, 增量, ...tool(p)}` 中 `tool(p)` 若返回完整对象会冲掉增量；放最前面展开。接水管通关存档恒为 0 的 bug 即此因，已加回归测试 `scripts/test-connect.mjs`（用 esbuild 打包 TS 逻辑层直接 node 跑，不引入测试框架）
-- **割草幸存者游戏在 `src/games/survivor/`**：纯逻辑零 DOM/BOM（types/rng/config/engine/progress/render/audio），网页 `src/pages/toys/survivor.astro` 只做 Canvas 渲染。核心约定：状态原地推进（几百实体每帧复制会 GC 抖动）、经验球落地 0.5s 后全屏自动追踪（否则挂机吃不到经验，爽感全无）、动态 DOM 样式必须 `:global()`。自测 `scripts/test-survivor.mjs`（同 esbuild 方案）。设计细节与踩坑见 `workflow/260202-survivor-game.md`
+- **割草幸存者游戏在 `src/games/survivor/`**：纯逻辑零 DOM/BOM（types/rng/config/engine/progress/render/audio），网页 `src/pages/toys/survivor.astro` 只做 Canvas 渲染。核心约定：状态原地推进（几百实体每帧复制会 GC 抖动）、动态 DOM 样式必须 `:global()`。自测 `scripts/test-survivor.mjs`（同 esbuild 方案）。**二轮用户否定了全屏自动吸经验**：必须手动走过去捡，磁铁技能扩拾取半径、经验球永久保留有上限；改造为横屏大地图 + 摄像机跟随 + 障碍 + 怪海 + 8 技能，详见 `workflow/260202-survivor-game.md`

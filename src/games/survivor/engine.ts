@@ -1,23 +1,27 @@
 // 割草幸存者 · 游戏状态机：tick 推进、碰撞、伤害、经验、升级、Boss 触发
 // 纯逻辑，零 DOM/BOM；状态原地推进（几百实体每帧复制会 GC 抖动）
 // 帧事件写入 state.events，渲染层消费后清空
+// 二轮：大地图 + 障碍 + 怪海 + 手动捡经验 + 回旋镖/龙卷风/磁力技能
 
 import {
-  WORLD_W, WORLD_H, MAX_LEVEL, SKILLS, SKILL_IDS, ENEMY_BASE, levelConfig, xpForLevel,
+  WORLD_W, WORLD_H, MAX_LEVEL, MAX_ENEMIES, MAX_ORBS, SKILLS, SKILL_IDS, ENEMY_BASE,
+  levelConfig, xpForLevel,
   bladeCd, bladeCount, bladeDmg, orbitCount, orbitRadius, orbitDmg,
   chainCd, chainJumps, chainDmg, blastCd, blastRadius, blastDmg,
   frostRadius, frostSlow, vampHeal, vampRegen,
-  type SkillDef,
+  boomerangCd, boomerangCount, boomerangRange, boomerangDmg, boomerangPierce,
+  tornadoCd, tornadoRadius, tornadoDmg, tornadoLife, magnetRadius,
+  type SkillDef, type Obstacle,
 } from './config';
 import { Rng } from './rng';
 import type {
-  GameState, Player, Enemy, Bullet, Orb, EnemyType, SkillId, Input, UpgradeOption,
+  GameState, Player, Enemy, Bullet, Orb, EnemyType, SkillId, Input, UpgradeOption, Tornado,
 } from './types';
 
-const MAX_ENEMIES = 200;
-const MAX_PARTICLES = 320;
+const MAX_PARTICLES = 420;
 const MAX_TEXTS = 40;
-const COMBO_WINDOW = 2.4;
+const COMBO_WINDOW = 2.6;
+const ORB_PICKUP_BASE = 18; // 无磁力技能时的贴身拾取半径
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -28,25 +32,68 @@ function dist2(ax: number, ay: number, bx: number, by: number): number {
   return dx * dx + dy * dy;
 }
 
+/** 关卡号 → 固定种子 → 固定障碍布局（无限关卡零内容成本） */
+function makeObstacles(rng: Rng): Obstacle[] {
+  const out: Obstacle[] = [];
+  const margin = 180;
+  // 核心区留空给开局走位，其余区域随机撒障碍
+  for (let i = 0; i < 46; i++) {
+    const x = rng.range(margin, WORLD_W - margin);
+    const y = rng.range(margin, WORLD_H - margin);
+    if (dist2(x, y, WORLD_W / 2, WORLD_H / 2) < 260 * 260) continue;
+    if (out.some((o) => dist2(x, y, o.x, o.y) < (o.radius + 55) ** 2)) continue;
+    out.push({
+      x, y,
+      radius: rng.range(22, 46),
+      kind: rng.next() < 0.28 ? 'crystal' : 'rock',
+    });
+  }
+  return out;
+}
+
+/** 圆与障碍推出：玩家/怪物移动后调用，保证不能穿墙 */
+function pushOutObstacles(x: number, y: number, radius: number, obstacles: Obstacle[]): { x: number; y: number } {
+  for (const o of obstacles) {
+    const dx = x - o.x, dy = y - o.y;
+    const min = o.radius + radius;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < min * min) {
+      const d = Math.sqrt(d2) || 1;
+      x = o.x + (dx / d) * min;
+      y = o.y + (dy / d) * min;
+    }
+  }
+  return { x, y };
+}
+
+function hitsObstacle(x: number, y: number, radius: number, obstacles: Obstacle[]): boolean {
+  for (const o of obstacles) {
+    if (dist2(x, y, o.x, o.y) < (o.radius + radius) ** 2) return true;
+  }
+  return false;
+}
+
 /** 开新局：关卡号 → 固定种子 → 固定波次；每关等级重置为 1 */
 export function createGame(levelId: number, seed = levelId * 7919 + 104729): GameState {
+  const rng = new Rng(seed);
   const player: Player = {
     x: WORLD_W / 2, y: WORLD_H / 2,
     vx: 0, vy: 0,
     hp: 100, maxHp: 100,
     level: 1, xp: 0, xpNext: xpForLevel(1),
-    radius: 13, speed: 178,
+    radius: 13, speed: 168,
     invuln: 0,
-    skills: { blade: 1, orbit: 0, chain: 0, blast: 0, frost: 0, vamp: 0 },
+    skills: { blade: 1, orbit: 0, chain: 0, blast: 0, frost: 0, vamp: 0, boomerang: 0, tornado: 0, magnet: 0 },
     orbitAngle: 0,
     cooldowns: {},
   };
   const cfg = levelConfig(levelId);
   return {
     levelId, time: 0, player,
-    enemies: [], bullets: [], orbs: [], particles: [], texts: [], events: [],
-    rng: new Rng(seed),
-    spawnTimer: 0.6,
+    enemies: [], bullets: [], orbs: [], particles: [], texts: [], tornadoes: [],
+    obstacles: makeObstacles(rng), events: [],
+    rng,
+    spawnTimer: 0.4,
     kills: 0, killTarget: cfg.killTarget,
     combo: 0, comboTimer: 0, maxCombo: 0,
     bossSpawned: false, bossDead: false, victory: false, gameOver: false,
@@ -65,43 +112,58 @@ export function step(s: GameState, input: Input, dt: number): void {
   const p = s.player;
   const cfg = levelConfig(s.levelId);
 
-  // ---- 玩家移动：输入归一化 + 速度平滑，四周边界夹紧 ----
+  // ---- 玩家移动：输入归一化 + 速度平滑 + 障碍推出 + 大地图边界夹紧 ----
   let ix = input.dx, iy = input.dy;
   const len = Math.hypot(ix, iy);
   if (len > 1) { ix /= len; iy /= len; }
   const targetVx = ix * p.speed, targetVy = iy * p.speed;
-  const smoothing = 1 - Math.exp(-18 * dt);
+  const smoothing = 1 - Math.exp(-16 * dt);
   p.vx += (targetVx - p.vx) * smoothing;
   p.vy += (targetVy - p.vy) * smoothing;
-  p.x = clamp(p.x + p.vx * dt, p.radius, s.worldW - p.radius);
-  p.y = clamp(p.y + p.vy * dt, p.radius, s.worldH - p.radius);
+  const moved = pushOutObstacles(
+    p.x + p.vx * dt, p.y + p.vy * dt, p.radius, s.obstacles,
+  );
+  p.x = clamp(moved.x, p.radius, s.worldW - p.radius);
+  p.y = clamp(moved.y, p.radius, s.worldH - p.radius);
   p.invuln = Math.max(0, p.invuln - dt);
-  p.orbitAngle += dt * 2.6;
+  p.orbitAngle += dt * 2.8;
 
   // ---- 技能冷却 ----
   for (const k in p.cooldowns) p.cooldowns[k] = Math.max(0, p.cooldowns[k]! - dt);
   if (p.skills.vamp > 0) p.hp = Math.min(p.maxHp, p.hp + vampRegen(p.skills.vamp) * dt);
 
   // ---- 自动技能 ----
+  // Boss 在场时自动技能优先锁定 Boss，否则怪海里 Boss 永远不掉血
+  const boss = s.enemies.find((e) => e.type === 'boss' && e.hp > 0);
+  const autoTargetRange = boss ? 1200 : 700;
+
   if (p.skills.blade > 0 && ready(p, 'blade', bladeCd(p.skills.blade))) {
-    fireBlades(s, p.skills.blade);
+    fireBlades(s, p.skills.blade, boss, autoTargetRange);
     p.cooldowns.blade = bladeCd(p.skills.blade);
   }
   if (p.skills.chain > 0 && ready(p, 'chain', chainCd(p.skills.chain))) {
-    fireChain(s, p.skills.chain);
+    fireChain(s, p.skills.chain, boss, autoTargetRange);
     p.cooldowns.chain = chainCd(p.skills.chain);
   }
   if (p.skills.blast > 0 && ready(p, 'blast', blastCd(p.skills.blast))) {
     fireBlast(s, p.skills.blast);
     p.cooldowns.blast = blastCd(p.skills.blast);
   }
+  if (p.skills.boomerang > 0 && ready(p, 'boomerang', boomerangCd(p.skills.boomerang))) {
+    fireBoomerangs(s, p.skills.boomerang, boss, autoTargetRange);
+    p.cooldowns.boomerang = boomerangCd(p.skills.boomerang);
+  }
+  if (p.skills.tornado > 0 && ready(p, 'tornado', tornadoCd(p.skills.tornado))) {
+    spawnTornado(s, p.skills.tornado);
+    p.cooldowns.tornado = tornadoCd(p.skills.tornado);
+  }
 
-  // ---- 刷怪：随时间加密，从玩家四周包抄 ----
+  // ---- 刷怪：怪海随时间加密，从屏幕外玩家四周包抄 ----
   s.spawnTimer -= dt;
   if (s.spawnTimer <= 0 && !s.victory && !s.gameOver) {
-    const interval = cfg.spawnInterval * Math.max(0.5, 1 - s.time / 190);
+    const interval = cfg.spawnInterval * Math.max(0.55, 1 - s.time / 200);
     s.spawnTimer = interval;
-    const count = 1 + Math.floor(s.time / 45) + (s.rng.next() < 0.25 ? 1 : 0);
+    const count = 2 + Math.floor(s.time / 22) + (s.rng.next() < 0.4 ? 1 : 0);
     for (let i = 0; i < count && s.enemies.length < MAX_ENEMIES; i++) spawnEnemy(s, cfg);
   }
 
@@ -111,6 +173,7 @@ export function step(s: GameState, input: Input, dt: number): void {
   // ---- 实体更新 ----
   updateEnemies(s, dt, cfg);
   updateBullets(s, dt);
+  updateTornadoes(s, dt);
   updateOrbs(s, dt, p);
   updateFx(s, dt);
 
@@ -133,15 +196,17 @@ function ready(p: Player, key: string, cd: number): boolean {
 }
 
 function spawnEnemy(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
-  // 在玩家周围 340~440 距离随机角度生成，保证"从四面八方来"，且不会贴脸
+  // 在玩家周围 480~620 距离生成（大于常见屏幕半宽），保证从画面外涌入
   const a = s.rng.range(0, Math.PI * 2);
-  const d = s.rng.range(340, 440);
+  const d = s.rng.range(480, 620);
   const x = clamp(s.player.x + Math.cos(a) * d, 16, s.worldW - 16);
   const y = clamp(s.player.y + Math.sin(a) * d, 16, s.worldH - 16);
+  // 不在障碍里刷怪
+  if (hitsObstacle(x, y, 12, s.obstacles)) return;
   let type: EnemyType = 'grunt';
   const roll = s.rng.next();
-  if (s.time > cfg.unlockTank && roll < 0.16) type = 'tank';
-  else if (s.time > cfg.unlockRunner && roll < 0.45) type = 'runner';
+  if (s.time > cfg.unlockTank && roll < 0.14) type = 'tank';
+  else if (s.time > cfg.unlockRunner && roll < 0.46) type = 'runner';
   const base = ENEMY_BASE[type];
   s.enemies.push({
     id: s.nextId++, type,
@@ -150,14 +215,16 @@ function spawnEnemy(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
     radius: base.radius, speed: base.speed * cfg.speedMul,
     damage: base.damage, xp: base.xp,
     flash: 0, slow: 0, attackCd: 0, phase: 1,
+    orbit: s.rng.range(0, Math.PI * 2),
   });
 }
 
 function spawnBoss(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
   s.bossSpawned = true;
-  // 从离玩家最远的一侧登场，给玩家反应时间
-  const x = s.player.x < s.worldW / 2 ? s.worldW - 70 : 70;
-  const y = clamp(s.player.y, 70, s.worldH - 70);
+  // 在玩家附近但屏幕外的位置登场：太远会导致自动技能打不到、Boss 战拖成僵局
+  const a = s.rng.range(0, Math.PI * 2);
+  const x = clamp(s.player.x + Math.cos(a) * 380, 90, s.worldW - 90);
+  const y = clamp(s.player.y + Math.sin(a) * 380, 90, s.worldH - 90);
   const base = ENEMY_BASE.boss;
   s.enemies.push({
     id: s.nextId++, type: 'boss',
@@ -165,35 +232,41 @@ function spawnBoss(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
     hp: cfg.bossHp, maxHp: cfg.bossHp,
     radius: base.radius, speed: base.speed * cfg.speedMul,
     damage: base.damage, xp: base.xp,
-    flash: 0, slow: 0, attackCd: 1.8, phase: 1,
+    flash: 0, slow: 0, attackCd: 1.6, phase: 1,
+    orbit: 0,
   });
-  s.shake = 12;
+  s.shake = 14;
   s.events.push({ type: 'bossSpawn', x, y });
 }
 
-function fireBlades(s: GameState, lv: number): void {
+function fireBlades(s: GameState, lv: number, boss?: Enemy | null, range = 700): void {
   const p = s.player;
-  const target = nearestEnemy(s, p.x, p.y, 1000);
+  // Boss 在场时优先瞄准 Boss，否则怪海里自动技能全打小怪、Boss 不掉血
+  const target = boss && dist2(p.x, p.y, boss.x, boss.y) < range * range ? boss : nearestEnemy(s, p.x, p.y, range);
   const baseAngle = target ? Math.atan2(target.y - p.y, target.x - p.x) : -Math.PI / 2;
   const count = bladeCount(lv);
   for (let i = 0; i < count; i++) {
-    // 多发时扇形展开，等级越高覆盖越宽
-    const spread = (i - (count - 1) / 2) * 0.14;
+    const spread = (i - (count - 1) / 2) * 0.12;
     const a = baseAngle + spread;
-    const speed = 430;
+    const speed = 460;
     s.bullets.push({
       id: s.nextId++, x: p.x, y: p.y,
       vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-      radius: 6, damage: bladeDmg(lv), life: 1.6,
-      pierce: lv >= 4 ? 1 : 0, skill: 'blade', hitIds: [],
+      radius: 6, damage: bladeDmg(lv), life: 1.5,
+      pierce: lv >= 3 ? 1 : 0, skill: 'blade', hitIds: [],
+    });
+    // 拖尾粒子：飞刀的酷炫残影
+    s.particles.push({
+      x: p.x, y: p.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90,
+      life: 0.28, maxLife: 0.28, size: 4, color: '#7ee2ff', trail: true,
     });
   }
   s.events.push({ type: 'shoot', skill: 'blade' });
 }
 
-function fireChain(s: GameState, lv: number): void {
+function fireChain(s: GameState, lv: number, boss?: Enemy | null, range = 460): void {
   const p = s.player;
-  let cur = nearestEnemy(s, p.x, p.y, 340);
+  let cur = boss && dist2(p.x, p.y, boss.x, boss.y) < range * range ? boss : nearestEnemy(s, p.x, p.y, range);
   if (!cur) return;
   const hit = new Set<number>();
   const dmg = chainDmg(lv);
@@ -203,7 +276,7 @@ function fireChain(s: GameState, lv: number): void {
     s.events.push({ type: 'chain', x1: prevX, y1: prevY, x2: cur.x, y2: cur.y });
     prevX = cur.x; prevY = cur.y;
     damageEnemy(s, cur, dmg, '#ffe066');
-    cur = nearestEnemy(s, cur.x, cur.y, 150, hit);
+    cur = nearestEnemy(s, cur.x, cur.y, 200, hit);
   }
   s.events.push({ type: 'shoot', skill: 'chain' });
 }
@@ -216,7 +289,55 @@ function fireBlast(s: GameState, lv: number): void {
     if (dist2(p.x, p.y, e.x, e.y) < r2) damageEnemy(s, e, blastDmg(lv), '#ff8a5c');
   }
   s.events.push({ type: 'blast', x: p.x, y: p.y, radius });
-  s.shake = Math.max(s.shake, 5);
+  s.shake = Math.max(s.shake, 6);
+}
+
+function fireBoomerangs(s: GameState, lv: number, boss?: Enemy | null, targetRange = 700): void {
+  const p = s.player;
+  const target = boss && dist2(p.x, p.y, boss.x, boss.y) < targetRange * targetRange ? boss : nearestEnemy(s, p.x, p.y, targetRange);
+  const base = target ? Math.atan2(target.y - p.y, target.x - p.x) : s.rng.range(0, Math.PI * 2);
+  const count = boomerangCount(lv);
+  const range = boomerangRange(lv);
+  for (let i = 0; i < count; i++) {
+    const a = base + (i - (count - 1) / 2) * 0.4;
+    const speed = 520;
+    s.bullets.push({
+      id: s.nextId++, x: p.x, y: p.y,
+      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+      radius: 10, damage: boomerangDmg(lv), life: 4.5,
+      pierce: boomerangPierce(lv), skill: 'boomerang', hitIds: [],
+      returning: false, age: 0, maxAge: range / speed, angle: a,
+    });
+  }
+  s.events.push({ type: 'shoot', skill: 'boomerang' });
+}
+
+function spawnTornado(s: GameState, lv: number): void {
+  const p = s.player;
+  // 找玩家附近怪物最密集的方向生成，而不是固定在脚下
+  let best: Enemy | null = null;
+  let bestScore = -1;
+  for (const e of s.enemies) {
+    if (e.hp <= 0) continue;
+    const d = dist2(p.x, p.y, e.x, e.y);
+    if (d > 520 * 520) continue;
+    let near = 0;
+    for (const o of s.enemies) {
+      if (o !== e && dist2(e.x, e.y, o.x, o.y) < 160 * 160) near++;
+    }
+    const score = near * 1000 - d / 100;
+    if (score > bestScore) { bestScore = score; best = e; }
+  }
+  if (!best) return;
+  const life = tornadoLife(lv);
+  const t: Tornado = {
+    x: best.x, y: best.y, life, maxLife: life,
+    radius: tornadoRadius(lv), damage: tornadoDmg(lv),
+    tick: 0, angle: 0, targetId: best.id,
+  };
+  s.tornadoes.push(t);
+  s.events.push({ type: 'tornado', x: t.x, y: t.y });
+  s.events.push({ type: 'shoot', skill: 'tornado' });
 }
 
 function nearestEnemy(
@@ -252,13 +373,19 @@ function updateEnemies(s: GameState, dt: number, cfg: ReturnType<typeof levelCon
     if (fRadius > 0 && dist2(p.x, p.y, e.x, e.y) < fRadius * fRadius) e.slow = 0.15;
     const slowFactor = e.slow > 0 ? 1 - fSlow : 1;
 
-    // 朝玩家移动 + 击退衰减
+    // 朝玩家移动 + 绕行摆动 + 击退衰减
     const dx = p.x - e.x, dy = p.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
-    e.vx = (dx / d) * e.speed * slowFactor;
-    e.vy = (dy / d) * e.speed * slowFactor;
-    e.x = clamp(e.x + (e.vx + e.knockX) * dt, e.radius, s.worldW - e.radius);
-    e.y = clamp(e.y + (e.vy + e.knockY) * dt, e.radius, s.worldH - e.radius);
+    e.orbit += dt * 1.6;
+    const wobble = Math.sin(e.orbit) * 0.12;
+    const ux = dx / d, uy = dy / d;
+    e.vx = (ux - uy * wobble) * e.speed * slowFactor;
+    e.vy = (uy + ux * wobble) * e.speed * slowFactor;
+    const moved = pushOutObstacles(
+      e.x + (e.vx + e.knockX) * dt, e.y + (e.vy + e.knockY) * dt, e.radius, s.obstacles,
+    );
+    e.x = clamp(moved.x, e.radius, s.worldW - e.radius);
+    e.y = clamp(moved.y, e.radius, s.worldH - e.radius);
     e.knockX *= Math.exp(-9 * dt);
     e.knockY *= Math.exp(-9 * dt);
 
@@ -269,7 +396,7 @@ function updateEnemies(s: GameState, dt: number, cfg: ReturnType<typeof levelCon
         const bx = p.x + Math.cos(a) * oRadius, by = p.y + Math.sin(a) * oRadius;
         if (dist2(bx, by, e.x, e.y) < (e.radius + 8) ** 2) {
           damageEnemy(s, e, oDmg, '#b98cff');
-          e.flash = 0.32;
+          e.flash = 0.3;
           break;
         }
       }
@@ -284,24 +411,75 @@ function updateEnemies(s: GameState, dt: number, cfg: ReturnType<typeof levelCon
     if (e.type === 'boss') {
       if (e.hp <= e.maxHp * 0.5 && e.phase === 1) {
         e.phase = 2;
-        s.shake = Math.max(s.shake, 9);
+        s.shake = Math.max(s.shake, 10);
         s.events.push({ type: 'bossHit', x: e.x, y: e.y });
       }
       e.attackCd -= dt;
       if (e.attackCd <= 0) {
-        e.attackCd = e.phase === 2 ? 0.85 : 1.5;
-        const shots = e.phase === 2 ? 8 : 5;
+        e.attackCd = e.phase === 2 ? 0.72 : 1.35;
+        const shots = e.phase === 2 ? 12 : 7;
         const offset = s.rng.range(0, Math.PI * 2);
         for (let k = 0; k < shots; k++) {
           const a = offset + (k / shots) * Math.PI * 2;
-          const spd = 165;
+          const spd = 180;
           s.bullets.push({
             id: s.nextId++, x: e.x, y: e.y,
             vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-            radius: 8, damage: 10, life: 4, pierce: 0, skill: 'boss', hitIds: [],
+            radius: 8, damage: 10, life: 5, pierce: 0, skill: 'boss', hitIds: [],
           });
         }
       }
+    }
+  }
+}
+
+function updateTornadoes(s: GameState, dt: number): void {
+  for (let i = s.tornadoes.length - 1; i >= 0; i--) {
+    const t = s.tornadoes[i]!;
+    t.life -= dt;
+    if (t.life <= 0) { s.tornadoes.splice(i, 1); continue; }
+    t.angle += dt * 6;
+    // 跟随目标怪；目标死了就找最近怪
+    let target = s.enemies.find((e) => e.id === t.targetId && e.hp > 0);
+    if (!target) {
+      target = nearestEnemy(s, t.x, t.y, 600) ?? undefined;
+      if (target) t.targetId = target.id;
+    }
+    if (target) {
+      const dx = target.x - t.x, dy = target.y - t.y;
+      const d = Math.hypot(dx, dy) || 1;
+      t.x += (dx / d) * 90 * dt;
+      t.y += (dy / d) * 90 * dt;
+    }
+    // 吸附周围怪物
+    const r2 = t.radius * t.radius;
+    for (const e of s.enemies) {
+      if (e.hp <= 0 || e.type === 'boss') continue;
+      const d2 = dist2(t.x, t.y, e.x, e.y);
+      if (d2 > r2) continue;
+      const d = Math.sqrt(d2) || 1;
+      const pull = (1 - d / t.radius) * 140;
+      e.knockX -= ((e.x - t.x) / d) * pull * dt * 8;
+      e.knockY -= ((e.y - t.y) / d) * pull * dt * 8;
+    }
+    // 周期伤害
+    t.tick -= dt;
+    if (t.tick <= 0) {
+      t.tick = 0.35;
+      for (const e of s.enemies) {
+        if (e.hp <= 0) continue;
+        if (dist2(t.x, t.y, e.x, e.y) < r2) damageEnemy(s, e, t.damage, '#9fe8ff');
+      }
+    }
+    // 漩涡粒子
+    if (s.particles.length < MAX_PARTICLES - 8) {
+      const a = t.angle;
+      const r = t.radius * (0.35 + 0.6 * Math.abs(Math.sin(t.angle * 0.7)));
+      s.particles.push({
+        x: t.x + Math.cos(a) * r, y: t.y + Math.sin(a) * r,
+        vx: -Math.sin(a) * 130, vy: Math.cos(a) * 130,
+        life: 0.45, maxLife: 0.45, size: 4, color: '#9fe8ff', trail: true,
+      });
     }
   }
 }
@@ -310,16 +488,15 @@ function damageEnemy(s: GameState, e: Enemy, dmg: number, color: string): void {
   if (e.hp <= 0) return;
   e.hp -= dmg;
   e.flash = Math.max(e.flash, 0.09);
-  // 击退：轻怪退得多，Boss 免疫
   if (e.type !== 'boss') {
     const dx = e.x - s.player.x, dy = e.y - s.player.y;
     const d = Math.hypot(dx, dy) || 1;
-    const force = e.type === 'tank' ? 55 : 110;
+    const force = e.type === 'tank' ? 55 : 105;
     e.knockX += (dx / d) * force;
     e.knockY += (dy / d) * force;
   }
-  s.hitstop = Math.max(s.hitstop, 0.028);
-  s.shake = Math.max(s.shake, e.type === 'boss' ? 3 : 1.6);
+  s.hitstop = Math.max(s.hitstop, 0.022);
+  s.shake = Math.max(s.shake, e.type === 'boss' ? 3 : 1.4);
   s.events.push({ type: 'hit', x: e.x, y: e.y, damage: Math.round(dmg), color });
   addText(s, e.x, e.y - e.radius, String(Math.round(dmg)), color, 15);
   if (e.hp <= 0) killEnemy(s, e);
@@ -330,41 +507,40 @@ function killEnemy(s: GameState, e: Enemy): void {
   s.combo++;
   s.comboTimer = COMBO_WINDOW;
   s.maxCombo = Math.max(s.maxCombo, s.combo);
-  if (s.combo > 0 && s.combo % 10 === 0) s.events.push({ type: 'combo', count: s.combo });
+  if (s.combo > 0 && s.combo % 25 === 0) s.events.push({ type: 'combo', count: s.combo });
   s.events.push({ type: 'kill', x: e.x, y: e.y, enemyType: e.type, color: ENEMY_BASE[e.type].color });
 
-  // 粒子爆炸
   const color = ENEMY_BASE[e.type].color;
-  const n = e.type === 'boss' ? 60 : e.type === 'tank' ? 18 : 10;
+  const n = e.type === 'boss' ? 80 : e.type === 'tank' ? 16 : 8;
   for (let i = 0; i < n && s.particles.length < MAX_PARTICLES; i++) {
     const a = s.rng.range(0, Math.PI * 2);
-    const spd = s.rng.range(60, e.type === 'boss' ? 320 : 200);
-    const life = s.rng.range(0.3, 0.75);
+    const spd = s.rng.range(60, e.type === 'boss' ? 340 : 180);
+    const life = s.rng.range(0.3, 0.7);
     s.particles.push({
       x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
       life, maxLife: life, size: s.rng.range(2, e.type === 'boss' ? 8 : 5), color,
     });
   }
 
-  // 吸血光环
   const vampLv = s.player.skills.vamp;
   if (vampLv > 0) s.player.hp = Math.min(s.player.maxHp, s.player.hp + vampHeal(vampLv));
 
   if (e.type === 'boss') {
     s.bossDead = true;
     s.victory = true;
-    s.shake = 18;
+    s.shake = 20;
     s.events.push({ type: 'victory' });
     return;
   }
-  // 掉经验球：先向外弹开，再被磁吸
+  // 掉经验球：先向外弹开，落地后永久保留，玩家靠近才吸附
   const orbCount = e.xp > 1 ? e.xp : 1;
   for (let i = 0; i < orbCount; i++) {
     const a = s.rng.range(0, Math.PI * 2);
-    const spd = s.rng.range(25, 70);
+    const spd = s.rng.range(20, 65);
+    if (s.orbs.length >= MAX_ORBS) s.orbs.shift(); // 满了淘汰最早的
     s.orbs.push({
       x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-      value: 1, life: 18, age: 0,
+      value: 1, life: Infinity, age: 0, landed: false,
     });
   }
 }
@@ -372,8 +548,8 @@ function killEnemy(s: GameState, e: Enemy): void {
 function hurtPlayer(s: GameState, dmg: number): void {
   if (s.player.invuln > 0) return;
   s.player.hp -= dmg;
-  s.player.invuln = 0.65;
-  s.shake = Math.max(s.shake, 8);
+  s.player.invuln = 0.6;
+  s.shake = Math.max(s.shake, 9);
   s.events.push({ type: 'hurt', x: s.player.x, y: s.player.y, damage: Math.round(dmg) });
   addText(s, s.player.x, s.player.y - 20, `-${Math.round(dmg)}`, '#ff5d7a', 19);
 }
@@ -381,29 +557,54 @@ function hurtPlayer(s: GameState, dmg: number): void {
 function updateBullets(s: GameState, dt: number): void {
   for (let i = s.bullets.length - 1; i >= 0; i--) {
     const b = s.bullets[i]!;
+    b.age = (b.age ?? 0) + dt;
+    // 回旋镖：飞到最远处折返，回到玩家附近消失
+    if (b.skill === 'boomerang') {
+      if (!b.returning && b.age >= (b.maxAge ?? 1)) {
+        b.returning = true;
+        b.hitIds.length = 0; // 返程可再次命中
+      }
+      if (b.returning) {
+        const p = s.player;
+        const dx = p.x - b.x, dy = p.y - b.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const speed = Math.hypot(b.vx, b.vy);
+        b.vx = (dx / d) * speed;
+        b.vy = (dy / d) * speed;
+        if (d < p.radius + 8) { s.bullets.splice(i, 1); continue; }
+      }
+    }
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
+    // 飞刀/回旋镖撞障碍：飞刀消失，回旋镖反弹
+    if (b.skill !== 'boss' && hitsObstacle(b.x, b.y, b.radius, s.obstacles)) {
+      if (b.skill === 'boomerang' && !b.returning) {
+        b.returning = true;
+        b.hitIds.length = 0;
+      } else {
+        s.bullets.splice(i, 1);
+        continue;
+      }
+    }
     if (b.life <= 0 || b.x < -20 || b.y < -20 || b.x > s.worldW + 20 || b.y > s.worldH + 20) {
       s.bullets.splice(i, 1);
       continue;
     }
     if (b.skill === 'boss') {
-      // Boss 弹幕只打玩家
       if (s.player.invuln <= 0 && dist2(b.x, b.y, s.player.x, s.player.y) < (b.radius + s.player.radius) ** 2) {
         hurtPlayer(s, b.damage);
         s.bullets.splice(i, 1);
       }
       continue;
     }
-    // 玩家子弹命中怪物
     let removed = false;
     for (const e of s.enemies) {
       if (e.hp <= 0 || b.hitIds.includes(e.id)) continue;
       if (dist2(b.x, b.y, e.x, e.y) < (b.radius + e.radius) ** 2) {
-        damageEnemy(s, e, b.damage, SKILLS.blade.color);
+        damageEnemy(s, e, b.damage, SKILLS[b.skill].color);
         b.hitIds.push(e.id);
-        if (b.pierce <= 0) { s.bullets.splice(i, 1); removed = true; break; }
+        if (b.pierce <= 0 && b.skill !== 'boomerang') { s.bullets.splice(i, 1); removed = true; break; }
         b.pierce--;
       }
     }
@@ -412,23 +613,19 @@ function updateBullets(s: GameState, dt: number): void {
 }
 
 function updateOrbs(s: GameState, dt: number, p: Player): void {
-  const magnet = Math.min(340, 150 + p.level * 10);
-  const magnet2 = magnet * magnet;
+  // 手动捡：拾取半径由磁力技能决定，默认只有贴身范围
+  const pickupR = p.skills.magnet > 0 ? magnetRadius(p.skills.magnet) : ORB_PICKUP_BASE;
+  const pickup2 = (p.radius + pickupR) ** 2;
   for (let i = s.orbs.length - 1; i >= 0; i--) {
     const o = s.orbs[i]!;
-    o.life -= dt; o.age += dt;
-    if (o.life <= 0) { s.orbs.splice(i, 1); continue; }
-    o.x += o.vx * dt; o.y += o.vy * dt;
-    o.vx *= Math.exp(-3.5 * dt); o.vy *= Math.exp(-3.5 * dt);
-    const d2 = dist2(o.x, o.y, p.x, p.y);
-    // 落地 0.5s 后全屏自动追踪：保证挂机也能吃到经验，这是割草类的爽感基础
-    if (d2 < magnet2 || o.age > 0.5) {
-      const d = Math.sqrt(d2) || 1;
-      const pull = o.age > 0.5 ? 700 : 420 + (magnet - d) * 4;
-      o.vx += ((p.x - o.x) / d) * pull * dt * 5;
-      o.vy += ((p.y - o.y) / d) * pull * dt * 5;
+    o.age += dt;
+    if (!o.landed) {
+      o.x += o.vx * dt; o.y += o.vy * dt;
+      o.vx *= Math.exp(-5 * dt); o.vy *= Math.exp(-5 * dt);
+      if (o.age > 0.4) o.landed = true;
     }
-    if (d2 < (p.radius + 6) ** 2) {
+    const d2 = dist2(o.x, o.y, p.x, p.y);
+    if (d2 < pickup2) {
       gainXp(s, o.value);
       s.events.push({ type: 'pickup', x: o.x, y: o.y, value: o.value });
       addText(s, o.x, o.y, `+${o.value}`, '#7ee2a8', 12);
@@ -443,8 +640,8 @@ function gainXp(s: GameState, amount: number): void {
   while (p.xp >= p.xpNext && p.level < MAX_LEVEL) {
     p.xp -= p.xpNext;
     p.level++;
-    p.level > 0 && (p.maxHp += 4);
-    p.hp = Math.min(p.maxHp, p.hp + 8);
+    p.maxHp += 5;
+    p.hp = Math.min(p.maxHp, p.hp + 10);
     p.xpNext = xpForLevel(p.level);
     s.pendingLevels++;
     s.events.push({ type: 'levelup', level: p.level });
@@ -455,18 +652,17 @@ function gainXp(s: GameState, amount: number): void {
   if (p.level >= MAX_LEVEL) { p.xp = 0; p.xpNext = 0; }
 }
 
-/** 三选一：约一半概率强化已有技能（滚雪球），其余给新技能 */
+/** 三选一：优先强化已有技能（滚雪球），其余给新技能 */
 function rollUpgrades(s: GameState): UpgradeOption[] {
   const p = s.player;
   const owned = SKILL_IDS.filter((id) => p.skills[id] > 0 && p.skills[id] < SKILLS[id].maxLevel);
   const fresh = SKILL_IDS.filter((id) => p.skills[id] === 0);
   const pool: SkillId[] = [];
-  const wantOwned = owned.length > 0 && (fresh.length === 0 || s.rng.next() < 0.55);
+  const wantOwned = owned.length > 0 && (fresh.length === 0 || s.rng.next() < 0.6);
   const source = wantOwned ? owned : fresh.length > 0 ? fresh : owned;
   pool.push(...source);
   s.rng.shuffle(pool);
   const picked = pool.slice(0, 3);
-  // 不足 3 个时用其它未满级技能补齐
   if (picked.length < 3) {
     const rest = SKILL_IDS.filter((id) => p.skills[id] < SKILLS[id].maxLevel && !picked.includes(id));
     s.rng.shuffle(rest);
@@ -489,7 +685,6 @@ export function applyUpgrade(s: GameState, skill: SkillId): void {
   s.upgrades = [];
   s.pendingLevels = Math.max(0, s.pendingLevels - 1);
   if (s.player.level >= MAX_LEVEL && s.pendingLevels === 0) {
-    // 满级进化：所有技能再各升一级作为终局爆发
     for (const id of SKILL_IDS) {
       if (s.player.skills[id] > 0) s.player.skills[id] = Math.min(SKILLS[id].maxLevel, s.player.skills[id] + 1);
     }

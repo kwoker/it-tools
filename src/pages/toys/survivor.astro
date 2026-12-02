@@ -59,11 +59,13 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <div class="sv-skills" id="sv-skills"></div>
     </div>
 
-    <!-- 虚拟摇杆：手机端左下角 -->
-    <div class="sv-joystick" id="sv-joystick" aria-hidden="true">
-      <div class="sv-joy-knob" id="sv-joy-knob"></div>
+    <!-- 竖屏提示：强制横屏 -->
+    <div class="sv-rotate" id="sv-rotate">
+      <div class="sv-rotate-icon">📱↻</div>
+      <b>请横屏游玩</b>
+      <span>横屏怪更多、视野更宽、割得更爽</span>
     </div>
-    <div class="sv-hint" id="sv-hint">WASD / 方向键移动 · 手机拖动摇杆 · 技能自动释放</div>
+    <div class="sv-hint" id="sv-hint">WASD / 方向键移动 · 手机按住画面任意位置拖动 · 技能自动释放</div>
   </div>
 
   <!-- 首页 -->
@@ -80,7 +82,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
           <span class="sv-home-tag">激活：自动攻击</span>
           <h2>第 <span id="sv-home-level">1</span> 关 · 准备开割</h2>
           <p>段位 <b id="sv-home-rank">初出茅庐</b> · 已通关 <b id="sv-home-max">0</b> 关 · 累计击杀 <b id="sv-home-kills">0</b></p>
-          <p class="sv-home-tips">WASD / 方向键走位，手机拖动左下角摇杆。技能自动打怪，捡绿色经验球升级，三选一强化技能。击杀达标后 Boss 登场，打掉它就过关。</p>
+          <p class="sv-home-tips">横屏开割：WASD / 方向键走位，手机按住画面任意位置拖动。技能自动打怪，<b>走过去捡</b>绿色经验球升级，三选一强化技能。地图里有石堆和水晶可以做参照，右上角小地图看怪群位置。击杀达标后 Boss 登场，打掉它就过关。</p>
         </div>
         <div class="sv-home-actions">
           <button class="sv-btn big" id="sv-start" type="button">▶ 开始闯关</button>
@@ -90,9 +92,10 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
 
       <h2>怎么玩</h2>
       <ul>
-        <li><b>走位</b>：怪从屏幕四周包抄，别被贴脸；等级越高越能站撸。</li>
-        <li><b>升级</b>：捡经验球到 20 级，每次升级三选一，重复技能会变得更强。</li>
-        <li><b>技能</b>：飞刀、环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环，共 6 种。</li>
+        <li><b>走位</b>：大地图遛怪，怪从四面八方涌入；石堆和水晶既是掩体也是方位参照，右上角小地图能看怪群位置。</li>
+        <li><b>捡经验</b>：经验球落地后不会消失，要主动走过去捡；选「磁力核心」技能可以扩大拾取范围，满屏经验很壮观。</li>
+        <li><b>升级</b>：捡经验球到 20 级，每次升级三选一，重复技能会变得更强，满级还有进化爆发。</li>
+        <li><b>技能</b>：飞刀、环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环、回旋镖、龙卷风、磁力核心。</li>
         <li><b>Boss</b>：击杀数达标后登场，两阶段弹幕，打爆它回首页选下一关。</li>
         <li><b>ESC</b>：收工回到正常页面；老板键 <b>B</b> 全站通用。</li>
       </ul>
@@ -125,13 +128,12 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   .sv-btn.ghost { background: transparent; border-color: rgba(255,255,255,.25); color: #cfe3d8; }
   .sv-btn.big { font-size: 18px; padding: 14px 34px; }
   .sv-game-area {
-    flex: 1; position: relative; display: grid; place-items: center; min-height: 0;
-    padding: 12px 18px; overflow: hidden;
+    flex: 1; position: relative; min-height: 0; overflow: hidden;
   }
+  /* 画布铺满可用区域，不留固定宽高比黑边；世界靠摄像机跟随显示 */
   #sv-canvas {
-    display: block; max-width: 100%; max-height: 100%;
-    background: #0a111c; border-radius: 14px; border: 1px solid rgba(255,255,255,.12);
-    box-shadow: 0 20px 80px rgba(0,0,0,.55), 0 0 60px rgba(63,201,224,.06);
+    display: block; width: 100%; height: 100%;
+    background: #0a111c;
     touch-action: none;
   }
   .sv-bossbar {
@@ -198,17 +200,21 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   .sv-skills { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
   :global(.sv-skill-badge) { display: flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 8px; font-size: 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
   :global(.sv-skill-badge b) { color: #ffe066; }
-  .sv-joystick {
-    position: absolute; left: 26px; bottom: 70px; width: 108px; height: 108px; border-radius: 50%;
-    background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.18);
-    display: none; touch-action: none; z-index: 4;
+  /* 竖屏提示：覆盖整个舞台，强制横屏 */
+  .sv-rotate {
+    display: none; position: absolute; inset: 0; z-index: 20;
+    flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(ellipse at 50% 40%, #16233a, #070a10);
+    text-align: center;
   }
-  .sv-joy-knob {
-    position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
-    border-radius: 50%; background: rgba(126,226,255,.55); border: 2px solid rgba(255,255,255,.4);
-    box-shadow: 0 0 18px rgba(126,226,255,.4);
+  .sv-rotate-icon { font-size: 64px; animation: sv-rotate-tip 1.8s ease-in-out infinite; }
+  .sv-rotate b { font-size: 26px; color: #7ee2ff; }
+  .sv-rotate span { font-size: 13px; color: #9fb2ca; }
+  @keyframes sv-rotate-tip { 0%,100% { transform: rotate(0); } 50% { transform: rotate(90deg); } }
+  .sv-hint {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; color: #9fb2ca; text-shadow: 0 1px 4px #000; pointer-events: none;
   }
-  .sv-hint { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #6b7f96; pointer-events: none; }
   /* 首页 */
   .sv-home-card {
     display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap;
@@ -223,14 +229,22 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   .sv-home-actions { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
   .sv-level-input { font-size: 12px; color: #9fb2ca; display: flex; align-items: center; gap: 8px; }
   .sv-level-input input { width: 84px; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: #fff; font-family: inherit; }
-  @media (hover: none) and (pointer: coarse) { .sv-joystick { display: block; } .sv-hint { display: none; } }
-  @media (max-width: 760px) {
-    .sv-hud-r .sv-stat { display: none; }
-    .sv-bottom { gap: 10px; padding: 8px 12px 12px; }
-    .sv-xp-track { width: 120px; } .sv-hp-track { width: 110px; }
-    .sv-card { width: 150px; min-height: 180px; padding: 14px 10px; }
-    .sv-card-icon { font-size: 36px; }
+  /* 手机竖屏强制提示横屏；提示显示时隐藏其它 HUD 免得杂乱 */
+  @media (orientation: portrait) and (max-width: 900px) {
+    #sv-stage:not([hidden]) .sv-rotate { display: flex; }
+    #sv-stage:not([hidden]) .sv-hud,
+    #sv-stage:not([hidden]) .sv-game-area,
+    #sv-stage:not([hidden]) .sv-bottom,
+    #sv-stage:not([hidden]) .sv-hint { visibility: hidden; }
+  }
+  @media (max-height: 520px) {
+    .sv-hud { padding: 5px 14px; }
+    .sv-hud-l h1 { font-size: 15px; }
+    .sv-bottom { padding: 5px 14px 8px; }
+    .sv-card { width: 160px; min-height: 170px; padding: 12px 10px; }
+    .sv-card-icon { font-size: 38px; }
     .sv-cards-title { font-size: 18px; }
+    .sv-overlay h2 { font-size: 32px; }
   }
 </style>
 
@@ -255,8 +269,20 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   let fx = emptyFx();
   let overlayShown = false;
   const keys = new Set<string>();
-  let joyX = 0, joyY = 0;
+  let dragX = 0, dragY = 0;
   let lastTime = 0;
+  let viewW = canvas.width, viewH = canvas.height;
+
+  /** 画布按可用区域 resize：世界不缩放，靠摄像机跟随显示更大范围 */
+  function resizeCanvas() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    viewW = Math.max(320, Math.round(r.width * dpr));
+    viewH = Math.max(240, Math.round(r.height * dpr));
+    canvas.width = viewW;
+    canvas.height = viewH;
+  }
+  new ResizeObserver(resizeCanvas).observe(canvas.parentElement!);
 
   function refreshHome() {
     const next = Math.max(1, progress.maxLevel + 1);
@@ -268,7 +294,9 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   }
 
   function start(levelId: number) {
+    resizeCanvas(); // 舞台从隐藏切到显示，先量尺寸再开局
     state = createGame(Math.max(1, Math.floor(levelId) || 1));
+    dragX = 0; dragY = 0; dragPointer = null;
     fx = emptyFx();
     overlayShown = false;
     home.hidden = true;
@@ -394,7 +422,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     if (state.upgrades.length === 0 && !state.victory && !state.gameOver) {
       const dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
       const dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
-      step(state, { dx: dx + joyX, dy: dy + joyY }, dt);
+      step(state, { dx: dx + dragX, dy: dy + dragY }, dt);
       consumeEvents(fx, state.events);
       onEvents(state);
     }
@@ -409,7 +437,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     const sx = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
     const sy = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
     ctx.translate(sx, sy);
-    render(ctx, state, fx, now / 1000);
+    render(ctx, state, fx, now / 1000, viewW, viewH);
     ctx.restore();
   }
 
@@ -423,26 +451,33 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
 
-  // 虚拟摇杆
-  const joy = $('sv-joystick');
-  const knob = $('sv-joy-knob') as HTMLElement;
-  let joyPointer: number | null = null;
-  function moveJoy(e: PointerEvent) {
-    if (joyPointer !== e.pointerId) return;
-    const r = joy.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let dx = e.clientX - cx, dy = e.clientY - cy;
-    const max = r.width * 0.36;
+  // 任意位置拖拽：手指按在画面哪里都行，以按下点为原点，拖动方向即移动方向
+  let dragPointer: number | null = null;
+  let dragOx = 0, dragOy = 0;
+  const dragRange = 70; // 拖动达到该像素距离即满速
+  function moveDrag(e: PointerEvent) {
+    if (dragPointer !== e.pointerId) return;
+    let dx = e.clientX - dragOx, dy = e.clientY - dragOy;
     const d = Math.hypot(dx, dy);
-    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
-    knob.style.transform = `translate(${dx}px,${dy}px)`;
-    joyX = dx / max; joyY = dy / max;
+    if (d > dragRange) { dx = dx / d * dragRange; dy = dy / d * dragRange; }
+    dragX = dx / dragRange; dragY = dy / dragRange;
   }
-  joy.addEventListener('pointerdown', (e) => { joyPointer = e.pointerId; joy.setPointerCapture(e.pointerId); moveJoy(e); audio.unlock(); });
-  joy.addEventListener('pointermove', moveJoy);
-  const endJoy = () => { joyPointer = null; joyX = 0; joyY = 0; knob.style.transform = ''; };
-  joy.addEventListener('pointerup', endJoy);
-  joy.addEventListener('pointercancel', endJoy);
+  const gameArea = document.querySelector('.sv-game-area') as HTMLElement;
+  const endDrag = (e: PointerEvent) => {
+    if (dragPointer !== e.pointerId) return;
+    dragPointer = null; dragX = 0; dragY = 0;
+  };
+  gameArea.addEventListener('pointerdown', (e) => {
+    if (dragPointer !== null || !state || state.upgrades.length > 0) return;
+    dragPointer = e.pointerId;
+    dragOx = e.clientX; dragOy = e.clientY;
+    gameArea.setPointerCapture(e.pointerId);
+    moveDrag(e);
+    audio.unlock();
+  });
+  gameArea.addEventListener('pointermove', moveDrag);
+  gameArea.addEventListener('pointerup', endDrag);
+  gameArea.addEventListener('pointercancel', endDrag);
 
   // 音乐按钮 / 老板键静音（沿用接水管约定）
   const musicBtn = $('sv-music') as HTMLButtonElement;

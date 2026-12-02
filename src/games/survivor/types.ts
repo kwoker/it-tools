@@ -9,11 +9,18 @@ export interface KeyValueStore {
   set(key: string, value: string): void;
 }
 
-/** 技能标识 */
-export type SkillId = 'blade' | 'orbit' | 'chain' | 'blast' | 'frost' | 'vamp';
+/** 技能标识（二轮扩到 8 个：新增回旋镖、龙卷风、磁力） */
+export type SkillId = 'blade' | 'orbit' | 'chain' | 'blast' | 'frost' | 'vamp' | 'boomerang' | 'tornado' | 'magnet';
 
 /** 怪物类型 */
 export type EnemyType = 'grunt' | 'runner' | 'tank' | 'boss';
+
+/** 障碍物：大地图固定布局，作为走位掩体与方位参照 */
+export interface Obstacle {
+  x: number; y: number;
+  radius: number;
+  kind: 'rock' | 'crystal'; // 岩石 / 发光水晶（水晶有辉光，方便辨认位置）
+}
 
 /** 玩家 */
 export interface Player {
@@ -47,9 +54,10 @@ export interface Enemy {
   slow: number; // 冰冻减速剩余时间
   attackCd: number; // Boss 弹幕冷却
   phase: number; // Boss 阶段（1 / 2）
+  orbit: number; // 绕障碍/玩家时的摆动相位（让怪群不重叠成一条线）
 }
 
-/** 子弹：玩家飞刀与 Boss 弹幕共用 */
+/** 子弹：飞刀/回旋镖/Boss 弹幕共用 */
 export interface Bullet {
   id: number;
   x: number; y: number;
@@ -60,15 +68,32 @@ export interface Bullet {
   pierce: number; // 剩余穿透次数
   skill: SkillId | 'boss';
   hitIds: number[]; // 已命中的怪物 id，防穿透子弹重复伤害
+  // 回旋镖专用：飞出后折返，往返都能命中
+  returning?: boolean;
+  age?: number;
+  maxAge?: number;
+  angle?: number;
 }
 
-/** 经验球 */
+/** 龙卷风：持续吸附并伤害范围内怪群 */
+export interface Tornado {
+  x: number; y: number;
+  life: number; maxLife: number;
+  radius: number;
+  damage: number;
+  tick: number; // 伤害计时
+  angle: number; // 旋转相位（渲染用）
+  targetId: number; // 跟随的目标怪 id
+}
+
+/** 经验球：落地永久保留（有全局上限），玩家靠近才吸附 */
 export interface Orb {
   x: number; y: number;
   vx: number; vy: number; // 掉落时向外弹开的初速度
   value: number;
   life: number;
-  age: number; // 存在时长，落地短暂延迟后自动飞向玩家（挂机也能吃到）
+  age: number; // 存在时长：落地动画用，不再触发全屏吸附
+  landed: boolean; // 是否已停止弹开、静止待捡
 }
 
 /** 粒子：渲染层据此绘制爆炸与火花 */
@@ -78,6 +103,7 @@ export interface Particle {
   life: number; maxLife: number;
   size: number;
   color: string;
+  trail?: boolean; // 拖尾粒子（回旋镖/龙卷风用）
 }
 
 /** 飘字 */
@@ -114,7 +140,8 @@ export type GameEvent =
   | { type: 'victory' }
   | { type: 'gameOver' }
   | { type: 'combo'; count: number }
-  | { type: 'evolve'; skill: SkillId };
+  | { type: 'evolve'; skill: SkillId }
+  | { type: 'tornado'; x: number; y: number };
 
 /** 玩家输入 */
 export interface Input {
@@ -132,6 +159,8 @@ export interface GameState {
   orbs: Orb[];
   particles: Particle[];
   texts: FloatText[];
+  tornadoes: Tornado[];
+  obstacles: Obstacle[];
   events: GameEvent[];
   rng: Rng;
   spawnTimer: number;
