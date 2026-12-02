@@ -86,14 +86,15 @@ export interface Tornado {
   targetId: number; // 跟随的目标怪 id
 }
 
-/** 经验球：落地永久保留（有全局上限），玩家靠近才吸附 */
+/** 经验球：落地永久保留（有全局上限），进入拾取圈后飞向玩家 */
 export interface Orb {
   x: number; y: number;
   vx: number; vy: number; // 掉落时向外弹开的初速度
   value: number;
   life: number;
-  age: number; // 存在时长：落地动画用，不再触发全屏吸附
+  age: number; // 存在时长：落地动画用
   landed: boolean; // 是否已停止弹开、静止待捡
+  pulling: boolean; // 进入拾取圈，正带拖尾飞向玩家（动画状态）
 }
 
 /** 粒子：渲染层据此绘制爆炸与火花 */
@@ -141,7 +142,8 @@ export type GameEvent =
   | { type: 'gameOver' }
   | { type: 'combo'; count: number }
   | { type: 'evolve'; skill: SkillId }
-  | { type: 'tornado'; x: number; y: number };
+  | { type: 'tornado'; x: number; y: number }
+  | { type: 'wave'; count: number; progress: number }; // 怪潮：进度条到点突然刷一大波
 
 /** 玩家输入 */
 export interface Input {
@@ -165,7 +167,10 @@ export interface GameState {
   rng: Rng;
   spawnTimer: number;
   kills: number;
-  killTarget: number;
+  killTarget: number; // 保留用于结算展示；Boss 改由进度条触发
+  duration: number; // 本关进度条总时长（秒），随关卡增长
+  progress: number; // 0~1 关卡进度：走满出 Boss
+  waveIndex: number; // 已触发的怪潮序号
   combo: number;
   comboTimer: number;
   maxCombo: number;

@@ -11,8 +11,9 @@ export const MAX_ENEMIES = 400;
 export const MAX_ORBS = 600;
 
 // ---------- 技能各等级数值 ----------
-export const bladeCd = (lv: number) => Math.max(0.18, 0.5 - lv * 0.07);
-export const bladeCount = (lv: number) => 3 + Math.floor(lv * 1.2);
+export const bladeCd = (lv: number) => Math.max(0.18, 0.52 - lv * 0.07);
+// 默认 lv1 只发 1 把飞刀，弹道数靠升级增长（成长感）
+export const bladeCount = (lv: number) => lv;
 export const bladeDmg = (lv: number) => 16 + lv * 8;
 
 export const orbitCount = (lv: number) => 2 + lv * 2;
@@ -46,8 +47,13 @@ export const tornadoRadius = (lv: number) => 100 + lv * 28;
 export const tornadoDmg = (lv: number) => 12 + lv * 8;
 export const tornadoLife = (lv: number) => 3 + lv * 0.6;
 
-// 磁力：扩大经验拾取半径（手动捡的核心配套技能）
-export const magnetRadius = (lv: number) => 34 + lv * 30;
+// 拾取圈：默认就有可见范围，随玩家等级线性变大，磁力核心大幅加成
+// 逻辑层判定与渲染层画圈共用此函数，保证圈内必被吸、圈外不吸
+export function pickupRadius(level: number, magnetLv: number): number {
+  const base = 42 + level * 3.2;
+  const bonus = magnetLv > 0 ? 30 + magnetLv * 34 : 0;
+  return base + bonus;
+}
 
 export interface SkillDef {
   id: SkillId;
@@ -93,7 +99,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   },
   magnet: {
     id: 'magnet', name: '磁力核心', icon: '🧲', color: '#c0ff8a', maxLevel: 5,
-    desc: (lv) => `经验拾取范围扩大到 ${magnetRadius(lv)}（默认只能贴身捡）`,
+    desc: (lv) => `经验拾取圈额外扩大 ${30 + lv * 34}，圈内经验自动飞向你`,
   },
 };
 
@@ -108,9 +114,11 @@ export function xpForLevel(lv: number): number {
 export interface LevelConfig {
   hpMul: number;
   speedMul: number;
+  damageMul: number; // 怪物伤害随关卡涨，越往后越难
   spawnInterval: number;
   bossHp: number;
-  killTarget: number;
+  killTarget: number; // 仅结算展示用，Boss 改由进度条触发
+  duration: number; // 进度条总时长：关卡越往后越长
   unlockRunner: number; // 从第几秒开始出快怪
   unlockTank: number; // 从第几秒开始出肉盾
 }
@@ -118,14 +126,23 @@ export interface LevelConfig {
 export function levelConfig(id: number): LevelConfig {
   const n = Math.max(0, id - 1);
   return {
-    hpMul: 1 + n * 0.35,
-    speedMul: 1 + n * 0.07,
-    spawnInterval: Math.max(0.16, 0.52 - n * 0.03),
-    bossHp: Math.round(760 * (1 + n * 0.5)),
+    hpMul: 1 + n * 0.55,
+    speedMul: 1 + n * 0.09,
+    damageMul: 1 + n * 0.28,
+    spawnInterval: Math.max(0.2, 0.6 - n * 0.025),
+    bossHp: Math.round(900 * (1 + n * 0.85)),
     killTarget: 420 + n * 90,
+    duration: 110 + n * 18, // 第 1 关 110 秒，逐关拉长
     unlockRunner: Math.max(8, 18 - n * 1.5),
     unlockTank: Math.max(24, 42 - n * 2),
   };
+}
+
+/** 怪潮：进度条走到这些点突然刷一大波怪（爽感爆点） */
+export const WAVE_MARKS = [0.18, 0.36, 0.55, 0.74, 0.9] as const;
+export function waveSize(index: number, levelId: number): number {
+  const n = Math.max(0, levelId - 1);
+  return Math.round(26 + index * 12 + n * 8);
 }
 
 /** 怪物基础属性：单只不强、成群致命 */

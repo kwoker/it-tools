@@ -15,7 +15,10 @@ await build({
   platform: 'neutral',
 });
 const E = await import(pathToFileURL(out).href);
-const C = await import(pathToFileURL(join(dir, 'config.mjs')).href).catch(() => null);
+// 配置层单独打包，用于直接断言数值曲线（逻辑层 bundle 不导出 config）
+const cfgOut = join(dir, 'config.mjs');
+await build({ entryPoints: ['src/games/survivor/config.ts'], outfile: cfgOut, bundle: true, format: 'esm', platform: 'neutral' });
+const C = await import(pathToFileURL(cfgOut).href);
 
 let failed = 0;
 function assert(cond, msg) {
@@ -27,6 +30,7 @@ const STEP = 1 / 60;
 console.log('▶ 开局状态');
 const s0 = E.createGame(1);
 assert(s0.player.level === 1 && s0.player.skills.blade === 1, '开局应为 1 级且只有飞刀');
+assert(C.bladeCount(1) === 1 && C.bladeCount(3) === 3, '默认单弹道，弹道数随等级增长');
 assert(s0.player.hp === 100 && s0.enemies.length === 0, '开局状态异常');
 assert(s0.worldW === 2400 && s0.worldH === 1400, '大地图尺寸应为 2400×1400');
 assert(s0.obstacles.length > 10, '大地图应有固定障碍物');
@@ -52,18 +56,27 @@ assert(!stuckInObstacle, '玩家不能卡在障碍物内部');
 // 经验球落地手动捡：远处球不会被吸走
 console.log('▶ 经验手动拾取');
 let o = E.createGame(1);
-o.orbs.push({ x: o.player.x + 300, y: o.player.y, vx: 0, vy: 0, value: 1, life: Infinity, age: 0, landed: true });
+o.orbs.push({ x: o.player.x + 300, y: o.player.y, vx: 0, vy: 0, value: 1, life: Infinity, age: 0, landed: true, pulling: false });
 for (let f = 0; f < 60; f++) { E.step(o, { dx: 0, dy: 0 }, STEP); o.events.length = 0; }
 assert(o.orbs.length === 1, '远处的经验球不应自动飞向玩家');
 assert(o.player.xp === 0, '不靠近不应吃到经验');
-// 走近后能吃到（直接把玩家挪到球旁，避免走位被障碍挡住影响测试）
-o.player.x = o.orbs[0].x - 8;
+// 走进拾取圈：先进入 pulling 飞入状态，飞到贴身才结算（不瞬间消失）
+// 把球挪到玩家拾取圈边缘（直接挪玩家会被障碍物推出，影响断言）
+o.orbs[0].x = o.player.x + C.pickupRadius(1, 0) - 4;
+o.orbs[0].y = o.player.y;
 E.step(o, { dx: 0, dy: 0 }, STEP);
 o.events.length = 0;
-assert(o.orbs.length === 0 && o.player.xp > 0, '走近后应能手动捡到经验');
+assert(o.orbs.length === 1 && o.orbs[0].pulling, '进入拾取圈应开始飞入动画而不是瞬间消失');
+for (let f = 0; f < 60 && o.orbs.length; f++) {
+  E.step(o, { dx: 0, dy: 0 }, STEP);
+  o.events.length = 0;
+}
+assert(o.orbs.length === 0 && o.player.xp > 0, '经验飞到小人身上后应被吃掉');
+assert(C.pickupRadius(10, 0) > C.pickupRadius(1, 0), '拾取圈应随等级变大');
+assert(C.pickupRadius(1, 3) > C.pickupRadius(1, 0), '磁力核心应扩大拾取圈');
 // 永久保留：life 为 Infinity，长时间不捡也不消失
 let perm = E.createGame(1);
-perm.orbs.push({ x: perm.player.x + 500, y: perm.player.y, vx: 0, vy: 0, value: 1, life: Infinity, age: 0, landed: true });
+perm.orbs.push({ x: perm.player.x + 500, y: perm.player.y, vx: 0, vy: 0, value: 1, life: Infinity, age: 0, landed: true, pulling: false });
 for (let f = 0; f < 60 * 40; f++) { E.step(perm, { dx: 0, dy: 0 }, STEP); perm.events.length = 0; }
 assert(perm.orbs.length >= 1, '经验球应永久保留不消失');
 
@@ -97,18 +110,39 @@ assert(s.enemies.length <= 400, '怪物数量超过上限');
 assert(s.orbs.length <= 600, '经验球数量超过上限');
 console.log(`  60s: ${s.kills} 杀 / ${s.player.level} 级 / ${s.enemies.length} 怪在场 / ${s.orbs.length} 经验球`);
 
-// Boss 触发与胜利（手动吃球保证能升级）
+// 进度条与怪潮：进度点刷大波怪，走满才出 Boss
+console.log('▶ 关卡进度条与怪潮');
+let w = E.createGame(1);
+w.duration = 20;
+let waveEvents = 0, bossAtProgress = -1;
+for (let f = 0; f < 60 * 25 && !w.victory && !w.gameOver; f++) {
+  E.step(w, { dx: 0, dy: 0 }, STEP);
+  for (const ev of w.events) if (ev.type === 'wave') waveEvents++;
+  if (w.bossSpawned && bossAtProgress < 0) bossAtProgress = w.progress;
+  w.events.length = 0;
+  for (const orb of w.orbs) { orb.x = w.player.x; orb.y = w.player.y; }
+  if (w.upgrades.length) E.applyUpgrade(w, w.upgrades[0].skill);
+}
+assert(waveEvents === C.WAVE_MARKS.length, `每个进度刻度都应刷一波怪潮，实际 ${waveEvents}`);
+assert(bossAtProgress >= 1, `Boss 应在进度条走满后登场，实际 progress=${bossAtProgress}`);
+assert(w.bossSpawned, '进度条走满后 Boss 应登场');
+// 关卡难度与时长递增
+const c1 = C.levelConfig(1), c3 = C.levelConfig(3);
+assert(c3.hpMul > c1.hpMul && c3.damageMul > c1.damageMul && c3.bossHp > c1.bossHp, '关卡越往后怪越硬越痛');
+assert(c3.duration > c1.duration && c3.spawnInterval < c1.spawnInterval, '关卡越往后时长越长、刷怪越密');
+
+// Boss 触发与胜利（压缩进度条，手动吃球保证能升级）
 console.log('▶ Boss 触发与胜利');
 let b = E.createGame(1);
-b.killTarget = 3;
-for (let f = 0; f < 60 * 140 && !b.victory && !b.gameOver; f++) {
+b.duration = 12;
+for (let f = 0; f < 60 * 90 && !b.victory && !b.gameOver; f++) {
   E.step(b, { dx: 0, dy: 0 }, STEP);
   b.events.length = 0;
   // 手动捡球：把球挪到玩家脚下（模拟玩家走位拾取）
   for (const orb of b.orbs) { orb.x = b.player.x; orb.y = b.player.y; }
   if (b.upgrades.length) E.applyUpgrade(b, b.upgrades[0].skill);
 }
-assert(b.bossSpawned, '击杀达标后 Boss 应登场');
+assert(b.bossSpawned, '进度条走满后 Boss 应登场');
 assert(b.victory && b.bossDead, `Boss 应可被击败（victory=${b.victory}, gameOver=${b.gameOver}）`);
 console.log(`  Boss 战用时 ${b.time.toFixed(1)}s`);
 
@@ -118,7 +152,7 @@ let u = E.createGame(1);
 u.player.level = 19;
 u.player.xpNext = 1;
 u.player.xp = 0;
-u.orbs.push({ x: u.player.x + 3, y: u.player.y + 3, vx: 0, vy: 0, value: 3, life: Infinity, age: 0, landed: true });
+u.orbs.push({ x: u.player.x + 3, y: u.player.y + 3, vx: 0, vy: 0, value: 3, life: Infinity, age: 0, landed: true, pulling: false });
 E.step(u, { dx: 0, dy: 0 }, STEP);
 assert(u.player.level >= 20, '应升到 20 级');
 assert(u.pendingLevels > 0, '应有待选升级');

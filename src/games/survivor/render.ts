@@ -2,14 +2,15 @@
 // 二轮：大地图摄像机跟随（玩家居中、边界夹紧）、障碍物、怪海、酷炫特效、小地图。
 
 import {
-  ENEMY_BASE, SKILLS, orbitCount, orbitRadius, frostRadius, magnetRadius,
+  ENEMY_BASE, SKILLS, orbitCount, orbitRadius, frostRadius, pickupRadius,
 } from './config';
 import type { GameState, GameEvent, SkillId } from './types';
 
 const TAU = Math.PI * 2;
 
 export interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; }
-export interface Blast { x: number; y: number; radius: number; life: number; color: string; }
+/** 冲击波：maxLife 记录初始时长，绘制按各自时长算进度，避免 t 为负导致整图发亮 */
+export interface Blast { x: number; y: number; radius: number; life: number; maxLife: number; color: string; }
 export interface Burst { x: number; y: number; life: number; color: string; }
 export interface VisualFx {
   bolts: Bolt[];
@@ -25,9 +26,9 @@ export function emptyFx(): VisualFx {
 export function consumeEvents(fx: VisualFx, events: GameEvent[]): void {
   for (const ev of events) {
     if (ev.type === 'chain') fx.bolts.push({ ...ev, life: 0.26 });
-    else if (ev.type === 'blast') fx.blasts.push({ x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, color: '#ff8a5c' });
-    else if (ev.type === 'tornado') fx.blasts.push({ x: ev.x, y: ev.y, radius: 130, life: 0.7, color: '#9fe8ff' });
-    else if (ev.type === 'bossHit') fx.blasts.push({ x: ev.x, y: ev.y, radius: 180, life: 0.7, color: '#ff4d6d' });
+    else if (ev.type === 'blast') fx.blasts.push({ x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, maxLife: 0.5, color: '#ff8a5c' });
+    else if (ev.type === 'tornado') fx.blasts.push({ x: ev.x, y: ev.y, radius: 130, life: 0.7, maxLife: 0.7, color: '#9fe8ff' });
+    else if (ev.type === 'bossHit') fx.blasts.push({ x: ev.x, y: ev.y, radius: 180, life: 0.7, maxLife: 0.7, color: '#ff4d6d' });
     else if (ev.type === 'levelup' || ev.type === 'evolve') {
       fx.bursts.push({ x: 0, y: 0, life: 0.9, color: ev.type === 'evolve' ? '#ffe066' : '#7ee2ff' });
     }
@@ -90,21 +91,34 @@ export function render(
     ctx.restore();
   }
 
-  // 磁力范围（淡绿圈，直观看到能捡多远）
-  if (p.skills.magnet > 0) {
-    const r = p.radius + magnetRadius(p.skills.magnet);
+  // 经验拾取圈：默认就有，随等级/磁力核心变大；圈内经验会自动飞向小人
+  {
+    const r = pickupRadius(p.level, p.skills.magnet);
+    const pulse = 0.5 + Math.sin(time * 2.4) * 0.5;
     ctx.save();
-    ctx.strokeStyle = 'rgba(192,255,138,.22)';
-    ctx.setLineDash([4, 10]);
+    ctx.fillStyle = `rgba(192,255,138,${0.025 + pulse * 0.02})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(192,255,138,${0.24 + pulse * 0.16})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 9]);
+    ctx.lineDashOffset = -time * 14;
     ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke();
     ctx.restore();
   }
 
-  // 经验球：绿色发光菱形，落地后闪烁——满屏经验球本身就是震撼
+  // 经验球：绿色发光菱形，落地后闪烁；进圈后拖着光尾飞向小人
   ctx.save();
   for (const o of s.orbs) {
-    ctx.shadowBlur = 12; ctx.shadowColor = '#7ee2a8';
-    ctx.fillStyle = o.age < 0.25 ? '#e8fff2' : '#aaffcc';
+    if (o.pulling) {
+      ctx.strokeStyle = 'rgba(170,255,204,.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y);
+      ctx.lineTo(o.x + (p.x - o.x) * 0.35, o.y + (p.y - o.y) * 0.35);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = o.pulling ? 20 : 12; ctx.shadowColor = '#7ee2a8';
+    ctx.fillStyle = o.age < 0.25 || o.pulling ? '#e8fff2' : '#aaffcc';
     const r = 4.5 + Math.sin(time * 8 + o.x) * 0.7;
     ctx.beginPath();
     ctx.moveTo(o.x, o.y - r); ctx.lineTo(o.x + r * 0.7, o.y);
@@ -258,7 +272,7 @@ export function render(
 
   // 爆炸光圈：多层冲击波
   for (const bl of fx.blasts) {
-    const t = 1 - bl.life / 0.5;
+    const t = clamp(1 - bl.life / bl.maxLife, 0, 1);
     ctx.save();
     ctx.strokeStyle = hexA(bl.color, (1 - t) * 0.9);
     ctx.lineWidth = 8 * (1 - t) + 1;
@@ -318,7 +332,7 @@ export function render(
 
   // 升级 / 进化爆发：全屏白光 + 扩散环
   for (const bu of fx.bursts) {
-    const t = 1 - bu.life / 0.9;
+    const t = clamp(1 - bu.life / 0.9, 0, 1);
     ctx.save();
     ctx.globalAlpha = (1 - t) * 0.55;
     ctx.fillStyle = bu.color;

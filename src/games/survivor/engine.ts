@@ -5,12 +5,12 @@
 
 import {
   WORLD_W, WORLD_H, MAX_LEVEL, MAX_ENEMIES, MAX_ORBS, SKILLS, SKILL_IDS, ENEMY_BASE,
-  levelConfig, xpForLevel,
+  levelConfig, xpForLevel, pickupRadius, WAVE_MARKS, waveSize,
   bladeCd, bladeCount, bladeDmg, orbitCount, orbitRadius, orbitDmg,
   chainCd, chainJumps, chainDmg, blastCd, blastRadius, blastDmg,
   frostRadius, frostSlow, vampHeal, vampRegen,
   boomerangCd, boomerangCount, boomerangRange, boomerangDmg, boomerangPierce,
-  tornadoCd, tornadoRadius, tornadoDmg, tornadoLife, magnetRadius,
+  tornadoCd, tornadoRadius, tornadoDmg, tornadoLife,
   type SkillDef, type Obstacle,
 } from './config';
 import { Rng } from './rng';
@@ -21,7 +21,6 @@ import type {
 const MAX_PARTICLES = 420;
 const MAX_TEXTS = 40;
 const COMBO_WINDOW = 2.6;
-const ORB_PICKUP_BASE = 18; // 无磁力技能时的贴身拾取半径
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -95,6 +94,7 @@ export function createGame(levelId: number, seed = levelId * 7919 + 104729): Gam
     rng,
     spawnTimer: 0.4,
     kills: 0, killTarget: cfg.killTarget,
+    duration: cfg.duration, progress: 0, waveIndex: 0,
     combo: 0, comboTimer: 0, maxCombo: 0,
     bossSpawned: false, bossDead: false, victory: false, gameOver: false,
     upgrades: [], pendingLevels: 0,
@@ -158,17 +158,29 @@ export function step(s: GameState, input: Input, dt: number): void {
     p.cooldowns.tornado = tornadoCd(p.skills.tornado);
   }
 
-  // ---- 刷怪：怪海随时间加密，从屏幕外玩家四周包抄 ----
+  // ---- 关卡进度条：时间推进，走满出 Boss ----
+  if (!s.bossSpawned) s.progress = Math.min(1, s.time / s.duration);
+
+  // ---- 常规刷怪：怪海随时间加密，从屏幕外玩家四周包抄 ----
   s.spawnTimer -= dt;
-  if (s.spawnTimer <= 0 && !s.victory && !s.gameOver) {
+  if (s.spawnTimer <= 0 && !s.victory && !s.gameOver && !s.bossSpawned) {
     const interval = cfg.spawnInterval * Math.max(0.55, 1 - s.time / 200);
     s.spawnTimer = interval;
     const count = 2 + Math.floor(s.time / 22) + (s.rng.next() < 0.4 ? 1 : 0);
     for (let i = 0; i < count && s.enemies.length < MAX_ENEMIES; i++) spawnEnemy(s, cfg);
   }
 
-  // ---- Boss 登场：击杀达标 ----
-  if (!s.bossSpawned && s.kills >= s.killTarget) spawnBoss(s, cfg);
+  // ---- 怪潮：进度条到特定点突然刷一大波怪（爽感爆点） ----
+  while (s.waveIndex < WAVE_MARKS.length && s.progress >= WAVE_MARKS[s.waveIndex]!) {
+    const size = waveSize(s.waveIndex, s.levelId);
+    for (let i = 0; i < size && s.enemies.length < MAX_ENEMIES; i++) spawnEnemy(s, cfg);
+    s.shake = Math.max(s.shake, 10);
+    s.events.push({ type: 'wave', count: size, progress: WAVE_MARKS[s.waveIndex]! });
+    s.waveIndex++;
+  }
+
+  // ---- Boss 登场：进度条走满 ----
+  if (!s.bossSpawned && s.progress >= 1) spawnBoss(s, cfg);
 
   // ---- 实体更新 ----
   updateEnemies(s, dt, cfg);
@@ -213,7 +225,7 @@ function spawnEnemy(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
     x, y, vx: 0, vy: 0, knockX: 0, knockY: 0,
     hp: base.hp * cfg.hpMul, maxHp: base.hp * cfg.hpMul,
     radius: base.radius, speed: base.speed * cfg.speedMul,
-    damage: base.damage, xp: base.xp,
+    damage: base.damage * cfg.damageMul, xp: base.xp,
     flash: 0, slow: 0, attackCd: 0, phase: 1,
     orbit: s.rng.range(0, Math.PI * 2),
   });
@@ -231,7 +243,7 @@ function spawnBoss(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
     x, y, vx: 0, vy: 0, knockX: 0, knockY: 0,
     hp: cfg.bossHp, maxHp: cfg.bossHp,
     radius: base.radius, speed: base.speed * cfg.speedMul,
-    damage: base.damage, xp: base.xp,
+    damage: base.damage * cfg.damageMul, xp: base.xp,
     flash: 0, slow: 0, attackCd: 1.6, phase: 1,
     orbit: 0,
   });
@@ -540,7 +552,7 @@ function killEnemy(s: GameState, e: Enemy): void {
     if (s.orbs.length >= MAX_ORBS) s.orbs.shift(); // 满了淘汰最早的
     s.orbs.push({
       x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-      value: 1, life: Infinity, age: 0, landed: false,
+      value: 1, life: Infinity, age: 0, landed: false, pulling: false,
     });
   }
 }
@@ -613,9 +625,10 @@ function updateBullets(s: GameState, dt: number): void {
 }
 
 function updateOrbs(s: GameState, dt: number, p: Player): void {
-  // 手动捡：拾取半径由磁力技能决定，默认只有贴身范围
-  const pickupR = p.skills.magnet > 0 ? magnetRadius(p.skills.magnet) : ORB_PICKUP_BASE;
-  const pickup2 = (p.radius + pickupR) ** 2;
+  // 拾取圈：默认可见，随等级/磁力技能变大；与渲染层画圈共用同一函数
+  const pickupR = pickupRadius(p.level, p.skills.magnet);
+  const pickup2 = pickupR * pickupR;
+  const eat2 = (p.radius + 6) ** 2;
   for (let i = s.orbs.length - 1; i >= 0; i--) {
     const o = s.orbs[i]!;
     o.age += dt;
@@ -625,7 +638,21 @@ function updateOrbs(s: GameState, dt: number, p: Player): void {
       if (o.age > 0.4) o.landed = true;
     }
     const d2 = dist2(o.x, o.y, p.x, p.y);
-    if (d2 < pickup2) {
+    // 进入拾取圈：开始带拖尾飞向玩家，飞到贴身才结算（不再瞬移消失）
+    if (!o.pulling && d2 < pickup2) o.pulling = true;
+    if (o.pulling) {
+      const d = Math.sqrt(d2) || 1;
+      const speed = Math.max(180, 260 + (pickupR - d) * 3);
+      o.x += ((p.x - o.x) / d) * speed * dt;
+      o.y += ((p.y - o.y) / d) * speed * dt;
+      if (s.particles.length < MAX_PARTICLES - 4 && s.rng.next() < 0.35) {
+        s.particles.push({
+          x: o.x, y: o.y, vx: 0, vy: 0,
+          life: 0.22, maxLife: 0.22, size: 3, color: '#aaffcc', trail: true,
+        });
+      }
+    }
+    if (dist2(o.x, o.y, p.x, p.y) < eat2) {
       gainXp(s, o.value);
       s.events.push({ type: 'pickup', x: o.x, y: o.y, value: o.value });
       addText(s, o.x, o.y, `+${o.value}`, '#7ee2a8', 12);

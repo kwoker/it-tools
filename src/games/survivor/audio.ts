@@ -1,7 +1,7 @@
 // 割草幸存者 · 程序化音效 + 背景音乐（Web Audio，零外部音频文件）
 // 平台约束：浏览器禁止无手势自动播放；首次用户手势解锁，音乐默认开。
 
-type SfxName = 'hit' | 'kill' | 'pickup' | 'levelup' | 'hurt' | 'shoot' | 'boss' | 'victory' | 'select';
+type SfxName = 'hit' | 'kill' | 'pickup' | 'levelup' | 'hurt' | 'shoot' | 'boss' | 'victory' | 'select' | 'wave';
 
 const MELODY = [261.63, 293.66, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66];
 const BASS = [130.81, 130.81, 174.61, 174.61, 196.0, 196.0, 130.81, 130.81];
@@ -95,6 +95,10 @@ export class GameAudio {
       this.note(620, t, 0.04, 0.018, 'triangle');
     } else if (name === 'boss') {
       for (let i = 0; i < 3; i++) this.note(98 + i * 12, t + i * 0.1, 0.5, 0.13, 'sawtooth');
+    } else if (name === 'wave') {
+      // 怪潮：低频轰鸣 + 上行警报音，提示「一大波来了」
+      this.note(110, t, 0.42, 0.11, 'sawtooth');
+      for (let i = 0; i < 3; i++) this.note(440 + i * 110, t + i * 0.07, 0.22, 0.06, 'square');
     } else if (name === 'victory') {
       for (let i = 0; i < 6; i++) this.note([523, 659, 784, 1047, 1319, 1568][i]!, t + i * 0.1, 0.45, 0.12);
     } else if (name === 'select') {
