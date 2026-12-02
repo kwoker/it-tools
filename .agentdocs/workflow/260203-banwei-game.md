@@ -54,6 +54,7 @@
 - 小程序复刻：Web Audio 换成 `wx.createInnerAudioContext` 或音频文件循环播放，开关与场景规则保持一致
 - **音量不能太小**：主音 gain 0.16 + 八度泛音、低音 gain 0.09（初版 0.055/0.035 用户反馈"没声音"，实际振荡器在调度但电平太低听不见）
 - **静音后必须能恢复**：`stopMusic()` 会 `suspend()` ctx，再开时按钮点击回调里先 `resume()` 再 `setMusic(true)`；不能只依赖 `once:true` 的首次解锁监听（它会消耗掉）
+- **首次点击音乐按钮不能误判成"关闭"**：pointerdown 会先于 click 触发并启动音频，若 click 直接 toggle 就会变成静音，用户感知为"要先关再开才有声"。用 `musicStarting` 标志（仅当按在音乐按钮上且音乐尚未启动时在 pointerdown 同步置位），click 消费掉它保持播放；再加一层兜底：`musicOn && !musicTimer` 时点击一律启动而非关闭。注意不要用"任意 pointerdown 更新时间戳 + click 检查 300ms 内"的守卫——它会把**每一次**点击都吞掉，导致开关彻底失效
 
 ## 本次踩坑（网页渲染层）
 

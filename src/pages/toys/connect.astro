@@ -249,13 +249,15 @@ const description = '旋转管道，让电流从起点 stream 到终点。无限
   }
 
   // ── 背景音乐：Web Audio 程序化合成五声音阶循环，零外部音频文件 ──
-  // 默认有声：浏览器禁止无手势自动播放，故进页面先尝试启动；
-  // 若被拦截（AudioContext 处于 suspended），在用户首次点击棋盘/按钮的手势里 resume 并开播。
+  // 默认有声。浏览器禁止无手势自动播放，这是所有网页的硬限制，无法绕过；
+  // 做到的事实标准：进页面音乐即"待播"，用户第一次点击页面任意处（棋盘/按钮）就立刻响起，
+  // 只有音乐真正在响之后点按钮才是"关闭"，不再出现"先关再开才有声"。
   const musicBtn = $('cn-music') as HTMLButtonElement;
   let audioCtx: AudioContext | undefined;
   let musicTimer: ReturnType<typeof setInterval> | undefined;
-  let musicOn = true; // 默认开，按钮点击关闭
+  let musicOn = true; // 用户意图：默认要声音
   let noteIdx = 0;
+  let musicStarting = false; // 本次手势首次解锁音频：pointerdown 置位，随后的 click 消费掉，避免把"启动"误判成"关闭"
 
   // 五声音阶（宫商角徵羽），C 大调五声，听起来柔和不易腻
   const MELODY = [261.63, 293.66, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66,
@@ -272,12 +274,6 @@ const description = '旋转管道，让电流从起点 stream 到终点。无限
     }
     return audioCtx;
   }
-
-  // 首次用户手势：浏览器要求音频必须在手势里 resume，否则一直 suspended
-  function unlockAudio() {
-    if (audioCtx && audioCtx.state === 'suspended') void audioCtx.resume();
-  }
-  addEventListener('pointerdown', unlockAudio, { once: true });
 
   // 弹一个音：正弦主音 + 八度泛音，ADSR 包络让声音柔和但清晰可闻
   function playNote(freq: number, when: number, dur: number, gain: number, type: OscillatorType = 'sine') {
@@ -322,9 +318,7 @@ const description = '旋转管道，让电流从起点 stream 到终点。无限
   function startMusic() {
     if (musicTimer) return;
     const ctx = ensureCtx();
-    // ctx 未 running 时主动 resume：页面初始化时可能被自动播放策略拦截，
-    // 但随后的用户手势（点棋盘/按钮）会走到这里，resume 后 onstatechange 再调度
-    if (ctx.state !== 'running') { void ctx.resume(); return; }
+    if (ctx.state !== 'running') { void ctx.resume().catch(() => {}); return; } // 无手势时可能被拒，忽略
     scheduleBar();
     musicTimer = setInterval(scheduleBar, 0.34 * 8 * 1000); // 每小节循环
   }
@@ -340,10 +334,24 @@ const description = '旋转管道，让电流从起点 stream 到终点。无限
     if (on) startMusic(); else stopMusic();
   }
 
-  // 按钮点击是合法用户手势，直接 resume 再开，确保静音后能恢复
-  musicBtn.addEventListener('click', () => {
+  // 首次任意手势：resume 音频并立刻开播（浏览器唯一的合法启动时机）
+  function unlockAudio(ev: PointerEvent) {
+    if (!musicOn) return; // 用户已明确静音，尊重其选择
+    // 按在音乐按钮上的首次手势：随后 click 不能被误判为"关闭"
+    if (ev.target === musicBtn && !musicTimer) musicStarting = true;
     const ctx = ensureCtx();
-    if (ctx.state === 'suspended' && !musicOn) void ctx.resume();
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(() => { if (musicOn && !musicTimer) startMusic(); });
+    } else if (!musicTimer) {
+      startMusic();
+    }
+  }
+  addEventListener('pointerdown', unlockAudio);
+
+  musicBtn.addEventListener('click', () => {
+    if (musicStarting) { musicStarting = false; return; } // 本次点击刚解锁音乐，保持播放
+    // 音乐尚没真正响起来（自动播放被拦）时点击 = 启动，而不是"关掉一个没在响的音乐"
+    if (musicOn && !musicTimer) { unlockAudio(new PointerEvent('pointerdown')); startMusic(); return; }
     setMusic(!musicOn);
   });
 
