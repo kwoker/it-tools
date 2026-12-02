@@ -172,6 +172,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <a class="w-sub" href="/toys/fireworks/" style="display:block">全屏烟花 →</a>
         </div>
       </section>
+      <section class="widget" data-w="connect">
+        <h3><span>⚡ 接水管通电</span><a class="w-act" href="/toys/connect/" title="打开无限闯关">开玩 →</a></h3>
+        <div class="w-body">
+          <a class="sg-box" href="/toys/connect/" title="旋转管道，接通电流" aria-label="旋转管道，接通电流">
+            <span class="sg-caption" id="cn-mini-label" style="font-size:30px">🔌</span>
+          </a>
+          <a class="w-sub" href="/toys/connect/" style="display:block">今天能闯到第几关？→</a>
+        </div>
+      </section>
       <Muyu />
     </div>
   </div>
@@ -211,6 +220,11 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
             widgets = widgets.slice();
             var fwIndex = widgets.findIndex(function (w) { return w && w.id === 'fireworks'; });
             widgets.splice(fwIndex < 0 ? widgets.length : fwIndex + 1, 0, { id: 'muyu', on: true });
+          }
+          if (!widgets.some(function (w) { return w && w.id === 'connect'; })) {
+            widgets = widgets.slice();
+            var fwIndex = widgets.findIndex(function (w) { return w && w.id === 'fireworks'; });
+            widgets.splice(fwIndex < 0 ? widgets.length : fwIndex + 1, 0, { id: 'connect', on: true });
           }
           if (grid) widgets.forEach(function (w, i) {
             if (!w || !w.id) return;

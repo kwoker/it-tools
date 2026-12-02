@@ -46,3 +46,18 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 - 站内搜索 /search/：索引构建期内联成 JSON，纯前端过滤，支持 /search?q=
 - 起始页 /start/ 的内联脚本在首帧前设置快捷直达列数、横向滚动条和一屏缩放。测量前清除行内缩放并顶部对齐，缩放变化时派发 `start:layout` 让画布重算尺寸。`ResizeObserver` 只观察 `.start-wrap` 的子元素，避免缩放时反复触发布局。
 - 起始页右侧抽屉三件套（书签/历史/扩展共用的 .bp-card 与自定义面板 .cfg-card）宽度统一 420px，内部字号内边距同步缩一档；搜索区（引擎药丸/输入框/开搜按钮/提示行）整体缩小，search-block max-width 820px
+
+## 前端文档
+
+- `frontend/connect-miniapp-contract.md` — 接水管通电小游戏复刻到微信小程序的适配契约：哪些逻辑文件原样复用、存储/分享适配层、渲染层数据契约、API 速查。**改动 `src/games/connect/` 或做小程序复刻时必读**
+
+## 当前任务文档
+
+- `workflow/260203-banwei-game.md` — 接水管通电闯关游戏（网页试水 + 后续小程序复刻）：设计要点、阶段 TODO、渲染层踩坑记录。**游戏功能迭代时先读此文档**
+
+## 全局重要记忆
+
+- **接水管通电游戏的核心逻辑在 `src/games/connect/`，纯逻辑零 DOM/BOM 依赖**：关卡生成用逆向生成树保证每关有解，关卡号 → 固定种子 → 布局（无限关卡零内容成本）。改游戏逻辑只动这个目录，网页 `src/pages/toys/connect.astro` 只做渲染；小程序复刻逻辑层原样拷贝，只写渲染/存储/分享适配层，契约见 `frontend/connect-miniapp-contract.md`
+- **Astro scoped CSS 对 JS 动态插入的 DOM 无效**：`innerHTML` 拼出来的元素没有 `data-astro-cid-*` 属性，`.class .child` 形式的 scoped 选择器不匹配，样式必须包 `:global()`。接水管页面因此踩过管道全不可见的坑
+- **grid 布局里 `1fr` 会被子组件 min-content 撑开**：需要 `minmax(0,1fr)` + 子组件 `min-width/height:0` + `overflow:hidden` 三件套；flex 居中容器里 `aspect-ratio` 无尺寸基准，正方形尺寸要用 JS 按容器算
+- **对象 spread 顺序陷阱**：`{...p, 增量, ...tool(p)}` 中 `tool(p)` 若返回完整对象会冲掉增量；放最前面展开。接水管通关存档恒为 0 的 bug 即此因，已加回归测试 `scripts/test-connect.mjs`（用 esbuild 打包 TS 逻辑层直接 node 跑，不引入测试框架）
