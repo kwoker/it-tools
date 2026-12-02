@@ -7,35 +7,39 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
 ---
 
 <Base title={title} description={description} nav="toys">
-  <!-- 首页：选关 -->
+  <!-- 游戏舞台：顶栏只留关卡进度 + 设置，其余全部悬浮，画布尽量铺满 -->
   <div id="sv-stage" hidden>
-    <header class="sv-hud">
-      <div class="sv-hud-l">
-        <h1>⚔️ 割草幸存者</h1>
-        <p id="sv-level-label">第 1 关</p>
+    <header class="sv-topbar">
+      <!-- 关卡进度条：走满出 Boss，刻度处突然刷一大波怪 -->
+      <div class="sv-progress">
+        <span class="sv-progress-label">关卡进度</span>
+        <div class="sv-progress-track" id="sv-progress-track">
+          <div class="sv-progress-fill" id="sv-progress-fill"></div>
+          <div id="sv-wave-marks"></div>
+        </div>
+        <span class="sv-progress-text" id="sv-progress-text">0%</span>
+        <span class="sv-progress-boss">👹</span>
       </div>
-      <div class="sv-hud-r">
-        <span class="sv-stat">段位 <b id="sv-rank">初出茅庐</b></span>
-        <span class="sv-stat">☠️ <b id="sv-kills">0</b> 杀</span>
-        <span class="sv-stat">🔥 <b id="sv-combo">0</b></span>
-        <button class="sv-btn ghost" id="sv-music" type="button" title="音乐开关">🔊 音乐</button>
-        <button class="sv-btn ghost" id="sv-exit" type="button">收工 ESC</button>
-      </div>
+      <button class="sv-settings-btn" id="sv-settings" type="button" title="设置 / 暂停">⚙️</button>
     </header>
-
-    <!-- 关卡进度条：走满出 Boss，刻度处突然刷一大波怪 -->
-    <div class="sv-progress">
-      <span class="sv-progress-label">关卡进度</span>
-      <div class="sv-progress-track" id="sv-progress-track">
-        <div class="sv-progress-fill" id="sv-progress-fill"></div>
-        <div id="sv-wave-marks"></div>
-      </div>
-      <span class="sv-progress-text" id="sv-progress-text">0%</span>
-      <span class="sv-progress-boss">👹</span>
-    </div>
 
     <div class="sv-game-area">
       <canvas id="sv-canvas" width="1000" height="640" aria-label="游戏画面"></canvas>
+
+      <!-- 悬浮 HUD：不参与布局，pointer-events:none 让拖拽穿透，画布保持最大 -->
+      <div class="sv-float-hud">
+        <div class="sv-hp-wrap">
+          <span>HP</span>
+          <div class="sv-hp-track"><div class="sv-hp-fill" id="sv-hp-fill"></div></div>
+          <span id="sv-hp-text">100/100</span>
+        </div>
+        <div class="sv-xp-wrap">
+          <span>LV <b id="sv-lv">1</b></span>
+          <div class="sv-xp-track"><div class="sv-xp-fill" id="sv-xp-fill"></div></div>
+        </div>
+        <div class="sv-skills" id="sv-skills"></div>
+      </div>
+
       <div class="sv-bossbar" id="sv-bossbar" hidden>
         <span class="sv-boss-name">👹 BOSS</span>
         <div class="sv-boss-track"><div class="sv-boss-fill" id="sv-boss-fill"></div></div>
@@ -55,22 +59,21 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
           <button class="sv-btn ghost" id="sv-home" type="button">回首页</button>
         </div>
       </div>
-    </div>
 
-    <div class="sv-bottom">
-      <div class="sv-hp-wrap">
-        <span>HP</span>
-        <div class="sv-hp-track"><div class="sv-hp-fill" id="sv-hp-fill"></div></div>
-        <span id="sv-hp-text">100/100</span>
+      <!-- 设置弹窗：点设置暂停游戏，含本局信息 / 继续 / 音乐 / 退出 -->
+      <div class="sv-settings" id="sv-settings-panel" hidden>
+        <div class="sv-settings-box">
+          <h2>⚙️ 设置 <span class="sv-paused-tag">已暂停</span></h2>
+          <div class="sv-settings-info" id="sv-settings-info"></div>
+          <div class="sv-settings-btns">
+            <button class="sv-btn" id="sv-resume" type="button">▶ 继续游戏</button>
+            <button class="sv-btn ghost" id="sv-music" type="button">🔊 音乐</button>
+            <button class="sv-btn ghost" id="sv-exit" type="button">退出本局</button>
+          </div>
+          <p class="sv-settings-tip">WASD / 方向键走位 · 手机按住画面任意位置拖动 · 按 ESC 继续</p>
+        </div>
       </div>
-      <div class="sv-xp-wrap">
-        <span>LV <b id="sv-lv">1</b></span>
-        <div class="sv-xp-track"><div class="sv-xp-fill" id="sv-xp-fill"></div></div>
-      </div>
-      <div class="sv-skills" id="sv-skills"></div>
     </div>
-
-    <div class="sv-hint" id="sv-hint">WASD / 方向键移动 · 手机按住画面任意位置拖动 · 技能自动释放</div>
   </div>
 
   <!-- 首页 -->
@@ -78,7 +81,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     <section class="detail-hero">
       <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 割草幸存者</nav>
       <h1>⚔️ 割草幸存者</h1>
-      <p class="sub">怪从四面八方涌来，你只管走位。捡经验、升等级、叠技能，满级 20 打爆 Boss——爽就一个字。</p>
+      <p class="sub">怪潮铺满整屏，一死死一片。你只管走位，捡经验、升等级、叠技能，满级 20 打爆 Boss——爽就一个字。</p>
     </section>
 
     <section class="prose">
@@ -87,7 +90,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
           <span class="sv-home-tag">激活：自动攻击</span>
           <h2>第 <span id="sv-home-level">1</span> 关 · 准备开割</h2>
           <p>段位 <b id="sv-home-rank">初出茅庐</b> · 已通关 <b id="sv-home-max">0</b> 关 · 累计击杀 <b id="sv-home-kills">0</b></p>
-          <p class="sv-home-tips">进图自动横屏：WASD / 方向键走位，手机按住画面任意位置拖动。技能自动打怪，小人脚下绿色圈就是<b>经验拾取范围</b>，随升级变大；<b>走过去捡</b>绿色经验球升级，三选一强化技能。顶部进度条走满出 Boss，刻度点会突然刷一大波怪。地图里有石堆和水晶做参照，右上角小地图看怪群位置。</p>
+          <p class="sv-home-tips">进图自动横屏：WASD / 方向键走位，手机按住画面任意位置拖动。技能自动打怪，小人脚下绿色圈就是<b>经验拾取范围</b>，随升级变大；<b>走过去捡</b>绿色经验球升级，三选一强化技能。怪会成片涌来、成片倒下，顶部进度条走满出 Boss，刻度点突然刷一大波怪。点右上角 ⚙️ 设置可暂停查看本局信息、开关音乐或退出。地图里有石堆和水晶做参照，右上角小地图看怪群位置。</p>
         </div>
         <div class="sv-home-actions">
           <button class="sv-btn big" id="sv-start" type="button">▶ 开始闯关</button>
@@ -99,10 +102,10 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <ul>
         <li><b>走位</b>：大地图遛怪，怪从四面八方涌入；石堆和水晶既是掩体也是方位参照，右上角小地图能看怪群位置。</li>
         <li><b>捡经验</b>：小人脚下的绿色圈就是拾取范围，随等级变大；经验球落地后不会消失，走进圈里就会拖着光尾飞过来。选「磁力核心」还能再把圈扩大，满屏经验很壮观。</li>
-        <li><b>升级</b>：开局只有一把飞刀，捡经验升级三选一，重复技能会变得更强（飞刀弹道也会变多），满级 20 还有进化爆发。</li>
-        <li><b>技能</b>：飞刀、环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环、回旋镖、龙卷风、磁力核心。</li>
-        <li><b>进度条与 Boss</b>：顶部进度条走满出大 Boss，刻度点会突然涌入一大波怪；关卡越往后怪越硬、越痛、Boss 血越厚。</li>
-        <li><b>ESC</b>：收工回到正常页面；老板键 <b>B</b> 全站通用。</li>
+        <li><b>升级</b>：越往后升级需要的经验越多。开局只有一把飞刀，捡经验升级三选一，重复技能会变得更强（飞刀弹道也会变多）；满级 20 时正好能把已选的 4 个技能全部练满，再放进化爆发。</li>
+        <li><b>技能</b>：飞刀、环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环、回旋镖、龙卷风、磁力核心。已满级技能不会再出现在升级卡里。</li>
+        <li><b>进度条与 Boss</b>：顶部进度条走满出大 Boss，刻度点会突然涌入一大波怪；关卡越往后怪越多、越硬、越痛、Boss 血越厚。</li>
+        <li><b>设置 / ESC</b>：点 ⚙️ 或按 ESC 暂停并打开设置弹窗，可查看本局信息、开关音乐、退出本局；老板键 <b>B</b> 全站通用。</li>
       </ul>
     </section>
   </div>
@@ -115,21 +118,14 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     color: #e8f2ec; overflow: hidden;
   }
   #sv-stage[hidden], #sv-home-screen[hidden] { display: none; }
-  .sv-hud {
-    display: flex; justify-content: space-between; align-items: center; gap: 16px;
-    padding: 10px 22px; border-bottom: 1px solid rgba(255,255,255,.1);
-    background: rgba(6,10,16,.5); backdrop-filter: blur(8px); flex-wrap: wrap;
+  /* 顶栏：只留关卡进度 + 设置按钮，压到约 34px，画布尽量铺满 */
+  .sv-topbar {
+    display: flex; align-items: center; gap: 12px; padding: 4px 14px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    background: rgba(6,10,16,.55); flex: 0 0 auto;
   }
-  .sv-hud-l h1 { margin: 0; font-size: 19px; letter-spacing: -.3px; }
-  .sv-hud-l p { margin: 3px 0 0; font-size: 12px; color: #9fb2ca; }
-  .sv-hud-r { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .sv-stat { font-size: 12px; color: #9fb2ca; }
-  .sv-stat b { color: #7ee2a8; font-weight: 700; }
   /* 关卡进度条：刻度是怪潮爆点，走满出 Boss */
-  .sv-progress {
-    display: flex; align-items: center; gap: 10px; padding: 5px 22px;
-    background: rgba(6,10,16,.42); border-bottom: 1px solid rgba(255,255,255,.07);
-  }
+  .sv-progress { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
   .sv-progress-label, .sv-progress-text { font-size: 11px; color: #9fb2ca; white-space: nowrap; }
   .sv-progress-text { width: 34px; text-align: right; color: #7ee2a8; font-weight: 700; }
   .sv-progress-boss { font-size: 15px; }
@@ -139,6 +135,13 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     background: linear-gradient(90deg,#3fa9ff,#7ee2ff 55%,#ffd166);
     box-shadow: 0 0 12px rgba(126,226,255,.55); transition: width .2s linear;
   }
+  .sv-settings-btn {
+    flex: 0 0 auto; font-family: inherit; font-size: 17px; line-height: 1;
+    padding: 5px 11px; border-radius: 9px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #cfe3d8;
+    transition: filter .15s, transform .15s;
+  }
+  .sv-settings-btn:hover { filter: brightness(1.3); transform: rotate(30deg); }
   :global(.sv-wave-mark) {
     position: absolute; top: -3px; width: 2px; height: 15px;
     background: rgba(255,138,92,.85); box-shadow: 0 0 6px rgba(255,138,92,.8);
@@ -159,6 +162,12 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     display: block; width: 100%; height: 100%;
     background: #0a111c;
     touch-action: none;
+  }
+  /* 悬浮 HUD：绝对定位、不参与布局、不吃指针事件，画面高度不被占用 */
+  .sv-float-hud {
+    position: absolute; top: 8px; left: 12px; right: 12px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    pointer-events: none; z-index: 2;
   }
   .sv-bossbar {
     position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
@@ -212,22 +221,36 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   .sv-overlay h2 { margin: 0; font-size: 46px; color: #ffe066; text-shadow: 0 0 30px rgba(255,224,102,.6); }
   .sv-overlay p { margin: 0; font-size: 16px; color: #cfe3d8; text-align: center; }
   .sv-over-btns { display: flex; gap: 12px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
-  .sv-bottom {
-    display: flex; align-items: center; gap: 18px; padding: 10px 22px 16px;
-    border-top: 1px solid rgba(255,255,255,.08); flex-wrap: wrap;
-  }
-  .sv-hp-wrap, .sv-xp-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9fb2ca; }
-  .sv-hp-track, .sv-xp-track { height: 12px; border-radius: 7px; background: rgba(255,255,255,.1); overflow: hidden; }
-  .sv-hp-track { width: 180px; } .sv-xp-track { width: 220px; }
+  .sv-hp-wrap, .sv-xp-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #cfe3d8; text-shadow: 0 1px 4px #000; }
+  .sv-hp-track, .sv-xp-track { height: 10px; border-radius: 7px; background: rgba(0,0,0,.45); overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.1); }
+  .sv-hp-track { width: 150px; } .sv-xp-track { width: 180px; }
   .sv-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ff5d7a,#ff9e7a); transition: width .15s; box-shadow: 0 0 10px rgba(255,93,122,.5); }
   .sv-xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#4fd18b,#aaffcc); transition: width .15s; box-shadow: 0 0 10px rgba(126,226,168,.5); }
-  .sv-skills { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
-  :global(.sv-skill-badge) { display: flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 8px; font-size: 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
+  .sv-skills { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  :global(.sv-skill-badge) { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px; font-size: 12px; background: rgba(6,12,20,.6); border: 1px solid rgba(255,255,255,.12); text-shadow: 0 1px 3px #000; }
   :global(.sv-skill-badge b) { color: #ffe066; }
-  .sv-hint {
-    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
-    font-size: 11px; color: #9fb2ca; text-shadow: 0 1px 4px #000; pointer-events: none;
+  /* 设置弹窗：暂停时覆盖画面，含本局信息 / 继续 / 音乐 / 退出 */
+  .sv-settings {
+    position: absolute; inset: 0; z-index: 7;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(4,10,20,.82); backdrop-filter: blur(8px);
   }
+  .sv-settings[hidden] { display: none; }
+  .sv-settings-box {
+    width: min(420px, 88%); padding: 26px 28px; border-radius: 18px;
+    background: linear-gradient(160deg, rgba(30,44,66,.98), rgba(12,20,32,.99));
+    border: 1px solid rgba(255,255,255,.16); box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  .sv-settings-box h2 { margin: 0 0 16px; font-size: 22px; color: #7ee2ff; display: flex; align-items: center; gap: 10px; }
+  .sv-paused-tag { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; background: rgba(255,209,102,.16); color: #ffd166; }
+  .sv-settings-info {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px;
+    padding: 14px 16px; margin-bottom: 18px; border-radius: 12px;
+    background: rgba(0,0,0,.28); font-size: 13px; color: #b6c9dc;
+  }
+  .sv-settings-info b { color: #7ee2a8; font-weight: 700; }
+  .sv-settings-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sv-settings-tip { margin: 16px 0 0; font-size: 11px; color: #7f93a8; line-height: 1.6; }
   /* 首页 */
   .sv-home-card {
     display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap;
@@ -252,19 +275,14 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       transform: translate(-50%, -50%) rotate(90deg);
     }
   }
-  /* 旋转后逻辑高度只剩屏宽（约 390px），HUD 与卡牌要紧凑，别挤掉画面 */
-  #sv-stage[data-rotated="true"] .sv-hud { padding: 5px 14px; }
-  #sv-stage[data-rotated="true"] .sv-hud-l h1 { font-size: 15px; }
-  #sv-stage[data-rotated="true"] .sv-bottom { padding: 5px 14px 8px; }
-  #sv-stage[data-rotated="true"] .sv-hint { display: none; }
+  /* 旋转后逻辑高度只剩屏宽（约 390px），悬浮 HUD 与卡牌要紧凑，别挤掉画面 */
+  #sv-stage[data-rotated="true"] .sv-float-hud { gap: 8px; top: 5px; }
   #sv-stage[data-rotated="true"] :global(.sv-card) { width: 160px; min-height: 170px; padding: 12px 10px; }
   #sv-stage[data-rotated="true"] :global(.sv-card-icon) { font-size: 38px; }
   #sv-stage[data-rotated="true"] .sv-cards-title { font-size: 18px; }
   #sv-stage[data-rotated="true"] .sv-overlay h2 { font-size: 32px; }
   @media (max-height: 520px) {
-    .sv-hud { padding: 5px 14px; }
-    .sv-hud-l h1 { font-size: 15px; }
-    .sv-bottom { padding: 5px 14px 8px; }
+    .sv-float-hud { gap: 8px; }
     :global(.sv-card) { width: 160px; min-height: 170px; padding: 12px 10px; }
     :global(.sv-card-icon) { font-size: 38px; }
     .sv-cards-title { font-size: 18px; }
@@ -274,7 +292,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
 
 <script>
   import { createGame, step, applyUpgrade } from '../../games/survivor/engine';
-  import { MAX_LEVEL, WAVE_MARKS } from '../../games/survivor/config';
+  import { MAX_LEVEL, WAVE_MARKS, SKILL_MAX_LEVEL } from '../../games/survivor/config';
   import { render, emptyFx, consumeEvents, updateFx, skillBadges } from '../../games/survivor/render';
   import { GameAudio } from '../../games/survivor/audio';
   import { loadProgress, saveProgress, completeLevel, recordRun, rankOf } from '../../games/survivor/progress';
@@ -292,6 +310,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   let state: GameState | null = null;
   let fx = emptyFx();
   let overlayShown = false;
+  let paused = false; // 设置弹窗打开时暂停推进，但保留画面
   const keys = new Set<string>();
   let dragX = 0, dragY = 0;
   let lastTime = 0;
@@ -336,13 +355,14 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     dragX = 0; dragY = 0; dragPointer = null;
     fx = emptyFx();
     overlayShown = false;
+    paused = false;
     home.hidden = true;
     stage.hidden = false;
     $('sv-overlay').hidden = true;
     $('sv-cards').hidden = true;
     $('sv-bossbar').hidden = true;
     $('sv-banner').hidden = true;
-    $('sv-level-label').textContent = `第 ${state.levelId} 关 · 进度条走满出 Boss`;
+    $('sv-settings-panel').hidden = true;
     $('sv-wave-marks').innerHTML = WAVE_MARKS.map((v) =>
       `<i class="sv-wave-mark" style="left:${(v * 100).toFixed(1)}%"></i>`
     ).join('');
@@ -352,10 +372,44 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     updateHud();
   }
 
+  /** 渲染设置弹窗里的本局信息（暂停瞬间快照） */
+  function renderSettingsInfo() {
+    if (!state) return;
+    const p = state.player;
+    const mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
+    $('sv-settings-info').innerHTML = [
+      `关卡 <b>第 ${state.levelId} 关</b>`,
+      `击杀 <b>${state.kills}</b>`,
+      `等级 <b>LV.${p.level} / ${MAX_LEVEL}</b>`,
+      `用时 <b>${mins}:${String(secs).padStart(2, '0')}</b>`,
+      `进度 <b>${Math.floor(state.progress * 100)}%</b>`,
+      `在场怪物 <b>${state.enemies.length}</b>`,
+    ].map((row) => `<span>${row}</span>`).join('');
+  }
+
+  function openSettings() {
+    // 结算后是终局界面，没有可暂停的局；设置弹窗只在真正进行中的对局里打开
+    if (stage.hidden || !state || paused || state.victory || state.gameOver) return;
+    paused = true;
+    keys.clear();
+    dragX = 0; dragY = 0; dragPointer = null;
+    renderSettingsInfo();
+    $('sv-settings-panel').hidden = false;
+  }
+
+  function closeSettings() {
+    if (!paused) return;
+    paused = false;
+    $('sv-settings-panel').hidden = true;
+    lastTime = performance.now(); // 避免暂停期间累计出巨大 dt
+  }
+
   function goHome() {
     stage.hidden = true;
     home.hidden = false;
     state = null;
+    paused = false;
+    $('sv-settings-panel').hidden = true;
     refreshHome();
   }
 
@@ -377,9 +431,6 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   function updateHud() {
     if (!state) return;
     const p = state.player;
-    $('sv-kills').textContent = String(state.kills);
-    $('sv-combo').textContent = String(state.combo);
-    $('sv-rank').textContent = rankOf(state.levelId - 1);
     const hpPct = Math.max(0, p.hp / p.maxHp * 100);
     ($('sv-hp-fill') as HTMLElement).style.width = `${hpPct}%`;
     $('sv-hp-text').textContent = `${Math.max(0, Math.round(p.hp))}/${p.maxHp}`;
@@ -407,7 +458,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       `<div class="sv-card" data-i="${i}" style="--card-color:${o.color}">
         <div class="sv-card-icon">${o.icon}</div>
         <div class="sv-card-name">${o.name}</div>
-        <div class="sv-card-lv">LV.${o.level}${o.level >= 5 ? ' · 满级' : ''}</div>
+        <div class="sv-card-lv">LV.${o.level}${o.level >= SKILL_MAX_LEVEL ? ' · 满级' : ''}</div>
         <div class="sv-card-desc">${o.desc}</div>
       </div>`
     ).join('');
@@ -421,7 +472,6 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       else if (ev.type === 'levelup') { audio.sfx('levelup'); showCards(); }
       else if (ev.type === 'hurt') audio.sfx('hurt');
       else if (ev.type === 'shoot') audio.sfx('shoot');
-      else if (ev.type === 'combo') showBanner(`${ev.count} 连杀！`, 900);
       else if (ev.type === 'wave') { audio.sfx('wave'); showBanner(`⚠️ 怪潮来袭 · 一大波！`, 1400); }
       else if (ev.type === 'bossSpawn') { audio.sfx('boss'); showBanner('👹 BOSS 登场！', 2200); }
       else if (ev.type === 'evolve') { audio.sfx('levelup'); showBanner('✨ 满级进化！', 2000); }
@@ -463,15 +513,18 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     lastTime = now;
     if (!state || stage.hidden) return;
 
-    if (state.upgrades.length === 0 && !state.victory && !state.gameOver) {
-      const dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-      const dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
-      step(state, { dx: dx + dragX, dy: dy + dragY }, dt);
-      consumeEvents(fx, state.events);
-      onEvents(state);
+    // 设置弹窗打开时冻结推进：不 step、不消费事件、不推进特效，画面保持定格
+    if (!paused) {
+      if (state.upgrades.length === 0 && !state.victory && !state.gameOver) {
+        const dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+        const dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+        step(state, { dx: dx + dragX, dy: dy + dragY }, dt);
+        consumeEvents(fx, state.events);
+        onEvents(state);
+      }
+      updateFx(fx, dt);
+      updateHud();
     }
-    updateFx(fx, dt);
-    updateHud();
 
     // 震屏：随机偏移世界坐标变换
     ctx.save();
@@ -488,7 +541,12 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   // ── 输入 ──
   addEventListener('keydown', (e) => {
     if (stage.hidden) return;
-    if (e.key === 'Escape' && !document.documentElement.dataset.boss) { exit(); return; }
+    if (e.key === 'Escape') {
+      if (document.documentElement.dataset.boss) return; // 老板屏优先归位
+      if (paused) closeSettings(); else openSettings();
+      return;
+    }
+    if (paused) return; // 暂停时不接收移动输入
     keys.add(e.key.toLowerCase());
     if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
   });
@@ -514,7 +572,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     dragPointer = null; dragX = 0; dragY = 0;
   };
   gameArea.addEventListener('pointerdown', (e) => {
-    if (dragPointer !== null || !state || state.upgrades.length > 0) return;
+    if (dragPointer !== null || !state || paused || state.upgrades.length > 0) return;
     dragPointer = e.pointerId;
     dragOx = e.clientX; dragOy = e.clientY;
     gameArea.setPointerCapture(e.pointerId);
@@ -550,9 +608,11 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   $('sv-retry').addEventListener('click', () => { if (state) start(state.levelId); });
   $('sv-home').addEventListener('click', goHome);
   $('sv-exit').addEventListener('click', exit);
+  $('sv-settings').addEventListener('click', openSettings);
+  $('sv-resume').addEventListener('click', closeSettings);
   $('sv-cards-row').addEventListener('click', (e) => {
     const card = (e.target as HTMLElement).closest('.sv-card') as HTMLElement | null;
-    if (!card || !state) return;
+    if (!card || !state || paused) return;
     const opt = state.upgrades[Number(card.dataset.i)];
     if (!opt) return;
     audio.sfx('select');

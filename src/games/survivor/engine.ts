@@ -5,8 +5,8 @@
 
 import {
   WORLD_W, WORLD_H, MAX_LEVEL, MAX_ENEMIES, MAX_ORBS, SKILLS, SKILL_IDS, ENEMY_BASE,
-  levelConfig, xpForLevel, pickupRadius, WAVE_MARKS, waveSize,
-  bladeCd, bladeCount, bladeDmg, orbitCount, orbitRadius, orbitDmg,
+  levelConfig, xpForLevel, pickupRadius, WAVE_MARKS, waveSize, spawnBatchSize, maxMasteredSkills,
+  bladeCd, bladeCount, bladeDmg, bladePierce, orbitCount, orbitRadius, orbitDmg,
   chainCd, chainJumps, chainDmg, blastCd, blastRadius, blastDmg,
   frostRadius, frostSlow, vampHeal, vampRegen,
   boomerangCd, boomerangCount, boomerangRange, boomerangDmg, boomerangPierce,
@@ -98,7 +98,7 @@ export function createGame(levelId: number, seed = levelId * 7919 + 104729): Gam
     combo: 0, comboTimer: 0, maxCombo: 0,
     bossSpawned: false, bossDead: false, victory: false, gameOver: false,
     upgrades: [], pendingLevels: 0,
-    nextId: 1, shake: 0, hitstop: 0,
+    nextId: 1, shake: 0,
     worldW: WORLD_W, worldH: WORLD_H,
   };
 }
@@ -106,8 +106,7 @@ export function createGame(levelId: number, seed = levelId * 7919 + 104729): Gam
 /** 推进一帧。dt 固定 1/60，返回后 events 需由渲染层消费并清空 */
 export function step(s: GameState, input: Input, dt: number): void {
   if (s.victory || s.gameOver || s.upgrades.length > 0) return;
-  if (s.hitstop > 0) { s.hitstop -= dt; return; }
-
+  // 怪海下命中每秒上百次，顿帧整帧 return 会吞掉 time、拖住进度条；命中反馈改用受击闪白 + 震屏
   s.time += dt;
   const p = s.player;
   const cfg = levelConfig(s.levelId);
@@ -161,12 +160,12 @@ export function step(s: GameState, input: Input, dt: number): void {
   // ---- 关卡进度条：时间推进，走满出 Boss ----
   if (!s.bossSpawned) s.progress = Math.min(1, s.time / s.duration);
 
-  // ---- 常规刷怪：怪海随时间加密，从屏幕外玩家四周包抄 ----
+  // ---- 常规刷怪：开局即成群，随时间线性加密，从屏幕外四周包抄霸屏 ----
   s.spawnTimer -= dt;
   if (s.spawnTimer <= 0 && !s.victory && !s.gameOver && !s.bossSpawned) {
-    const interval = cfg.spawnInterval * Math.max(0.55, 1 - s.time / 200);
+    const interval = cfg.spawnInterval * Math.max(0.45, 1 - s.time / 240);
     s.spawnTimer = interval;
-    const count = 2 + Math.floor(s.time / 22) + (s.rng.next() < 0.4 ? 1 : 0);
+    const count = spawnBatchSize(s.time);
     for (let i = 0; i < count && s.enemies.length < MAX_ENEMIES; i++) spawnEnemy(s, cfg);
   }
 
@@ -265,7 +264,7 @@ function fireBlades(s: GameState, lv: number, boss?: Enemy | null, range = 700):
       id: s.nextId++, x: p.x, y: p.y,
       vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
       radius: 6, damage: bladeDmg(lv), life: 1.5,
-      pierce: lv >= 3 ? 1 : 0, skill: 'blade', hitIds: [],
+      pierce: bladePierce(lv), skill: 'blade', hitIds: [],
     });
     // 拖尾粒子：飞刀的酷炫残影
     s.particles.push({
@@ -301,6 +300,13 @@ function fireBlast(s: GameState, lv: number): void {
     if (dist2(p.x, p.y, e.x, e.y) < r2) damageEnemy(s, e, blastDmg(lv), '#ff8a5c');
   }
   s.events.push({ type: 'blast', x: p.x, y: p.y, radius });
+  // 外圈余波：只打 r2 之外的怪（内圈已吃过满额伤害），怪海密集时一次清一片
+  const outer2 = (radius + 40) ** 2;
+  for (const e of s.enemies) {
+    if (e.hp <= 0) continue;
+    const d2 = dist2(p.x, p.y, e.x, e.y);
+    if (d2 >= r2 && d2 < outer2) damageEnemy(s, e, blastDmg(lv) * 0.5, '#ff8a5c');
+  }
   s.shake = Math.max(s.shake, 6);
 }
 
@@ -327,19 +333,24 @@ function fireBoomerangs(s: GameState, lv: number, boss?: Enemy | null, targetRan
 function spawnTornado(s: GameState, lv: number): void {
   const p = s.player;
   // 找玩家附近怪物最密集的方向生成，而不是固定在脚下
+  // 怪海 700 只时不能对每只都做全量近邻统计（O(n²)）：抽样 48 个候选 + 局部计数
   let best: Enemy | null = null;
   let bestScore = -1;
-  for (const e of s.enemies) {
+  const stride = Math.max(1, Math.floor(s.enemies.length / 48));
+  for (let i = 0; i < s.enemies.length; i += stride) {
+    const e = s.enemies[i]!;
     if (e.hp <= 0) continue;
     const d = dist2(p.x, p.y, e.x, e.y);
     if (d > 520 * 520) continue;
     let near = 0;
-    for (const o of s.enemies) {
+    for (let k = 0; k < s.enemies.length; k += 2) {
+      const o = s.enemies[k]!;
       if (o !== e && dist2(e.x, e.y, o.x, o.y) < 160 * 160) near++;
     }
     const score = near * 1000 - d / 100;
     if (score > bestScore) { bestScore = score; best = e; }
   }
+  if (!best) best = nearestEnemy(s, p.x, p.y, 520);
   if (!best) return;
   const life = tornadoLife(lv);
   const t: Tornado = {
@@ -507,7 +518,6 @@ function damageEnemy(s: GameState, e: Enemy, dmg: number, color: string): void {
     e.knockX += (dx / d) * force;
     e.knockY += (dy / d) * force;
   }
-  s.hitstop = Math.max(s.hitstop, 0.022);
   s.shake = Math.max(s.shake, e.type === 'boss' ? 3 : 1.4);
   s.events.push({ type: 'hit', x: e.x, y: e.y, damage: Math.round(dmg), color });
   addText(s, e.x, e.y - e.radius, String(Math.round(dmg)), color, 15);
@@ -519,11 +529,11 @@ function killEnemy(s: GameState, e: Enemy): void {
   s.combo++;
   s.comboTimer = COMBO_WINDOW;
   s.maxCombo = Math.max(s.maxCombo, s.combo);
-  if (s.combo > 0 && s.combo % 25 === 0) s.events.push({ type: 'combo', count: s.combo });
   s.events.push({ type: 'kill', x: e.x, y: e.y, enemyType: e.type, color: ENEMY_BASE[e.type].color });
 
   const color = ENEMY_BASE[e.type].color;
-  const n = e.type === 'boss' ? 80 : e.type === 'tank' ? 16 : 8;
+  // 怪海下一死一片，粒子按剩余预算分摊，避免每只都刷满上限
+  const n = e.type === 'boss' ? 80 : e.type === 'tank' ? 10 : 5;
   for (let i = 0; i < n && s.particles.length < MAX_PARTICLES; i++) {
     const a = s.rng.range(0, Math.PI * 2);
     const spd = s.rng.range(60, e.type === 'boss' ? 340 : 180);
@@ -544,17 +554,39 @@ function killEnemy(s: GameState, e: Enemy): void {
     s.events.push({ type: 'victory' });
     return;
   }
-  // 掉经验球：先向外弹开，落地后永久保留，玩家靠近才吸附
+  // 掉经验球：同一点附近的球合并 value（不丢经验），怪海下一片尸体只留一地大宝石
   const orbCount = e.xp > 1 ? e.xp : 1;
-  for (let i = 0; i < orbCount; i++) {
-    const a = s.rng.range(0, Math.PI * 2);
-    const spd = s.rng.range(20, 65);
-    if (s.orbs.length >= MAX_ORBS) s.orbs.shift(); // 满了淘汰最早的
-    s.orbs.push({
-      x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-      value: 1, life: Infinity, age: 0, landed: false, pulling: false,
-    });
+  for (let i = 0; i < orbCount; i++) dropOrb(s, e.x, e.y);
+}
+
+/** 掉一个经验球；24px 内有未满值的同类球就累加 value，避免 MAX_ORBS 淘汰导致经验凭空消失 */
+function dropOrb(s: GameState, x: number, y: number): void {
+  const start = Math.max(0, s.orbs.length - 40);
+  for (let k = s.orbs.length - 1; k >= start; k--) {
+    const o = s.orbs[k]!;
+    if (o.pulling || o.value >= 5) continue;
+    if (dist2(x, y, o.x, o.y) < 24 * 24) { o.value++; return; }
   }
+  const a = s.rng.range(0, Math.PI * 2);
+  const spd = s.rng.range(20, 65);
+  let carry = 0;
+  if (s.orbs.length >= MAX_ORBS) {
+    // 上限时淘汰最远、还没飞向玩家的那颗；它的经验并入新球，避免经验凭空消失
+    let far = -1, farD = -1;
+    for (let k = 0; k < s.orbs.length; k++) {
+      const o = s.orbs[k]!;
+      if (o.pulling) continue;
+      const d = dist2(o.x, o.y, s.player.x, s.player.y);
+      if (d > farD) { farD = d; far = k; }
+    }
+    if (far < 0) return; // 全屏球都在飞向玩家，直接不生成新球（不丢已有经验）
+    carry = s.orbs[far]!.value - 1; // 新球本身自带 1 点，其余继承被淘汰球
+    s.orbs.splice(far, 1);
+  }
+  s.orbs.push({
+    x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+    value: 1 + carry, life: Infinity, age: 0, landed: false, pulling: false,
+  });
 }
 
 function hurtPlayer(s: GameState, dmg: number): void {
@@ -679,22 +711,24 @@ function gainXp(s: GameState, amount: number): void {
   if (p.level >= MAX_LEVEL) { p.xp = 0; p.xpNext = 0; }
 }
 
-/** 三选一：优先强化已有技能（滚雪球），其余给新技能 */
+/**
+ * 三选一，按「升级预算守恒」生成卡池：
+ * 本局总技能点 = 1（开局飞刀）+ (MAX_LEVEL - 1) 次选卡 = 20 = 4 × 5，
+ * 因此一局恰好练满 4 个技能。恒等式：剩余选卡数 R = 20 - 已花点数 Σlv；
+ * 练满已选技能还差 5k - Σlv 点，R 够用 ⟺ 5k ≤ 20 ⟺ 已选技能数 k ≤ 4。
+ * 所以卡池规则只有两条：已满级技能不出现；k 已达 4 时不再给新技能。
+ * 池子不足 3 张是后期自然收敛，如实给 1~2 张，不拿废卡凑数。
+ */
 function rollUpgrades(s: GameState): UpgradeOption[] {
   const p = s.player;
-  const owned = SKILL_IDS.filter((id) => p.skills[id] > 0 && p.skills[id] < SKILLS[id].maxLevel);
-  const fresh = SKILL_IDS.filter((id) => p.skills[id] === 0);
-  const pool: SkillId[] = [];
-  const wantOwned = owned.length > 0 && (fresh.length === 0 || s.rng.next() < 0.6);
-  const source = wantOwned ? owned : fresh.length > 0 ? fresh : owned;
-  pool.push(...source);
+  const owned = SKILL_IDS.filter((id) => p.skills[id] > 0);
+  const open = owned.filter((id) => p.skills[id] < SKILLS[id].maxLevel);
+  const fresh = owned.length < maxMasteredSkills()
+    ? SKILL_IDS.filter((id) => p.skills[id] === 0)
+    : [];
+  const pool: SkillId[] = [...open, ...fresh];
   s.rng.shuffle(pool);
   const picked = pool.slice(0, 3);
-  if (picked.length < 3) {
-    const rest = SKILL_IDS.filter((id) => p.skills[id] < SKILLS[id].maxLevel && !picked.includes(id));
-    s.rng.shuffle(rest);
-    picked.push(...rest.slice(0, 3 - picked.length));
-  }
   return picked.map((id) => {
     const def: SkillDef = SKILLS[id];
     const lv = p.skills[id] + 1;
@@ -711,10 +745,8 @@ export function applyUpgrade(s: GameState, skill: SkillId): void {
   s.player.skills[skill] = Math.min(SKILLS[skill].maxLevel, s.player.skills[skill] + 1);
   s.upgrades = [];
   s.pendingLevels = Math.max(0, s.pendingLevels - 1);
+  // 满级只放进化特效：按预算守恒此时已选技能恰好全满，不再额外 +1
   if (s.player.level >= MAX_LEVEL && s.pendingLevels === 0) {
-    for (const id of SKILL_IDS) {
-      if (s.player.skills[id] > 0) s.player.skills[id] = Math.min(SKILLS[id].maxLevel, s.player.skills[id] + 1);
-    }
     s.events.push({ type: 'evolve', skill });
   } else if (s.pendingLevels > 0) {
     s.upgrades = rollUpgrades(s);

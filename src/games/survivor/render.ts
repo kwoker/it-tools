@@ -70,6 +70,9 @@ export function render(
   viewW: number, viewH: number,
 ): void {
   const cam = cameraOf(s, viewW, viewH);
+  // 视口裁剪：怪海 700 只 + 经验球 800 颗时只画看得见的，省掉大量离屏绘制
+  const inView = (x: number, y: number, pad = 40): boolean =>
+    x > cam.x - pad && x < cam.x + viewW + pad && y > cam.y - pad && y < cam.y + viewH + pad;
   ctx.save();
   ctx.translate(-cam.x, -cam.y);
 
@@ -106,20 +109,26 @@ export function render(
     ctx.restore();
   }
 
-  // 经验球：绿色发光菱形，落地后闪烁；进圈后拖着光尾飞向小人
+  // 经验球：绿色发光菱形，落地后闪烁；进圈后拖着光尾飞向小人。
+  // 合并球按 value 放大，满屏尸体只留一地大宝石；辉光设置移出循环，离屏球直接跳过。
   ctx.save();
+  ctx.shadowBlur = 14; ctx.shadowColor = '#7ee2a8';
+  ctx.fillStyle = '#aaffcc';
   for (const o of s.orbs) {
+    if (!inView(o.x, o.y, 20)) continue;
+    const glow = o.value >= 5;
+    const r = 4.5 + Math.sqrt(o.value) * 2.2 + Math.sin(time * 8 + o.x) * 0.7;
+    ctx.shadowBlur = glow || o.pulling ? 20 : 12;
     if (o.pulling) {
-      ctx.strokeStyle = 'rgba(170,255,204,.65)';
-      ctx.lineWidth = 3;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(170,255,204,.65)'; ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(o.x, o.y);
       ctx.lineTo(o.x + (p.x - o.x) * 0.35, o.y + (p.y - o.y) * 0.35);
       ctx.stroke();
+      ctx.restore();
     }
-    ctx.shadowBlur = o.pulling ? 20 : 12; ctx.shadowColor = '#7ee2a8';
-    ctx.fillStyle = o.age < 0.25 || o.pulling ? '#e8fff2' : '#aaffcc';
-    const r = 4.5 + Math.sin(time * 8 + o.x) * 0.7;
+    ctx.fillStyle = o.age < 0.25 || o.pulling ? '#e8fff2' : glow ? '#d6ffe8' : '#aaffcc';
     ctx.beginPath();
     ctx.moveTo(o.x, o.y - r); ctx.lineTo(o.x + r * 0.7, o.y);
     ctx.lineTo(o.x, o.y + r); ctx.lineTo(o.x - r * 0.7, o.y);
@@ -144,8 +153,9 @@ export function render(
     ctx.restore();
   }
 
-  // 怪物：不同形状区分类型，成群时也能看清
+  // 怪物：不同形状区分类型，成群时也能看清；离屏的直接跳过（怪海霸屏时省下大半绘制）
   for (const e of s.enemies) {
+    if (!inView(e.x, e.y, e.type === 'boss' ? 120 : 30)) continue;
     const base = ENEMY_BASE[e.type];
     ctx.save();
     if (e.type === 'boss') {
@@ -240,6 +250,7 @@ export function render(
   // 子弹：飞刀（旋转菱形）/ 回旋镖（旋转十字）/ Boss 弹幕（发光球）
   ctx.save();
   for (const b of s.bullets) {
+    if (!inView(b.x, b.y, 20)) continue;
     if (b.skill === 'boss') {
       ctx.shadowBlur = 18; ctx.shadowColor = '#ff4d6d';
       ctx.fillStyle = '#ff8fa8';
@@ -308,6 +319,7 @@ export function render(
   // 粒子：拖尾型画成长条
   ctx.save();
   for (const q of s.particles) {
+    if (!inView(q.x, q.y, 20)) continue;
     ctx.globalAlpha = Math.min(1, q.life / q.maxLife * 1.6);
     ctx.fillStyle = q.color;
     if (q.trail) {
@@ -322,6 +334,7 @@ export function render(
   ctx.save();
   ctx.textAlign = 'center';
   for (const t of s.texts) {
+    if (!inView(t.x, t.y, 40)) continue;
     ctx.globalAlpha = Math.min(1, t.life / t.maxLife * 1.8);
     ctx.font = `700 ${t.size}px system-ui, sans-serif`;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)';

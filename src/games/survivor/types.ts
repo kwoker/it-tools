@@ -140,7 +140,6 @@ export type GameEvent =
   | { type: 'bossHit'; x: number; y: number }
   | { type: 'victory' }
   | { type: 'gameOver' }
-  | { type: 'combo'; count: number }
   | { type: 'evolve'; skill: SkillId }
   | { type: 'tornado'; x: number; y: number }
   | { type: 'wave'; count: number; progress: number }; // 怪潮：进度条到点突然刷一大波
@@ -182,7 +181,6 @@ export interface GameState {
   pendingLevels: number; // 连升多级时排队等待的升级次数
   nextId: number;
   shake: number; // 屏幕震动强度
-  hitstop: number; // 命中顿帧剩余时间
   worldW: number;
   worldH: number;
 }

@@ -55,7 +55,7 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 ## 当前任务文档
 
 - `workflow/260203-banwei-game.md` — 接水管通电闯关游戏（网页试水 + 后续小程序复刻）：设计要点、阶段 TODO、渲染层踩坑记录。**游戏功能迭代时先读此文档**
-- `workflow/260202-survivor-game.md` — 割草幸存者闯关游戏（网页试水 + 后续小程序复刻）：爽感设计、9 技能池、二轮「怪多/技能酷/横屏大地图/手动捡经验」、三轮「单弹道/拾取圈/时间进度条怪潮/强制横屏」改造方案与阶段 TODO。**迭代此游戏时先读此文档**
+- `workflow/260202-survivor-game.md` — 割草幸存者闯关游戏（网页试水 + 后续小程序复刻）：爽感设计、9 技能池、二轮「怪多/技能酷/横屏大地图/手动捡经验」、三轮「单弹道/拾取圈/时间进度条怪潮/强制横屏」、四轮「画面最大化+设置暂停弹窗/无连杀播报/怪海霸屏/升级预算守恒+指数经验曲线」的改造方案、踩坑、浏览器实测与阶段 TODO（四轮代码与实测已完成，提交/发版待用户要求；阶段十五小程序契约文档待网页试水后启动）。**迭代此游戏时先读此文档**
 
 ## 全局重要记忆
 
@@ -63,4 +63,4 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 - **Astro scoped CSS 对 JS 动态插入的 DOM 无效**：`innerHTML` 拼出来的元素没有 `data-astro-cid-*` 属性，`.class .child` 形式的 scoped 选择器不匹配，样式必须包 `:global()`。接水管页面因此踩过管道全不可见的坑
 - **grid 布局里 `1fr` 会被子组件 min-content 撑开**：需要 `minmax(0,1fr)` + 子组件 `min-width/height:0` + `overflow:hidden` 三件套；flex 居中容器里 `aspect-ratio` 无尺寸基准，正方形尺寸要用 JS 按容器算
 - **对象 spread 顺序陷阱**：`{...p, 增量, ...tool(p)}` 中 `tool(p)` 若返回完整对象会冲掉增量；放最前面展开。接水管通关存档恒为 0 的 bug 即此因，已加回归测试 `scripts/test-connect.mjs`（用 esbuild 打包 TS 逻辑层直接 node 跑，不引入测试框架）
-- **割草幸存者游戏在 `src/games/survivor/`**：纯逻辑零 DOM/BOM（types/rng/config/engine/progress/render/audio），网页 `src/pages/toys/survivor.astro` 只做 Canvas 渲染。核心约定：状态原地推进（几百实体每帧复制会 GC 抖动）、动态 DOM 样式必须 `:global()`。自测 `scripts/test-survivor.mjs`（同 esbuild 方案）。**二轮用户否定了全屏自动吸经验**：必须手动走过去捡，经验球永久保留有上限；**三轮补充**：拾取圈默认可见且随等级/磁力变大（`pickupRadius()` 逻辑与渲染共用）、圈内球带飞入动画、飞刀开局只有一条弹道、Boss 由时间进度条走满触发且刻度点刷怪潮、关卡难度/时长随关卡递增、进图 CSS 旋转 90° 强制横屏（`orientation.lock` 仅尽力而为，拖拽需旋转坐标换算）。详见 `workflow/260202-survivor-game.md`
+- **割草幸存者游戏在 `src/games/survivor/`**：纯逻辑零 DOM/BOM（types/rng/config/engine/progress/render/audio），网页 `src/pages/toys/survivor.astro` 只做 Canvas 渲染。核心约定：状态原地推进（几百实体每帧复制会 GC 抖动）、动态 DOM 样式必须 `:global()`。自测 `scripts/test-survivor.mjs`（同 esbuild 方案）。**二轮用户否定了全屏自动吸经验**：必须手动走过去捡，经验球永久保留有上限；**三轮补充**：拾取圈默认可见且随等级/磁力变大（`pickupRadius()` 逻辑与渲染共用）、圈内球带飞入动画、飞刀开局只有一条弹道、Boss 由时间进度条走满触发且刻度点刷怪潮、关卡难度/时长随关卡递增、进图 CSS 旋转 90° 强制横屏（`orientation.lock` 仅尽力而为，拖拽需旋转坐标换算）。**四轮补充**：顶栏只留关卡进度条+⚙️设置，HUD 改 `position:absolute` 悬浮层不占布局高度、canvas 尽量铺满；⚙️/ESC 打开设置弹窗时 `paused` 冻结 `loop`（不 step/不消费事件/不推进特效），弹窗含本局信息/继续/音乐/退出，结算后不叠开；**连杀播报已删除**（`combo` 帧事件与横幅移除，`combo/maxCombo` 仅留结算/存档）；怪海霸屏 `MAX_ENEMIES=700`/`MAX_ORBS=800`、怪物血伤速上调、AOE/穿透增强、渲染 `inView()` 视口裁剪；**升级预算守恒** `1+19=20=4×5`，`SKILL_MAX_LEVEL=5`/`maxMasteredSkills()=4`，满级技能不进卡池、已选 4 个后不再给新技能、20 级 `evolve` 只放特效；**指数经验曲线** `xpForLevel(lv)=round(5×1.23^(lv-1))` 严格递增（总 1089）；经验球附近合并 value、撞上限淘汰时 `carry` 并入新球保经验守恒；**彻底移除 hitstop**（顿帧整帧 return 会吞 `s.time`、拖住进度条、Boss 永不出），命中反馈改用受击闪白+震屏。详见 `workflow/260202-survivor-game.md`
