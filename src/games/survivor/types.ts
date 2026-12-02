@@ -1,0 +1,154 @@
+// 割草幸存者 · 纯逻辑层类型定义（零 DOM/BOM 依赖，网页与小程序共用）
+// 实体用可变对象原地推进，避免每帧复制几百个实体造成 GC 压力
+
+import type { Rng } from './rng';
+
+/** KeyValue 存储接口：网页传 localStorage 适配器，小程序传 wx 适配器 */
+export interface KeyValueStore {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+}
+
+/** 技能标识 */
+export type SkillId = 'blade' | 'orbit' | 'chain' | 'blast' | 'frost' | 'vamp';
+
+/** 怪物类型 */
+export type EnemyType = 'grunt' | 'runner' | 'tank' | 'boss';
+
+/** 玩家 */
+export interface Player {
+  x: number; y: number;
+  vx: number; vy: number;
+  hp: number; maxHp: number;
+  level: number;
+  xp: number;
+  xpNext: number;
+  radius: number;
+  speed: number;
+  invuln: number; // 受伤后的无敌时间（秒）
+  skills: Record<SkillId, number>; // 各技能等级，0 表示未拥有
+  orbitAngle: number; // 环绕光球的角度
+  cooldowns: Record<string, number>; // 技能冷却计时
+}
+
+/** 怪物 */
+export interface Enemy {
+  id: number;
+  type: EnemyType;
+  x: number; y: number;
+  vx: number; vy: number;
+  knockX: number; knockY: number; // 击退速度，逐帧衰减
+  hp: number; maxHp: number;
+  radius: number;
+  speed: number;
+  damage: number;
+  xp: number;
+  flash: number; // 受击闪白剩余时间，兼作光球命中的独立冷却
+  slow: number; // 冰冻减速剩余时间
+  attackCd: number; // Boss 弹幕冷却
+  phase: number; // Boss 阶段（1 / 2）
+}
+
+/** 子弹：玩家飞刀与 Boss 弹幕共用 */
+export interface Bullet {
+  id: number;
+  x: number; y: number;
+  vx: number; vy: number;
+  radius: number;
+  damage: number;
+  life: number;
+  pierce: number; // 剩余穿透次数
+  skill: SkillId | 'boss';
+  hitIds: number[]; // 已命中的怪物 id，防穿透子弹重复伤害
+}
+
+/** 经验球 */
+export interface Orb {
+  x: number; y: number;
+  vx: number; vy: number; // 掉落时向外弹开的初速度
+  value: number;
+  life: number;
+  age: number; // 存在时长，落地短暂延迟后自动飞向玩家（挂机也能吃到）
+}
+
+/** 粒子：渲染层据此绘制爆炸与火花 */
+export interface Particle {
+  x: number; y: number;
+  vx: number; vy: number;
+  life: number; maxLife: number;
+  size: number;
+  color: string;
+}
+
+/** 飘字 */
+export interface FloatText {
+  x: number; y: number;
+  text: string;
+  life: number; maxLife: number;
+  color: string;
+  size: number;
+}
+
+/** 升级选项 */
+export interface UpgradeOption {
+  skill: SkillId;
+  name: string;
+  icon: string;
+  level: number; // 选择后达到的等级
+  desc: string;
+  color: string;
+}
+
+/** 帧事件：逻辑层产出，渲染层消费，用于播放特效与音效 */
+export type GameEvent =
+  | { type: 'hit'; x: number; y: number; damage: number; color: string }
+  | { type: 'kill'; x: number; y: number; enemyType: EnemyType; color: string }
+  | { type: 'pickup'; x: number; y: number; value: number }
+  | { type: 'levelup'; level: number }
+  | { type: 'shoot'; skill: SkillId }
+  | { type: 'blast'; x: number; y: number; radius: number }
+  | { type: 'chain'; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'hurt'; x: number; y: number; damage: number }
+  | { type: 'bossSpawn'; x: number; y: number }
+  | { type: 'bossHit'; x: number; y: number }
+  | { type: 'victory' }
+  | { type: 'gameOver' }
+  | { type: 'combo'; count: number }
+  | { type: 'evolve'; skill: SkillId };
+
+/** 玩家输入 */
+export interface Input {
+  dx: number; // -1 ~ 1
+  dy: number;
+}
+
+/** 游戏状态（可变对象，逻辑层原地推进） */
+export interface GameState {
+  levelId: number;
+  time: number;
+  player: Player;
+  enemies: Enemy[];
+  bullets: Bullet[];
+  orbs: Orb[];
+  particles: Particle[];
+  texts: FloatText[];
+  events: GameEvent[];
+  rng: Rng;
+  spawnTimer: number;
+  kills: number;
+  killTarget: number;
+  combo: number;
+  comboTimer: number;
+  maxCombo: number;
+  bossSpawned: boolean;
+  bossDead: boolean;
+  victory: boolean;
+  gameOver: boolean;
+  upgrades: UpgradeOption[]; // 非空时游戏暂停，等待玩家选卡
+  pendingLevels: number; // 连升多级时排队等待的升级次数
+  nextId: number;
+  shake: number; // 屏幕震动强度
+  hitstop: number; // 命中顿帧剩余时间
+  worldW: number;
+  worldH: number;
+}

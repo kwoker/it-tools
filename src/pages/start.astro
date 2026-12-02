@@ -181,6 +181,15 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
           <a class="w-sub" href="/toys/connect/" style="display:block">今天能闯到第几关？→</a>
         </div>
       </section>
+      <section class="widget" data-w="survivor">
+        <h3><span>⚔️ 割草幸存者</span><a class="w-act" href="/toys/survivor/" title="打开无限闯关">开玩 →</a></h3>
+        <div class="w-body">
+          <a class="sg-box" href="/toys/survivor/" title="怪从四面八方来，割到满级打 Boss" aria-label="割草幸存者">
+            <span class="sg-caption" id="sv-mini-label" style="font-size:30px">⚔️</span>
+          </a>
+          <a class="w-sub" href="/toys/survivor/" style="display:block">满级 20 打爆 Boss →</a>
+        </div>
+      </section>
       <Muyu />
     </div>
   </div>
@@ -225,6 +234,11 @@ const ENGINES: Record<string, { name: string; url: string; param: string }> = {
             widgets = widgets.slice();
             var fwIndex = widgets.findIndex(function (w) { return w && w.id === 'fireworks'; });
             widgets.splice(fwIndex < 0 ? widgets.length : fwIndex + 1, 0, { id: 'connect', on: true });
+          }
+          if (!widgets.some(function (w) { return w && w.id === 'survivor'; })) {
+            widgets = widgets.slice();
+            var cnIndex = widgets.findIndex(function (w) { return w && w.id === 'connect'; });
+            widgets.splice(cnIndex < 0 ? widgets.length : cnIndex + 1, 0, { id: 'survivor', on: true });
           }
           if (grid) widgets.forEach(function (w, i) {
             if (!w || !w.id) return;
