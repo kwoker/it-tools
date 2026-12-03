@@ -126,7 +126,23 @@
 8. **分数单拿出来放大放左上角** → HUD 移除分数 stat，新增 `#jp-big-score`（40px 白字 + 粉渐变胶囊 + bump 动画，加分瞬间 Q 弹一下）
 9. **小人皮肤更鲜艳** → 全皮肤建模 S 上调（0.45~0.68 → 0.62~0.8），SKIN_COLORS 特效主色同步提鲜（dango/chick/cat/frog/ghost 等）
 
-### TODO（六轮）
+### 七轮（261203 当天）：两个 bug 修复 + 果冻蓝提示 + 飘分改柱子色
+
+用户 5 条反馈与落实：
+1. **PERFECT 提示条** → `.jp-toast` 改果冻质感蓝色煎饼：145deg 蓝渐变 + 内高光 + 软阴影 + 出现 Q 弹（`jp-toast-jelly`，toast() 里 reforce reflow 保证连续 toast 也能重播）
+2. **飘分改柱子色、去影子、不盖头** → `tileColor(t)` 导出（jump-visuals：普通柱走调色板、彩蛋柱取造型主色），floaters 内同色相加深一档（S 0.75 / L 0.42）比柱子明显；makeTexture 去投影；出生高度 1.2 → 4.4（小人世界身高最高 3.6 + sprite 半高 0.8）
+3. **大分数改圆形去「分」字** → `#jp-big-score` 78px 圆形，只展示数字
+4. **彩蛋加分去表情 + 修加 0 分 bug** → 飘分与 toast 的 emoji 全去掉；**加 0 分根因：Q 弹动画挂在 syncHud 上，死亡/重开也调 syncHud 导致没加分也弹**——拆出 `scoreBump()` 只在落地计分时调用
+5. **修跳中中心卡一下 bug** → **根因：floaters.spawn 每次 new canvas + CanvasTexture 同步上传 GPU（texImage2D）+ dispose 旧纹理，恰在 center 落地瞬间执行**——改为按「文本+颜色」缓存纹理（Map），飘分文本集合有限（+N × 12 调色板色），命中复用零上传零 GC
+
+### TODO（七轮）
+
+- [x] PERFECT 提示条果冻蓝煎饼
+- [x] 飘分颜色 = 柱子本色加深一档、去投影、出生高度上调不盖头
+- [x] 大分数改圆形只展示数字
+- [x] 彩蛋加分去表情；修「加 0 分」（scoreBump 与 syncHud 分离）
+- [x] 修「跳中中心卡一下」（飘分纹理缓存，落地零 GPU 上传）
+- [x] 自测与构建全过，已发版（0db1f59）
 
 - [x] 能量收集改柱子周围发射、更明显（粒子源 = 柱顶边缘、目标 = 小人实时位置）
 - [x] 飘分去白底框、颜色跟皮肤主色
