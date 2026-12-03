@@ -381,20 +381,25 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     }
   }
 
-  // ---------- 玩家：跳一跳小黑人（两层结构：外层压缩、内层空翻） ----------
+  // ---------- 玩家：跳一跳小黑人（三层结构：外层位置/压缩、中层腰部空翻轴、内层体件） ----------
+  // 尺寸基准：宽约 2、高约 2.8——最小块（直径 3）刚好容身留一点余量
   const player = new THREE.Group(); // 外层：位置 + 朝向 + 压缩
-  const spinner = new THREE.Group(); // 内层：飞行空翻
+  const spinner = new THREE.Group(); // 中层：绕腰部空翻（轴在重心，不甩脚）
+  spinner.position.y = 1.1; // 空翻轴 = 腰部
   player.add(spinner);
+  const lift = new THREE.Group(); // 内层：把体件抬回原高度
+  lift.position.y = -1.1;
+  spinner.add(lift);
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.5, metalness: 0.08 });
-  const bodyGeo = new THREE.CapsuleGeometry(0.66, 0.72, 8, 24);
+  const bodyGeo = new THREE.CapsuleGeometry(0.62, 0.8, 8, 24);
   bodyGeo.translate(0, 1.02, 0);
   const body = new THREE.Mesh(bodyGeo, bodyMat);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.6, 28, 22), bodyMat);
-  head.position.y = 1.98;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.56, 28, 22), bodyMat);
+  head.position.y = 1.96;
   body.castShadow = true;
   head.castShadow = true;
-  spinner.add(body, head);
-  player.scale.setScalar(0.85);
+  lift.add(body, head);
+  player.scale.setScalar(1.5);
   scene.add(player);
   let playerSquash = 1;
   let playerVel = 0;
@@ -450,7 +455,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     goal = {
       x: a.cx + dx * 0.45, // 构图中心落在两块之间，当前块偏左下、下一块偏右上
       z: a.cz + dz * 0.45,
-      y: Math.min(a.h, b.h) + 2.2,
+      y: Math.min(a.h, b.h) + 1.4,
       yaw: Math.atan2(dx, dz) + Math.PI + Math.PI / 4, // 相机站路径侧后方 45°
     };
   }
@@ -494,7 +499,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     renderer.setSize(w, h, false);
     const aspect = w / h;
     // 竖屏半宽至少 26 世界单位（装下最远两块），横屏半高至少 30（装下跳跃弧线）
-    const halfH = Math.max(30, 26 / aspect);
+    // 镜头推近：竖屏半宽 10 世界单位（主角宽 2 占屏约 20%），横屏保弧线高度
+    const halfH = Math.max(11, 10 / aspect);
     camera.left = -halfH * aspect;
     camera.right = halfH * aspect;
     camera.top = halfH;
@@ -651,8 +657,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.32 : 1;
     playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
     playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
-    const xz = 0.85 * (1 + (1 - playerSquash) * 0.45); // 压扁时横向外扩，体积感守恒
-    player.scale.set(xz, 0.85 * playerSquash, xz);
+    const xz = 1.5 * (1 + (1 - playerSquash) * 0.45); // 压扁时横向外扩，体积感守恒
+    player.scale.set(xz, 1.5 * playerSquash, xz);
     player.position.set(s.px, s.py, s.pz);
     player.rotation.y = Math.atan2(s.dirX, s.dirZ);
 
@@ -661,11 +667,12 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       // 一次完整空翻的周期 = 本次飞行时长（release 时的蓄力决定）
       const T = C.flightBase + C.flightSpan * chargePower(s.chargeTime);
       const prog = Math.min(1, flightT / Math.max(T, 0.01));
+      const ease = prog * prog * (3 - 2 * prog); // smoothstep：起跳/落地前转速慢、空中快
       const speed = Math.hypot(s.vx, s.vz) || 1;
-      // 前滚翻轴 = 速度方向叉乘重力上方向（垂直于运动方向的水平轴）
+      // 前滚翻轴 = 垂直于运动方向的水平轴；spinner 原点已在腰部，绕重心翻
       spinner.quaternion.setFromAxisAngle(
         new THREE.Vector3(s.vz / speed, 0, -s.vx / speed).normalize(),
-        prog * Math.PI * 2,
+        ease * Math.PI * 2,
       );
     } else {
       spinner.quaternion.identity(); // 空翻一整圈落地即归位，无跳变
@@ -689,7 +696,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       ringT = Math.min(1, ringT + dt * 1.8);
       ring.visible = true;
       ring.position.set(s.tiles[s.idx]!.cx, s.tiles[s.idx]!.h + 0.15, s.tiles[s.idx]!.cz);
-      const k = 0.4 + ringT * 3.2;
+      const k = 0.3 + ringT * 2.3;
       ring.scale.set(k, k, 1);
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - ringT);
     } else {

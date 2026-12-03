@@ -54,8 +54,13 @@ for (let seed = 1; seed <= 300; seed++) {
     const dCenter = Math.hypot(tgt.cx - s.px, tgt.cz - s.pz);
     assert(dCenter > logic.jumpLength(0) + 0.5, `seed ${seed} step ${step} 距离过近可白给`);
     assert(dCenter < logic.jumpLength(1) - 0.5, `seed ${seed} step ${step} 距离超出最大跳距`);
-    assert(tgt.r >= 4 && tgt.r <= 9, `seed ${seed} step ${step} 半径越界`);
-    assert(tgt.h >= 2 - 1e-9 && tgt.h <= 8 + 1e-9, `seed ${seed} step ${step} 高度越界`);
+    assert(tgt.r >= 1.5 - 1e-9 && tgt.r <= 2.5 + 1e-9, `seed ${seed} step ${step} 半径越界`);
+    assert(tgt.h >= 1.2 - 1e-9 && tgt.h <= 3.2 + 1e-9, `seed ${seed} step ${step} 高度越界`);
+    // 建模永不接触：相邻块表面空隙必须 > 0（圆柱/方块都不超过判定半径）
+    const cur = s.tiles[s.idx];
+    const centerDist = Math.hypot(tgt.cx - cur.cx, tgt.cz - cur.cz);
+    const surfaceGap = centerDist - cur.r - tgt.r;
+    assert(surfaceGap > 0.05, `seed ${seed} step ${step} 相邻块建模接触（surfaceGap=${surfaceGap}）`);
     // 完美玩法推进 idx，难度随 score 自然上升
     playOneJump(s, aimCenter(s));
     if (s.phase === 'dead') break;
