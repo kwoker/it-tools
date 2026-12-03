@@ -1,0 +1,294 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '人生模拟器 · 一年一年重活一次 | 码得清玩具箱';
+const description = '人生模拟游戏：六种出身开局，一年一年过人生百态——求学、择业、恋爱、买房、创业、投资，牛市熊市轮转，健康才是本钱。不同选择通向不同人生结局，结算附人生评分、成就与大事记回忆长卷。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 人生模拟器</nav>
+    <h1>🌱 人生模拟器</h1>
+    <p class="sub">
+      六种开局，一年一年重活一次。求学、择业、恋爱、买房、创业、炒股——
+      <b>每个选择都在悄悄改写结局</b>。全部本地运行，你的人生不上传。
+    </p>
+  </section>
+
+  <!-- 开局：出身选择 -->
+  <div class="calc-panel" id="origin-panel">
+    <h2 class="panel-title">选择你的出身</h2>
+    <div class="origin-grid" id="origin-grid"></div>
+    <div style="margin-top:16px">
+      <button class="btn" id="start-btn" disabled>🌱 出生</button>
+      <button class="btn ghost" id="continue-btn" hidden>▶ 继续上次人生</button>
+    </div>
+    <p class="toy-note" id="ending-note"></p>
+  </div>
+
+  <!-- 游戏主界面 -->
+  <div id="game" hidden>
+    <div class="hud">
+      <div class="hud-age">🎯 <span id="hud-age">0</span> 岁</div>
+      <div class="hud-bars">
+        <div class="bar-item"><span>❤️ 健康</span><div class="bar"><i id="bar-health"></i></div></div>
+        <div class="bar-item"><span>🧠 智力</span><div class="bar"><i id="bar-smart"></i></div></div>
+        <div class="bar-item"><span>✨ 魅力</span><div class="bar"><i id="bar-charm"></i></div></div>
+        <div class="bar-item"><span>😊 快乐</span><div class="bar"><i id="bar-happy"></i></div></div>
+      </div>
+      <div class="hud-money">
+        <div>💰 现金 <b id="hud-money">0</b> 万</div>
+        <div>🏦 总资产 <b id="hud-assets">0</b> 万</div>
+        <div id="hud-market"></div>
+      </div>
+    </div>
+
+    <div class="event-card" id="event-card">
+      <p class="event-age" id="event-age"></p>
+      <p class="event-text" id="event-text"></p>
+      <div class="event-choices" id="event-choices"></div>
+      <div class="event-result" id="event-result" hidden></div>
+    </div>
+
+    <div class="chronicle" id="chronicle-panel">
+      <h3>📜 大事记</h3>
+      <ul id="chronicle-list"></ul>
+    </div>
+  </div>
+
+  <!-- 结算屏 -->
+  <div class="settle" id="settle" hidden>
+    <div class="settle-icon" id="settle-icon"></div>
+    <h2 id="settle-title"></h2>
+    <p class="settle-text" id="settle-text"></p>
+    <div class="settle-stats">
+      <div>终年 <b id="settle-age"></b> 岁</div>
+      <div>人生评分 <b id="settle-score"></b></div>
+      <div>总资产 <b id="settle-assets"></b> 万</div>
+    </div>
+    <div class="settle-achievements" id="settle-achievements"></div>
+    <h3>📜 人生回忆</h3>
+    <ul class="settle-chronicle" id="settle-chronicle"></ul>
+    <div style="margin-top:16px">
+      <button class="btn" id="again-btn">🔄 再活一次</button>
+    </div>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>玩法说明</h2>
+    <ul>
+      <li>每年抽取 1 个事件做选择，属性与资产随之变动；高考、毕业、婚姻、退休等人生节点必定出现。</li>
+      <li>股市走牛熊周期，房价缓涨，存款有利息；创业有利润也有破产风险——风险自负，玄学不管回本。</li>
+      <li>健康随岁月流逝自然衰减，健康归零或命终究局；活满 100 岁解锁隐藏结局。</li>
+      <li>结局由资产、属性、人生轨迹综合判定，共 11 种，图鉴随游玩逐步点亮。</li>
+      <li>人生建议认真过，游戏建议随便玩。</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .panel-title { margin: 0 0 12px; font-size: 16px; }
+  .origin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  #game, #settle { margin-top: 20px; }
+  .hud { display: grid; gap: 8px; border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 14px 16px; background: var(--card, rgba(127,127,127,.05)); }
+  .hud-age { font-size: 18px; font-weight: 800; }
+  .hud-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: 13px; }
+  .bar-item { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; }
+  .bar { height: 10px; border-radius: 999px; background: rgba(127,127,127,.18); overflow: hidden; }
+  .hud-money { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; opacity: .9; }
+  .event-card { margin-top: 14px; border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 18px; }
+  .chronicle { margin-top: 14px; border: 1px dashed var(--line, #ddd); border-radius: 14px; padding: 14px 18px; }
+  .chronicle h3 { margin: 0 0 8px; font-size: 14px; }
+  .settle { border: 1px solid var(--line, #ddd); border-radius: 16px; padding: 24px; text-align: center; }
+  .settle h2 { margin: 6px 0 4px; font-size: 24px; }
+  .settle-text { opacity: .85; max-width: 560px; margin: 0 auto; line-height: 1.8; }
+  .settle-stats { display: flex; justify-content: center; gap: 24px; margin: 14px 0; font-size: 14px; opacity: .9; }
+  .settle h3 { font-size: 15px; margin: 14px 0 8px; }
+  @media (max-width: 720px) { .origin-grid { grid-template-columns: 1fr; } .hud-bars { grid-template-columns: 1fr; } }
+</style>
+
+<style>
+  /* 以下节点由 JS 动态插入，Astro scoped 选择器不匹配，必须 :global() */
+  :global(.origin-card) { border: 1px solid var(--line, #ddd); border-radius: 12px; padding: 12px; cursor: pointer; transition: all .15s; text-align: left; }
+  :global(.origin-card:hover) { border-color: var(--accent, #888); }
+  :global(.origin-card.is-active) { border-color: var(--accent, #888); background: var(--accent, rgba(127,127,127,.1)); box-shadow: inset 0 0 0 1px var(--accent, #888); }
+  :global(.origin-card h4) { margin: 0 0 4px; font-size: 15px; }
+  :global(.origin-card p) { margin: 0; font-size: 12px; opacity: .75; line-height: 1.6; }
+  :global(.origin-card .talent) { margin-top: 6px; font-size: 12px; color: var(--accent, #888); }
+  :global(.event-age) { font-size: 12px; opacity: .6; margin: 0; }
+  :global(.event-text) { font-size: 16px; line-height: 1.8; margin: 6px 0 14px; }
+  :global(.event-choices) { display: grid; gap: 8px; }
+  :global(.choice-btn) { text-align: left; border: 1px solid var(--line, #ddd); background: transparent; color: inherit; border-radius: 10px; padding: 10px 14px; font-size: 14px; cursor: pointer; transition: all .15s; }
+  :global(.choice-btn:hover) { border-color: var(--accent, #888); transform: translateX(2px); }
+  :global(.event-result) { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--accent, #888); background: var(--card, rgba(127,127,127,.08)); border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.7; animation: result-in .3s ease; }
+  @keyframes result-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  :global(#chronicle-list) { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.9; display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+  :global(#chronicle-list li b) { font-weight: 700; margin-right: 6px; }
+  :global(.settle-achievements) { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+  :global(.ach-badge) { border: 1px solid var(--accent, #888); color: var(--accent, #888); border-radius: 999px; padding: 3px 12px; font-size: 13px; }
+  :global(.settle-chronicle) { text-align: left; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; max-height: 260px; overflow-y: auto; }
+  :global(#hud-market) { font-size: 12px; opacity: .65; }
+</style>
+
+<script>
+  import { ORIGINS, ENDINGS } from '../../games/life/config';
+  import { achievements, availableChoices, choose, lifeScore, startLife, totalAssets } from '../../games/life/engine';
+  import { loadProgress, recordEnding, saveProgress } from '../../games/life/progress';
+  import type { LifeState } from '../../games/life/types';
+
+  const REGIME_LABEL: Record<string, string> = { bull: '📈 牛市', bear: '📉 熊市', sideways: '➡️ 震荡' };
+
+  const originGrid = document.getElementById('origin-grid') as HTMLElement;
+  const startBtn = document.getElementById('start-btn') as HTMLButtonElement;
+  const continueBtn = document.getElementById('continue-btn') as HTMLButtonElement;
+  const endingNote = document.getElementById('ending-note') as HTMLElement;
+  const gameEl = document.getElementById('game') as HTMLElement;
+  const settleEl = document.getElementById('settle') as HTMLElement;
+
+  const progress = loadProgress(localStorage);
+  if (progress.endings.length) {
+    const seen = ENDINGS.filter((e) => progress.endings.includes(e.id));
+    endingNote.textContent = `🏆 已解锁结局图鉴 ${seen.length}/${ENDINGS.length}：${seen.map((e) => e.icon + e.title).join('、')}`;
+  }
+  if (progress.last) {
+    try {
+      const last = JSON.parse(progress.last) as LifeState;
+      if (!last.ended && last.pending && last.alive) {
+        continueBtn.hidden = false;
+        continueBtn.addEventListener('click', () => enterGame(last));
+      }
+    } catch { /* 存档损坏忽略 */ }
+  }
+
+  // 出身选择
+  let selectedOrigin = '';
+  ORIGINS.forEach((o) => {
+    const card = document.createElement('button');
+    card.className = 'origin-card';
+    card.innerHTML = `<h4>${o.label}</h4><p>${o.desc}</p><div class="talent">天赋：${o.talent}</div>`;
+    card.addEventListener('click', () => {
+      selectedOrigin = o.id;
+      startBtn.disabled = false;
+      originGrid.querySelectorAll('.origin-card').forEach((c) => c.classList.toggle('is-active', c === card));
+    });
+    originGrid.appendChild(card);
+  });
+
+  startBtn.addEventListener('click', () => {
+    if (!selectedOrigin) return;
+    enterGame(startLife(selectedOrigin));
+  });
+
+  function enterGame(state: LifeState) {
+    document.getElementById('origin-panel')!.hidden = true;
+    settleEl.hidden = true;
+    gameEl.hidden = false;
+    render(state);
+  }
+
+  function fmtMoney(n: number): string {
+    return n >= 10000 ? `${(n / 10000).toFixed(1)} 亿` : `${Math.round(n).toLocaleString()}`;
+  }
+
+  function setBar(id: string, v: number): void {
+    (document.getElementById(id) as HTMLElement).style.width = `${Math.max(0, Math.min(100, v))}%`;
+  }
+
+  function render(state: LifeState) {
+    if (state.ended) {
+      showSettle(state);
+      return;
+    }
+    // 属性 HUD
+    (document.getElementById('hud-age') as HTMLElement).textContent = String(state.age);
+    setBar('bar-health', state.health);
+    setBar('bar-smart', state.smart);
+    setBar('bar-charm', state.charm);
+    setBar('bar-happy', state.happy);
+    (document.getElementById('hud-money') as HTMLElement).textContent = fmtMoney(state.money);
+    (document.getElementById('hud-assets') as HTMLElement).textContent = fmtMoney(totalAssets(state));
+    (document.getElementById('hud-market') as HTMLElement).textContent =
+      `股市 ${state.market.index} 点（${REGIME_LABEL[state.market.regime]}）· 房价 ${Math.round(state.market.housePrice)} 万/套`;
+
+    // 事件卡
+    const ev = state.pending!;
+    (document.getElementById('event-age') as HTMLElement).textContent = `${state.age} 岁 · ${ev.id.startsWith('ms-') ? '人生节点' : '平常一年'}`;
+    (document.getElementById('event-text') as HTMLElement).textContent = ev.text;
+    const choicesEl = document.getElementById('event-choices') as HTMLElement;
+    choicesEl.textContent = '';
+    const resultEl = document.getElementById('event-result') as HTMLElement;
+    resultEl.hidden = true;
+
+    availableChoices(state).forEach(({ index, choice }) => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.textContent = choice.text;
+      btn.addEventListener('click', () => {
+        const result = choose(state, index);
+        resultEl.textContent = result;
+        resultEl.hidden = false;
+        choicesEl.textContent = '';
+        // 反馈展示后推进到下一事件
+        setTimeout(() => render(state), 900);
+        persist(state);
+      });
+      choicesEl.appendChild(btn);
+    });
+
+    // 大事记
+    const list = document.getElementById('chronicle-list') as HTMLElement;
+    list.textContent = '';
+    for (const c of state.chronicle) {
+      const li = document.createElement('li');
+      li.innerHTML = `<b>${c.age} 岁</b>${c.text}`;
+      list.appendChild(li);
+    }
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function showSettle(state: LifeState) {
+    gameEl.hidden = true;
+    settleEl.hidden = false;
+    const ending = ENDINGS.find((e) => e.id === state.endingId) ?? ENDINGS[ENDINGS.length - 1]!;
+    (document.getElementById('settle-icon') as HTMLElement).textContent = ending.icon;
+    (document.getElementById('settle-title') as HTMLElement).textContent = `结局：${ending.title}`;
+    (document.getElementById('settle-text') as HTMLElement).textContent = ending.text;
+    (document.getElementById('settle-age') as HTMLElement).textContent = String(state.age);
+    (document.getElementById('settle-score') as HTMLElement).textContent = String(lifeScore(state));
+    (document.getElementById('settle-assets') as HTMLElement).textContent = fmtMoney(totalAssets(state));
+    const achEl = document.getElementById('settle-achievements') as HTMLElement;
+    achEl.textContent = '';
+    for (const a of achievements(state)) {
+      const b = document.createElement('span');
+      b.className = 'ach-badge';
+      b.textContent = `🏅 ${a}`;
+      achEl.appendChild(b);
+    }
+    if (!achievements(state).length) achEl.innerHTML = '<span class="ach-badge">努力过，但奖杯在路上</span>';
+    const cl = document.getElementById('settle-chronicle') as HTMLElement;
+    cl.textContent = '';
+    for (const c of state.chronicle) {
+      const li = document.createElement('li');
+      li.innerHTML = `<b>${c.age} 岁</b>${c.text}`;
+      cl.appendChild(li);
+    }
+    // 更新结局图鉴（覆盖写入即清掉"继续上次人生"的续玩存档）
+    saveProgress(localStorage, recordEnding({ endings: progress.endings }, state.endingId!));
+    // 重开面板
+    document.getElementById('origin-panel')!.hidden = false;
+    document.getElementById('origin-panel')!.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function persist(state: LifeState) {
+    if (!state.ended) {
+      saveProgress(localStorage, { ...progress, last: JSON.stringify(state) });
+    }
+  }
+
+  document.getElementById('again-btn')!.addEventListener('click', () => {
+    settleEl.hidden = true;
+    document.getElementById('origin-panel')!.hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
