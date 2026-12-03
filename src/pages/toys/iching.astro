@@ -63,6 +63,16 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
 
   <div class="result" id="result" hidden>
     <div class="result-head" id="result-head"></div>
+    <div class="ask-card" id="ask-card" hidden>
+      <div class="ask-tag">✍️ 问事断<span class="ask-topic" id="ask-topic"></span></div>
+      <p class="ask-q" id="ask-q"></p>
+      <div class="ask-verdict">
+        <span class="ask-verdict-label">结论</span>
+        <span class="ask-verdict-text" id="ask-verdict"></span>
+      </div>
+      <ul class="ask-reasons" id="ask-reasons"></ul>
+      <p class="ask-advice" id="ask-advice"></p>
+    </div>
     <div class="gua-grid">
       <div class="gua-card" id="ben-card">
         <h3></h3>
@@ -101,6 +111,7 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
       <li><b>金钱课</b>：三枚铜钱六掷，背面记 3 字面记 2，和为 6/7/8/9 定老少，概率 1/8 : 3/8 : 3/8 : 1/8。</li>
       <li><b>罗盘转动</b>：梅花易数报数法口径——八卦盘两转定上下卦（先天八卦数：乾1兑2离3震4巽5坎6艮7坤），六爻盘一转定动爻；动爻阴阳互变得之卦，占断走同一套七条规则。</li>
       <li><b>变爻占断</b>：按朱熹《易学启蒙》七条——无变占本卦卦辞；一变占本卦变爻；二变以上变爻为主；三变本卦之卦贞悔并占；四变占之卦二不变爻以下爻为主；五变占之卦不变爻；六变乾坤用用九用六、余卦占之卦卦辞。</li>
+      <li><b>问事断</b>：识别所问类型（考试、事业、感情、财运、健康、出行、寻物、是非、抉择），按「本卦卦运五成 + 之卦走向两成 + 所占卦爻辞吉凶用词三成」加权给结论，并逐条列出卦象依据；多爻齐动会额外提示变数。</li>
       <li><b>卦爻辞</b>：六十四卦卦辞、三百八十四爻辞及用九用六以通行本录入，白话为简释仅供参考。</li>
       <li>占卜仅供娱乐自省，人生决策请靠分析与行动，别把卦辞当指南针。</li>
     </ul>
@@ -110,8 +121,27 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
 <style>
   .casting { margin-top: 18px; border-top: 1px dashed var(--line, #ddd); padding-top: 14px; }
   .cast-status { font-size: 13px; opacity: 0.7; margin: 0 0 10px; }
-  .result { margin-top: 24px; }
+  .result { margin-top: 24px; scroll-margin-top: 80px; }
+  .compass { scroll-margin-top: 80px; }
   .result-head { font-size: 20px; font-weight: 800; padding: 12px 16px; border-left: 4px solid var(--accent, #888); background: var(--card, rgba(127,127,127,.08)); border-radius: 0 12px 12px 0; }
+  /* 问事断卡片：结论直接回答用户所问 */
+  .ask-card {
+    margin-top: 14px; padding: 16px 18px; border-radius: 14px;
+    border: 1px solid rgba(207, 122, 60, .45); background: rgba(207, 122, 60, .06);
+  }
+  .ask-tag { font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #cf7a3c; }
+  .ask-topic { margin-left: 8px; font-weight: 400; font-size: 12px; opacity: .75; }
+  .ask-q { margin: 8px 0 0; font-size: 13.5px; opacity: .8; line-height: 1.6; }
+  .ask-verdict { margin-top: 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .ask-verdict-label { font-size: 13px; opacity: .7; }
+  .ask-verdict-text { font-size: 18px; font-weight: 800; }
+  .ask-verdict-text.is-great, .ask-verdict-text.is-good { color: #2ea043; }
+  .ask-verdict-text.is-even { color: #c98a1e; }
+  .ask-verdict-text.is-bad, .ask-verdict-text.is-worst { color: #cf3c3c; }
+  .ask-reasons { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.75; }
+  .ask-reasons li::marker { color: #cf7a3c; }
+  .ask-caution { opacity: .8; }
+  .ask-advice { margin: 10px 0 0; font-size: 13.5px; line-height: 1.75; padding-top: 8px; border-top: 1px dashed rgba(207, 122, 60, .35); }
   .gua-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 16px; }
   .gua-card { border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 16px; }
   .gua-card h3 { margin: 0 0 10px; font-size: 16px; }
@@ -199,6 +229,7 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
 <script>
   import { cast, compassCast } from '../../games/iching/yarrow';
   import { judge, lineLabel } from '../../games/iching/judge';
+  import { readQuestion } from '../../games/iching/question';
   import type { CastResult, Hexagram } from '../../games/iching/types';
 
   const questionEl = document.getElementById('question') as HTMLInputElement;
@@ -408,6 +439,36 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
 
   const YAO_POS = ['一', '二', '三', '四', '五', '六'];
 
+  /** 问事断：按用户所问生成针对性结论与卦象分析；未填问题则隐藏该卡片 */
+  function renderAsk(castResult: CastResult, j: ReturnType<typeof judge>) {
+    const ask = readQuestion(questionEl.value, castResult, j);
+    const card = document.getElementById('ask-card') as HTMLElement;
+    if (!ask) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    (document.getElementById('ask-topic') as HTMLElement).textContent = `识别为「${ask.topicLabel}」类问事`;
+    (document.getElementById('ask-q') as HTMLElement).textContent = `你所问：${ask.question}`;
+    const verdictEl = document.getElementById('ask-verdict') as HTMLElement;
+    verdictEl.textContent = `${ask.verdict}（卦象倾向：${ask.levelLabel}）`;
+    verdictEl.className = `ask-verdict-text is-${ask.level}`;
+    const ul = document.getElementById('ask-reasons') as HTMLElement;
+    ul.textContent = '';
+    for (const r of ask.reasons) {
+      const li = document.createElement('li');
+      li.textContent = r;
+      ul.appendChild(li);
+    }
+    if (ask.caution) {
+      const li = document.createElement('li');
+      li.className = 'ask-caution';
+      li.textContent = ask.caution;
+      ul.appendChild(li);
+    }
+    (document.getElementById('ask-advice') as HTMLElement).textContent = `建议：${ask.advice}`;
+  }
+
   async function divineNow() {
     goBtn.disabled = true;
     resultEl.hidden = true;
@@ -466,6 +527,7 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
       const j = judge(castResult);
       const q = questionEl.value.trim();
       headEl.textContent = `${q ? `问「${q}」——` : ''}${castResult.benGua.name}之${castResult.changingIdx.length ? castResult.zhiGua.name : castResult.benGua.name}卦 · ${j.rule}`;
+      renderAsk(castResult, j);
 
       fillGuaCard('#ben-card', castResult.benGua);
       fillSymbol(document.querySelector('#ben-card .gua-symbol') as HTMLElement, castResult.benGua, castResult, true);

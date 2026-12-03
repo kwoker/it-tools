@@ -15,6 +15,7 @@ const Y = await bundle('src/games/iching/yarrow.ts', 'yarrow.mjs');
 const H = await bundle('src/games/iching/hexagrams.ts', 'hexagrams.mjs');
 const J = await bundle('src/games/iching/judge.ts', 'judge.mjs');
 const P = await bundle('src/games/iching/plain.ts', 'plain.mjs');
+const Q = await bundle('src/games/iching/question.ts', 'question.mjs');
 
 let failed = 0;
 function assert(cond, msg) {
@@ -198,6 +199,74 @@ assertPlain(J.judge(c), c.zhiGua.no, -1, '非乾坤六变白话');
 const jc2 = J.judge(Y.compassCast(1, 1, 1));
 assert(jc2.mainPlain.length >= 6 && jc2.mainLabel.includes('初九'), '罗盘 1/1/1 占断白话应取乾初九');
 
+// 问事断：按所问出结论（分类识别 + 卦象推导 + 结论差异化）
+console.log('▶ 问事断');
+assert(Q.classifyQuestion('明天就要去考车本了，不知道能不能过').key === 'exam', '考驾照应识别为考试');
+assert(Q.classifyQuestion('这次跳槽该不该去').key === 'career', '跳槽应识别为事业');
+assert(Q.classifyQuestion('他喜欢我吗').key === 'love', '感情问题应识别为感情');
+assert(Q.classifyQuestion('这笔投资能不能回本').key === 'wealth', '投资应识别为财运');
+assert(Q.classifyQuestion('这个官司能赢吗').key === 'lawsuit', '官司应识别为是非官司');
+assert(Q.classifyQuestion('丢的钥匙还能找到吗').key === 'lost', '寻物应识别为寻物');
+assert(Q.classifyQuestion('明天出差顺利吗').key === 'travel', '出差应识别为出行');
+assert(Q.classifyQuestion('').key === 'general', '空问题应回退为通用');
+assert(
+  Q.readQuestion('', makeCast([7, 7, 7, 7, 7, 7]), J.judge(makeCast([7, 7, 7, 7, 7, 7]))) === null,
+  '空问题不应出问事断',
+);
 
+// 卦爻辞用词计分：正向、负向、复合词
+assert(Q.textScore('元亨利贞') > 0, '元亨利贞应为正分');
+assert(Q.textScore('终凶') < 0, '终凶应为负分');
+assert(Q.textScore('无咎') > 0, '无咎应为正分');
+assert(Q.textScore('悔亡') > 0, '悔亡应为正分（不可误判为悔）');
+
+// 乾（卦辞元亨利贞，无变）问考试 → 偏吉以上且直接回答能过
+{
+  const cq = makeCast([7, 7, 7, 7, 7, 7]);
+  const r = Q.readQuestion('明天就要去考车本了，不知道能不能过', cq, J.judge(cq));
+  assert(r.topic === 'exam' && r.topicLabel === '考试', '乾卦问考试类型识别错');
+  assert(r.level === 'great' || r.level === 'good', `乾卦问考试应偏吉以上，实得 ${r.level}`);
+  assert(r.verdict.includes('能过'), '乾卦问考试结论应明确能过');
+  assert(r.reasons.length >= 2 && r.reasons.every((s) => s.length > 10), '卦象分析条目缺失');
+  assert(r.reasons[0].includes('乾'), '分析首条应落到本卦');
+  assert(r.advice.length >= 8, '建议缺失');
+}
+// 否（天地否，卦辞不利）问考试 → 偏凶以下
+{
+  const cq = makeCast([8, 8, 8, 7, 7, 7]);
+  assert(cq.benGua.name === '否', '构造卦应是否');
+  const r = Q.readQuestion('这次考试能过吗', cq, J.judge(cq));
+  assert(r.level === 'bad' || r.level === 'worst', `否卦问考试应偏凶以下，实得 ${r.level}`);
+  assert(r.verdict.includes('难') || r.verdict.includes('不'), '否卦问考试结论应偏向难过');
+}
+// 困（泽水困：上兑下坎）问事业 → 偏凶
+{
+  const cq = makeCast([8, 7, 8, 7, 7, 8]);
+  assert(cq.benGua.name === '困', '构造卦应为困');
+  const r = Q.readQuestion('这次跳槽能成吗', cq, J.judge(cq));
+  assert(r.level === 'bad' || r.level === 'worst', `困卦问事业应偏凶以下，实得 ${r.level}`);
+}
+// 同一卦不同问题 → 结论措辞必须不同
+{
+  const cq = makeCast([7, 7, 7, 7, 7, 7]);
+  const jj = J.judge(cq);
+  const exam = Q.readQuestion('考试能过吗', cq, jj);
+  const love = Q.readQuestion('他会喜欢我吗', cq, jj);
+  const wealth = Q.readQuestion('这钱能赚吗', cq, jj);
+  assert(exam.verdict !== love.verdict && love.verdict !== wealth.verdict, '不同问事结论相同');
+  assert(exam.advice !== love.advice, '不同问事建议相同');
+  assert(exam.reasons[0] === love.reasons[0], '同一卦的卦象分析本应一致');
+}
+// 有动爻时应给出走向分析；多爻齐动应提示变数
+{
+  const cq = makeCast([9, 7, 8, 8, 7, 7]);
+  const r = Q.readQuestion('这次能成吗', cq, J.judge(cq));
+  assert(r.reasons.some((s) => s.includes('走向')), '有动爻时应给之卦走向分析');
+  const cq3 = makeCast([9, 7, 7, 9, 7, 9]);
+  const r3 = Q.readQuestion('这次能成吗', cq3, J.judge(cq3));
+  assert(Boolean(r3.caution), '三爻变应提示变数大');
+}
+
+rmSync(dir, { recursive: true, force: true });
 if (failed) { console.error(`\n✗ ${failed} 项失败`); process.exit(1); }
 console.log('\n✓ 全部通过');
