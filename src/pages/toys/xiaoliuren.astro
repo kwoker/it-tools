@@ -1,0 +1,302 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '小六壬占卜 · 掐指一算 | 码得清玩具箱';
+const description = '小六壬线上占卜：农历月日时掐指推演大安、留连、速喜、赤口、小吉、空亡六宫，传统月日时三步起卦与民间报数法双模式，分宫断语按事业姻缘财运等求测分类，规则严格复刻通行口径。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 小六壬占卜</nav>
+    <h1>📿 小六壬占卜</h1>
+    <p class="sub">
+      诸葛亮行军问路的掌中诀：大安、留连、速喜、赤口、小吉、空亡。农历月日时掐指三步起卦，
+      算法严格按通行口径复刻——<b>月宫看起因，日宫看过程，时宫看结果</b>。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field">
+        <label for="mode">起卦方式</label>
+        <select id="mode">
+          <option value="now">今天此时 · 现场起卦</option>
+          <option value="solar">自选公历日期时辰</option>
+          <option value="numbers">报数法 · 心里想三个数</option>
+        </select>
+      </div>
+      <div class="field" id="solar-row" hidden>
+        <label for="solar">公历日期时间</label>
+        <input type="datetime-local" id="solar" />
+      </div>
+      <div class="field" id="numbers-row" hidden>
+        <label>三个数字（1~999）</label>
+        <div class="num-row">
+          <input type="number" id="num-a" min="1" max="999" value="3" />
+          <input type="number" id="num-b" min="1" max="999" value="7" />
+          <input type="number" id="num-c" min="1" max="999" value="15" />
+        </div>
+      </div>
+    </div>
+
+    <div class="topic-row">
+      <span class="topic-label">所问何事（可选）：</span>
+      <button class="topic-pill is-active" data-topic="">随便问问</button>
+      <button class="topic-pill" data-topic="career">📈 事业</button>
+      <button class="topic-pill" data-topic="wealth">💰 财运</button>
+      <button class="topic-pill" data-topic="love">💞 姻缘</button>
+      <button class="topic-pill" data-topic="lost">🔍 寻物</button>
+      <button class="topic-pill" data-topic="travel">🧭 出行</button>
+      <button class="topic-pill" data-topic="health">🌿 健康</button>
+      <button class="topic-pill" data-topic="study">📖 学业</button>
+      <button class="topic-pill" data-topic="lawsuit">⚖️ 是非</button>
+    </div>
+
+    <div style="margin-top:16px">
+      <button class="btn" id="go">🙏 掐指一算</button>
+    </div>
+
+    <div class="hand" id="hand" hidden>
+      <div class="hand-step" id="step-month">
+        <span class="hand-step-name">月宫 · 起因</span>
+        <span class="hand-step-path">—</span>
+      </div>
+      <div class="hand-step" id="step-day">
+        <span class="hand-step-name">日宫 · 过程</span>
+        <span class="hand-step-path">—</span>
+      </div>
+      <div class="hand-step" id="step-hour">
+        <span class="hand-step-name">时宫 · 结果</span>
+        <span class="hand-step-path">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="result" id="result" hidden>
+    <div class="verdict" id="verdict"></div>
+    <div class="palace-grid">
+      <div class="palace-card" id="palace-0">
+        <div class="palace-role">月宫 · 起因</div>
+        <div class="palace-name"></div>
+        <div class="palace-luck"></div>
+        <p class="palace-reading"></p>
+        <p class="palace-meta"></p>
+      </div>
+      <div class="palace-card" id="palace-1">
+        <div class="palace-role">日宫 · 过程</div>
+        <div class="palace-name"></div>
+        <div class="palace-luck"></div>
+        <p class="palace-reading"></p>
+        <p class="palace-meta"></p>
+      </div>
+      <div class="palace-card" id="palace-2">
+        <div class="palace-role">时宫 · 结果</div>
+        <div class="palace-name"></div>
+        <div class="palace-luck"></div>
+        <p class="palace-reading"></p>
+        <p class="palace-meta"></p>
+      </div>
+    </div>
+    <div class="summary">
+      <h3>综合断</h3>
+      <ul id="summary-list"></ul>
+    </div>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>算法口径与流派约定</h2>
+    <ul>
+      <li><b>起卦</b>：正月从大安起数月份，月宫起初一数日子，日宫起子数时辰，计数含起点；报数法从大安起顺数三个数。</li>
+      <li><b>六宫顺序</b>：大安 → 留连 → 速喜 → 赤口 → 小吉 → 空亡，循环顺数。</li>
+      <li><b>农历换算</b>：采用 lunar-typescript 历法库，闰月按当月论，时辰 23-1 点为子时、日期不因晚子时换日。</li>
+      <li><b>断语</b>：释义与分宫断语取通行本口径，应期、方位等细节各流派略有出入，仅供参考。</li>
+      <li>玄学仅供娱乐解压，人生大事请相信科学、相信自己的判断。</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .topic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .topic-label { font-size: 13px; opacity: 0.75; }
+  .topic-pill {
+    border: 1px solid var(--line, #ddd); background: transparent; color: inherit;
+    border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; transition: all .15s;
+  }
+  .topic-pill:hover { border-color: var(--accent, #888); }
+  .topic-pill.is-active { background: var(--accent, #333); color: #fff; border-color: var(--accent, #333); }
+  .num-row { display: flex; gap: 8px; }
+  .num-row input { width: 88px; }
+  .hand { margin-top: 18px; display: grid; gap: 8px; }
+  .hand-step {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; border: 1px dashed var(--line, #ddd); border-radius: 10px; font-size: 14px;
+  }
+  .hand-step.is-done { border-style: solid; border-color: var(--accent, #888); }
+  .hand-step-name { opacity: 0.75; }
+  .hand-step-path { font-weight: 600; }
+  .hand-step-path .pulse { animation: pulse .5s ease; display: inline-block; }
+  @keyframes pulse { 0% { transform: scale(1.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .result { margin-top: 24px; }
+  .verdict {
+    font-size: 18px; font-weight: 700; padding: 14px 18px;
+    border-left: 4px solid var(--accent, #888); background: var(--card, rgba(127,127,127,.08));
+    border-radius: 0 12px 12px 0;
+  }
+  .palace-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+  .palace-card {
+    border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 16px;
+    display: flex; flex-direction: column; gap: 6px; animation: rise .4s ease both;
+  }
+  .palace-card:nth-child(2) { animation-delay: .08s; }
+  .palace-card:nth-child(3) { animation-delay: .16s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .palace-role { font-size: 12px; opacity: 0.6; }
+  .palace-name { font-size: 24px; font-weight: 800; letter-spacing: 2px; }
+  .palace-luck {
+    align-self: flex-start; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px;
+  }
+  .palace-luck.luck-ji { background: rgba(46, 160, 67, .15); color: #2ea043; }
+  .palace-luck.luck-xiong { background: rgba(207, 60, 60, .15); color: #cf3c3c; }
+  .palace-reading { font-size: 14px; line-height: 1.7; margin: 4px 0 0; }
+  .palace-meta { font-size: 12px; opacity: 0.6; margin: 0; }
+  .summary { margin-top: 20px; border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 18px; }
+  .summary h3 { margin: 0 0 10px; font-size: 15px; }
+  .summary ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.7; }
+  @media (max-width: 720px) { .palace-grid { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  import { divine, judge } from '../../games/xiaoliuren/engine';
+  import { solarToLunar } from '../../games/xiaoliuren/lunar';
+  import { PALACES } from '../../games/xiaoliuren/config';
+  import type { DivineInput, TopicKey } from '../../games/xiaoliuren/types';
+
+  const modeEl = document.getElementById('mode') as HTMLSelectElement;
+  const solarRow = document.getElementById('solar-row') as HTMLElement;
+  const solarEl = document.getElementById('solar') as HTMLInputElement;
+  const numbersRow = document.getElementById('numbers-row') as HTMLElement;
+  const numEls = ['num-a', 'num-b', 'num-c'].map((id) => document.getElementById(id) as HTMLInputElement);
+  const goBtn = document.getElementById('go') as HTMLButtonElement;
+  const handEl = document.getElementById('hand') as HTMLElement;
+  const resultEl = document.getElementById('result') as HTMLElement;
+  const verdictEl = document.getElementById('verdict') as HTMLElement;
+  const summaryEl = document.getElementById('summary-list') as HTMLElement;
+  const topicPills = Array.from(document.querySelectorAll('.topic-pill')) as HTMLButtonElement[];
+
+  let topic: TopicKey | '' = '';
+
+  // 起卦方式切换
+  function syncMode() {
+    solarRow.hidden = modeEl.value !== 'solar';
+    numbersRow.hidden = modeEl.value !== 'numbers';
+  }
+  modeEl.addEventListener('change', syncMode);
+  syncMode();
+  if (!solarEl.value) {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    solarEl.value = now.toISOString().slice(0, 16);
+  }
+
+  // 求测分类
+  topicPills.forEach((pill) =>
+    pill.addEventListener('click', () => {
+      topic = pill.dataset.topic ?? '';
+      topicPills.forEach((p) => p.classList.toggle('is-active', p === pill));
+    }),
+  );
+
+  /** 数宫路径文案：起「大安」数 15 步 → 速喜 */
+  function pathText(startIdx: number, count: number, finalIdx: number): string {
+    const start = PALACES[startIdx].name;
+    const final = PALACES[finalIdx].name;
+    return count === 1 ? `起「${start}」数 1 步即「${final}」` : `起「${start}」数 ${count} 步 → 「${final}」`;
+  }
+
+  function showStep(id: string, text: string): Promise<void> {
+    const step = document.getElementById(id)!;
+    const path = step.querySelector('.hand-step-path')!;
+    return new Promise((resolve) => {
+      step.classList.remove('is-done');
+      path.textContent = '…';
+      setTimeout(() => {
+        path.innerHTML = `<span class="pulse">${text}</span>`;
+        step.classList.add('is-done');
+        resolve();
+      }, 420);
+    });
+  }
+
+  async function divineNow() {
+    goBtn.disabled = true;
+    try {
+      let input: DivineInput;
+      if (modeEl.value === 'numbers') {
+        const nums = numEls.map((el) => Math.floor(Number(el.value)));
+        if (nums.some((n) => !Number.isInteger(n) || n < 1)) {
+          verdictEl.textContent = '三个数字都要是正整数，再来一次。';
+          resultEl.hidden = false;
+          handEl.hidden = true;
+          return;
+        }
+        input = { mode: 'numbers', numbers: nums as [number, number, number] };
+      } else {
+        const date = modeEl.value === 'now' ? new Date() : new Date(solarEl.value);
+        if (Number.isNaN(date.getTime())) throw new Error('日期无效');
+        const lunar = solarToLunar(date);
+        verdictEl.dataset.lunar = lunar.label;
+        input = { mode: 'lunar', lunar: { month: lunar.month, day: lunar.day, hourZhi: lunar.hourZhi } };
+      }
+
+      const palaces = divine(input);
+      handEl.hidden = false;
+      const labels = ['step-month', 'step-day', 'step-hour'];
+      const counts =
+        input.mode === 'numbers'
+          ? input.numbers!
+          : [input.lunar!.month, input.lunar!.day, input.lunar!.hourZhi + 1];
+      // 月宫起大安，之后每步起上一步落宫
+      const starts = [0, palaces[0], palaces[1]];
+      for (let i = 0; i < 3; i++) {
+        await showStep(labels[i]!, pathText(starts[i]!, counts[i]!, palaces[i]!));
+      }
+
+      const result = judge(palaces, topic || undefined);
+      if (input.mode === 'lunar' && verdictEl.dataset.lunar) {
+        verdictEl.textContent = `${verdictEl.dataset.lunar} · ${result.verdict}`;
+      } else if (input.mode === 'numbers') {
+        verdictEl.textContent = `报数 ${input.numbers!.join(' · ')} · ${result.verdict}`;
+      } else {
+        verdictEl.textContent = result.verdict;
+      }
+
+      result.palaces.forEach((p, i) => {
+        const card = document.getElementById(`palace-${i}`)!;
+        (card.querySelector('.palace-name') as HTMLElement).textContent = p.name;
+        const luck = card.querySelector('.palace-luck') as HTMLElement;
+        luck.textContent = p.luck;
+        luck.className = `palace-luck ${p.luck === '吉' ? 'luck-ji' : 'luck-xiong'}`;
+        (card.querySelector('.palace-reading') as HTMLElement).textContent = p.reading;
+        (card.querySelector('.palace-meta') as HTMLElement).textContent = `${p.direction} · ${p.timing}`;
+      });
+
+      summaryEl.textContent = '';
+      for (const s of result.summary) {
+        const li = document.createElement('li');
+        li.textContent = s;
+        summaryEl.appendChild(li);
+      }
+      resultEl.hidden = false;
+      resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err) {
+      verdictEl.textContent = err instanceof Error ? err.message : '起卦出错';
+      handEl.hidden = true;
+      resultEl.hidden = false;
+    } finally {
+      goBtn.disabled = false;
+    }
+  }
+
+  goBtn.addEventListener('click', divineNow);
+</script>
