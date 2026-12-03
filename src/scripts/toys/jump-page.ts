@@ -15,8 +15,10 @@
   const stage = $('jp-stage');
   const bgA = document.querySelector('#jp-bg i.a') as HTMLElement;
   const bgB = document.querySelector('#jp-bg i.b') as HTMLElement;
+  const bgC = document.querySelector('#jp-bg i.c') as HTMLElement;
   const canvas = $('jp-canvas') as HTMLCanvasElement;
   const elScore = $('jp-score');
+  const elBigScore = $('jp-big-score');
   const elBest = $('jp-best');
   const elCombo = $('jp-combo');
   const elHint = $('jp-hint');
@@ -336,8 +338,12 @@
 
   // ---------- HUD / 结算 ----------
   function syncHud() {
-    elScore.textContent = String(s.score);
+    elScore.textContent = String(s.score); // 大分数数字（左上角果冻块内的 <b id=jp-score>）
     elCombo.textContent = s.combo > 0 ? `×${2 ** Math.min(s.combo, C.centerCap)}` : '0';
+    // 加分瞬间大分数 Q 弹一下（果冻感）
+    elBigScore.classList.remove('bump');
+    void elBigScore.offsetWidth; // 强制 reflow 让动画可重复触发
+    elBigScore.classList.add('bump');
   }
 
   function toast(text: string) {
@@ -530,7 +536,8 @@
             vibrate(s.combo >= 3 ? [14, 40, 14, 40, 20] : [12, 40, 20]); // 连击越高震得越欢
             // 彩蛋柱：连击之外追加加分，换一套更欢的三连音
             if (ev.kind !== 'normal') {
-              toast(`${ev.kind === 'gift' ? '🎁' : ev.kind === 'cake' ? '🍰' : '🎵'} 彩蛋柱 +${ev.bonusGain}`);
+              const EMOJI: Record<string, string> = { gift: '🎁', cake: '🍰', honey: '🍯', vinyl: '🎵' };
+              toast(`${EMOJI[ev.kind] ?? '✨'} 彩蛋柱 +${ev.bonusGain}`);
               beep('square', 660, 660, 0.1, 0.1);
               beep('square', 880, 880, 0.12, 0.1, 0.07);
               beep('square', 1174, 1174, 0.16, 0.1, 0.14);
@@ -546,10 +553,10 @@
           }
           syncHud();
         }
-        // center / bonus 事件都在主角头顶飘出加分（连击分与彩蛋分分开看）
+        // center / bonus 事件都在主角头顶飘出加分（颜色 = 皮肤主色，连击分与彩蛋分分开飘）
         if (ev.type === 'center' || ev.type === 'bonus') {
           const gain = ev.type === 'bonus' ? ev.bonusGain : ev.comboGain;
-          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain, ev.kind);
+          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain, ev.kind, skinColor(progress.skin));
           if (ev.type === 'bonus') fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
         }
         if (ev === 'fall') {
@@ -576,8 +583,9 @@
     elPowerI.style.width = `${chargeP * 100}%`;
     if (chargeOsc) chargeOsc.frequency.value = 180 + chargeP * 400;
     if (s.phase === 'charging') {
-      // 能量光点从四周飞向身体；能量越满，光点越大越炽热（jump-fx.ts 负责色与形状）
-      fx.chargeEnergy(s.px, s.py, s.pz, chargeP);
+      // 能量光点从当前柱子四周升起、螺旋飞向身体；能量越满，光点越大越炽热
+      const cur = s.tiles[s.idx]!;
+      fx.chargeEnergy(cur.cx, cur.h, cur.cz, s.px, s.py, s.pz, chargeP);
       // 满格后的脉冲抖动：像蓄满的气球在颤（渲染层纯视觉，p=1 时按 sin 抖一点缩放）
       const pulse = chargeP >= 1 ? Math.sin(now / 1000 * C.energy.fullPulseHz * Math.PI * 2) * C.energy.fullPulse : 0;
       fullPulse = pulse;
@@ -663,12 +671,13 @@
     // 头顶飘分推进（center/bonus 加分升起淡出）
     floaters.update(dt);
 
-    // 背景柔渐变极慢漂移：两色块沿椭圆轨道缓移（约 40s 一圈），过渡柔和（纯视觉）
+    // 背景柔渐变极慢漂移：三色块沿椭圆轨道缓移（约 40s 一圈），幅度大到肉眼可见但不抢戏
     bgPhase += dt * (Math.PI * 2 / 40);
-    const dx = Math.cos(bgPhase) * 6;
-    const dy = Math.sin(bgPhase) * 4;
+    const dx = Math.cos(bgPhase) * 10;
+    const dy = Math.sin(bgPhase) * 7;
     bgA.style.transform = `translate(${dx}vmax, ${dy}vmax)`;
     bgB.style.transform = `translate(${-dx}vmax, ${-dy}vmax)`;
+    bgC.style.transform = `translate(${-dy * 0.8}vmax, ${dx * 0.8}vmax)`; // 第三块走正交轨道，层次错开
 
     // PERFECT 光环扩散
     if (ringT < 1) {

@@ -10,14 +10,13 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   <!-- 全屏舞台：盖住整站，ESC 收工（老板屏开着时 ESC 先归老板屏） -->
   <div id="jp-stage">
     <!-- 淡淡的柔渐变背景：两个柔色块大模糊，JS 驱动色相极慢旋转，过渡柔和（WebGL 透明底透出来） -->
-    <div id="jp-bg" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
+    <div id="jp-bg" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i></div>
     <header class="jp-hud">
       <div class="jp-hud-l">
         <h1>🦘 跳格子</h1>
         <p>按住蓄力 · 松手起跳 · 落空即死</p>
       </div>
       <div class="jp-hud-r">
-        <span class="jp-stat">分数 <b id="jp-score">0</b></span>
         <span class="jp-stat">最高 <b id="jp-best">0</b></span>
         <span class="jp-stat">连击 <b id="jp-combo">0</b></span>
         <button class="jp-btn ghost" id="jp-skins-btn" type="button" title="皮肤工坊">🎨</button>
@@ -28,6 +27,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
 
     <div class="jp-view">
       <canvas id="jp-canvas" aria-label="跳格子游戏画面"></canvas>
+      <!-- 左上角大分数：果冻质感清新粉渐变（分数单拿出来放大） -->
+      <div id="jp-big-score" aria-live="polite"><b id="jp-score">0</b><span>分</span></div>
       <!-- 蓄力条：只做精确参考，主反馈是块与角色的压缩 -->
       <div id="jp-power" class="jp-power"><i id="jp-power-i"></i></div>
       <div id="jp-hint" class="jp-hint">👇 按住蓄力，松手起跳</div>
@@ -83,7 +84,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   }
   #jp-stage.hidden { display: none; }
 
-  /* 淡淡的柔渐变背景：两个大模糊色块错开铺开，JS 驱动 hue 极慢旋转（约 40s 一圈） */
+  /* 淡淡的柔渐变背景：三个大模糊色块错开铺开，JS 驱动沿椭圆轨道极慢漂移（约 40s 一圈） */
   #jp-bg {
     position: absolute;
     inset: 0;
@@ -94,23 +95,30 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   #jp-bg i {
     position: absolute;
     border-radius: 50%;
-    filter: blur(80px);
-    opacity: 0.55;
+    filter: blur(64px);
+    opacity: 0.72;
     will-change: transform;
   }
   #jp-bg i.a {
-    width: 70vmax;
-    height: 70vmax;
-    left: -15vmax;
-    top: -10vmax;
-    background: radial-gradient(circle, hsl(200 55% 78%) 0%, transparent 70%);
+    width: 72vmax;
+    height: 72vmax;
+    left: -16vmax;
+    top: -12vmax;
+    background: radial-gradient(circle, hsl(200 62% 74%) 0%, transparent 70%);
   }
   #jp-bg i.b {
-    width: 65vmax;
-    height: 65vmax;
-    right: -10vmax;
-    bottom: -15vmax;
-    background: radial-gradient(circle, hsl(38 45% 80%) 0%, transparent 70%);
+    width: 66vmax;
+    height: 66vmax;
+    right: -12vmax;
+    bottom: -16vmax;
+    background: radial-gradient(circle, hsl(38 55% 76%) 0%, transparent 70%);
+  }
+  #jp-bg i.c {
+    width: 52vmax;
+    height: 52vmax;
+    left: 30vmax;
+    top: 30vmax;
+    background: radial-gradient(circle, hsl(150 45% 78%) 0%, transparent 70%);
   }
 
   .jp-hud {
@@ -218,6 +226,41 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
 
   .jp-view { position: relative; flex: 1; min-height: 0; z-index: 1; }
   #jp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+
+  /* 左上角大分数：果冻质感清新粉渐变——半透粉底 + 内高光 + 软阴影，bump 动画在加分瞬间 Q 弹一下 */
+  #jp-big-score {
+    position: absolute;
+    left: 16px;
+    top: 14px;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: linear-gradient(145deg, #ffd3e8 0%, #ff9ec7 55%, #f472b6 100%);
+    box-shadow:
+      inset 0 3px 6px rgba(255, 255, 255, 0.75),
+      inset 0 -4px 8px rgba(244, 114, 182, 0.35),
+      0 6px 18px rgba(244, 114, 182, 0.4);
+    pointer-events: none;
+    z-index: 2;
+  }
+  #jp-big-score b {
+    font-size: 40px;
+    line-height: 1;
+    font-weight: 900;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 4px rgba(214, 51, 132, 0.35);
+  }
+  #jp-big-score span { font-size: 14px; font-weight: 700; color: rgba(255, 255, 255, 0.9); }
+  #jp-big-score.bump b { animation: jp-jelly 0.4s cubic-bezier(0.22, 1.6, 0.36, 1); }
+  @keyframes jp-jelly {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.35); }
+    65% { transform: scale(0.92); }
+    100% { transform: scale(1); }
+  }
 
   .jp-power {
     position: absolute;

@@ -10,8 +10,8 @@ export interface GameFx {
   balloonBurst(x: number, y: number, z: number, color: number): void;
   /** 地面残渍：压扁的皮肤色一滩，慢淡出 */
   splat(x: number, y: number, z: number, color: number): void;
-  /** 下压「收集能量」：一圈光点从四周飞向小人身体（吸入感），p 为蓄力比例 */
-  chargeEnergy(x: number, y: number, z: number, p: number): void;
+  /** 下压「收集能量」：光点从当前柱子四周升起，螺旋飞向小人身体（吸入感） */
+  chargeEnergy(blockX: number, blockY: number, blockZ: number, px: number, py: number, pz: number, p: number): void;
   /** 收工/起跳后清空能量粒子（不再飞向已离地的目标点） */
   clearEnergy(): void;
   /** 每帧推进（秒） */
@@ -45,40 +45,43 @@ export function createFx(scene: THREE.Scene): GameFx {
     }
   }
 
-  // ---------- 下压「收集能量」：光点从四周螺旋飞向小人身体（吸入感） ----------
+  // ---------- 下压「收集能量」：光点从当前柱子四周升起，螺旋飞向小人身体（吸入感） ----------
   // 能量色从青绿渐变到橙金：p 越大越炽热，收集快满时最亮
-  const energyGeo = new THREE.OctahedronGeometry(0.16, 0);
-  // 目标点由渲染层每次 chargeEnergy 传入最新玩家位置，update 里按螺旋插值飞向它
-  const energies: { m: THREE.Mesh; a: number; r0: number; h0: number; life: number; dur: number; spin: number; tx: number; ty: number; tz: number }[] = [];
-  for (let i = 0; i < 48; i++) {
+  const energyGeo = new THREE.OctahedronGeometry(0.22, 0);
+  // 发射源（柱子四周）由渲染层传入，目标（小人身体）每帧刷新为玩家实时位置
+  const energies: { m: THREE.Mesh; a: number; r0: number; life: number; dur: number; spin: number; sx: number; sy: number; sz: number; tx: number; ty: number; tz: number }[] = [];
+  for (let i = 0; i < 72; i++) {
     // 不受光材质：能量点保持原色冲击力
     const m = new THREE.Mesh(energyGeo, new THREE.MeshBasicMaterial({ color: 0x7fffd4, transparent: true }));
     m.visible = false;
     scene.add(m);
-    energies.push({ m, a: 0, r0: 1, h0: 0, life: 1, dur: 0.5, spin: 0, tx: 0, ty: 0, tz: 0 });
+    energies.push({ m, a: 0, r0: 1, life: 1, dur: 0.5, spin: 0, sx: 0, sy: 0, sz: 0, tx: 0, ty: 0, tz: 0 });
   }
   const energyColorLow = new THREE.Color(0x6ee7d8); // 青绿：刚起步
   const energyColorHigh = new THREE.Color(0xffb347); // 橙金：蓄满炽热
 
-  function chargeEnergy(x: number, y: number, z: number, p: number) {
+  function chargeEnergy(blockX: number, blockY: number, blockZ: number, px: number, py: number, pz: number, p: number) {
     const color = energyColorLow.clone().lerp(energyColorHigh, p);
     // 蓄力越深，每帧发射越多、光点越大
-    const n = 1 + (p > 0.5 ? 1 : 0) + (p >= 1 ? 1 : 0);
+    const n = 2 + (p > 0.5 ? 1 : 0) + (p >= 1 ? 2 : 0);
     let used = 0;
     for (const e of energies) {
       if (e.life < 1) continue;
       e.m.visible = true;
       e.a = Math.random() * Math.PI * 2;
-      e.r0 = 1.6 + Math.random() * 1.2;
-      e.h0 = -0.6 + Math.random() * 1.8; // 从脚底到头顶的随机高度起吸
+      e.r0 = 0.4 + Math.random() * 0.5; // 从柱子顶面边缘一圈起升
       e.life = 0;
-      e.dur = 0.38 + Math.random() * 0.22;
-      e.spin = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 4);
+      e.dur = 0.42 + Math.random() * 0.26;
+      e.spin = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 5);
       (e.m.material as THREE.MeshBasicMaterial).color.copy(color);
-      e.m.scale.setScalar(0.7 + p * 0.9);
-      e.tx = x;
-      e.ty = y;
-      e.tz = z;
+      e.m.scale.setScalar(0.8 + p * 1.1);
+      // 发射源 = 柱子顶面边缘（随当前块半径走），目标 = 小人身体
+      e.sx = blockX + Math.cos(e.a) * e.r0;
+      e.sy = blockY + Math.random() * 0.3;
+      e.sz = blockZ + Math.sin(e.a) * e.r0;
+      e.tx = px;
+      e.ty = py;
+      e.tz = pz;
       if (++used >= n) break;
     }
   }
@@ -201,22 +204,22 @@ export function createFx(scene: THREE.Scene): GameFx {
         (s.m.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - s.life);
         if (s.life >= 1) s.m.visible = false;
       }
-      // 收集能量：光点螺旋飞向身体中心（起始位置存 a/r0/h0，目标 = 玩家位置由外部每帧写入）
+      // 收集能量：光点从柱子边缘沿螺旋飞向小人身体（sx/sy/sz 出生时定死，tx/ty/tz 每帧刷新）
       for (const e of energies) {
         if (e.life >= 1) continue;
         e.life = Math.min(1, e.life + dt / e.dur);
-        // 位置由渲染层每帧在 chargeEnergy 后写入目标（e.m.userData.tx/ty/tz），
-        // 这里按进度插值 + 螺旋收拢
         const t = e.life;
         const ease = t * t; // 越接近身体收得越快
         const r = e.r0 * (1 - ease);
         const ang = e.a + e.spin * t;
-        const tx = (e.m.userData.tx as number) ?? 0;
-        const ty = (e.m.userData.ty as number) ?? 0;
-        const tz = (e.m.userData.tz as number) ?? 0;
-        e.m.position.set(tx + Math.cos(ang) * r, ty + e.h0 * (1 - ease), tz + Math.sin(ang) * r);
+        e.m.position.set(
+          e.sx + (e.tx - e.sx) * ease + Math.cos(ang) * r,
+          e.sy + (e.ty + 1.0 - e.sy) * ease + Math.sin(t * 6) * r * 0.3, // 上下微飘，目标略高于脚底（身体中部）
+          e.sz + (e.tz - e.sz) * ease + Math.sin(ang) * r,
+        );
         (e.m.material as THREE.MeshBasicMaterial).opacity = 1 - t * 0.4; // 吸到身体前基本不淡出
         e.m.scale.multiplyScalar(1 - dt * 0.6); // 越吸越小
+        e.m.rotation.y += dt * e.spin; // 自转让光点更灵动
         if (e.life >= 1) e.m.visible = false;
       }
       // 爆开白闪：0.22s 扩散消失

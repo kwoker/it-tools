@@ -26,15 +26,15 @@ export const CONFIG = {
   /** 无尽生成：顶面半径随分数从 r0 收窄到 r1（直径 5 → 3，主角宽 2） */
   r0: 2.5,
   r1: 1.5,
-  /** 半径随机抖动：生成半径再乘 [1-R_JITTER, 1+R_JITTER] 并 clamp，柱子大小参差 */
-  rJitter: 0.18,
+  /** 半径随机抖动：生成半径再乘 [1-R_JITTER, 1+R_JITTER] 并 clamp，柱子大小参差要一眼可辨 */
+  rJitter: 0.22,
 
   /** 中心距随分数从 gap0 拉大到 gap1（表面到表面的空隙），单块再乘抖动
    * 生成器保证 gap 恒 > 0：任何相邻两块建模永不接触 */
   gap0: 2.5,
   gap1: 10,
-  /** 间距随机抖动：gap 再乘 [1-GAP_JITTER, 1+GAP_JITTER]，节奏忽远忽近 */
-  gapJitter: 0.3,
+  /** 间距随机抖动：gap 再乘 [1-GAP_JITTER, 1+GAP_JITTER]，节奏忽远忽近要一眼可辨 */
+  gapJitter: 0.35,
   /** 间距下限：保证最小空隙也容得下摔落身体（直径 2×fallDeathR），不楔在两块之间 */
   gapMin: 2.5,
 
@@ -58,23 +58,23 @@ export const CONFIG = {
   /** 摔地定格一瞬的再推半径：死亡压扁会横向摊开（最大约 1.13），保证摊开的身体也不嵌进块体 */
   fallDeathR: 1.13,
 
-  /** 彩蛋柱出现概率（按 gift→cake→vinyl 顺序累计抽取，总和即出现率） */
-  bonusOdds: { gift: 0.05, cake: 0.03, vinyl: 0.02 },
+  /** 彩蛋柱出现概率（按 gift→cake→honey→vinyl 顺序累计抽取，总和即出现率） */
+  bonusOdds: { gift: 0.05, cake: 0.03, honey: 0.02, vinyl: 0.02 },
 
   /** 彩蛋柱中心落地的固定加分（在连击分之外追加） */
-  bonusScore: { gift: 5, cake: 6, vinyl: 8, normal: 0 },
+  bonusScore: { gift: 5, cake: 6, honey: 7, vinyl: 8, normal: 0 },
 
   /** 场上保留的块数量（后方自动裁剪，防止数组无限增长） */
   keepTiles: 8,
 
   /** 下压「收集能量」手感：能量随 p 收集，到顶后脉冲抖动（渲染层读，纯视觉零逻辑） */
   energy: {
-    /** 玩家纵向压缩系数（p=1 时压到 1-0.45） */
-    playerSquash: 0.45,
+    /** 玩家纵向压缩系数（p=1 时压到 1-0.55）：下压感要明显 */
+    playerSquash: 0.55,
     /** 当前块纵向压缩系数 */
-    blockSquash: 0.3,
+    blockSquash: 0.38,
     /** 压扁时横向外扩比例 */
-    spread: 0.2,
+    spread: 0.22,
     /** 压缩曲线指数（>1 前段缓后段陡，收集感渐强） */
     curve: 1.6,
     /** 能量满格后的脉冲抖动幅度（缩放比例） */
