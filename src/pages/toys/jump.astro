@@ -348,6 +348,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   let toastTimer = 0;
   let flightT = 0; // 本次飞行已历时（驱动空翻动画）
   let fallSpin = 0; // 坠落翻滚累计角度（驱动摔倒姿态）
+  let popT = 0; // 摔落憋气鼓起计时（气球炸开两段式）
+  let popped = false; // 是否已爆开（爆开后小人隐藏，只剩碎片与残渍）
   const fallAxis = new THREE.Vector3(0, 0, 1); // 坠落翻滚轴（每次 fall 事件按运动方向刷新）
   let chargeP = 0; // 当前蓄力比例（渲染层缓存）
   let fullPulsed = false; // 蓄力满格提示只发一次
@@ -655,6 +657,9 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     jumpsThisRun = 0;
     flightT = 0;
     fallSpin = 0;
+    popT = 0;
+    popped = false;
+    player.visible = true;
     elOver.hidden = true;
     syncHud();
     syncBlocks();
@@ -841,12 +846,10 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         if (ev === 'death') {
           syncHud();
           vibrate(70); // 摔落：长震一记
-          // 「吧唧」：像彩色气球炸开——皮肤主色橡胶碎屑 + 白闪 + 爆响，小黑人压扁瘫地
-          fx.balloonBurst(s.px, s.py, s.pz, skinColor(progress.skin));
-          fx.burstDust(s.px, s.py, s.pz, 10);
-          playerVel = -12;
-          popSound();
-          // 坠落演出先播完（小黑人摔到地上定格），1 秒后才弹顶部结算横幅
+          // 两段式炸场：先像气球憋气鼓起一瞬（计时在主循环），然后整只炸碎消失
+          popT = 0;
+          popped = false;
+          // 摔到地面定格 → 鼓起 → 爆开，1 秒后才弹顶部结算横幅
           setTimeout(showOver, 1000);
         }
       }
@@ -883,6 +886,19 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
     const xz = 1.5 * (1 + (1 - playerSquash) * 0.26); // 压扁时横向外扩（收敛到 1.213 倍，摊开也不嵌进块体）
     player.scale.set(xz, 1.5 * playerSquash, xz);
+    if (s.phase === 'dead' && !popped) {
+      // 「彻底炸开」两段式：像气球憋气鼓起 0.11 秒，然后啪地整只炸碎消失
+      popT += dt;
+      const k = Math.min(2.2, 1.5 * (1 + popT * 3.2));
+      player.scale.setScalar(k);
+      if (popT >= 0.11) {
+        popped = true;
+        player.visible = false;
+        fx.balloonBurst(s.px, s.py + 0.3, s.pz, skinColor(progress.skin));
+        fx.splat(s.px, s.py, s.pz, skinColor(progress.skin));
+        popSound();
+      }
+    }
     player.position.set(s.px, s.py, s.pz);
     player.rotation.y = Math.atan2(s.dirX, s.dirZ);
 
