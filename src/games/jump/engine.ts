@@ -1,7 +1,7 @@
-// 跳格子 · 核心引擎：状态机 + 物理 + 无尽格子生成 + 落点判定
+// 跳格子 · 核心引擎：状态机 + 3D 抛物线 + 无尽块生成 + 圆形落点判定
 // 纯逻辑零 DOM/BOM：渲染层只调 startCharge/release/tick 并消费事件
-// 判定规则（经典跳一跳口径）：只认"下一块格子"——下降穿过目标格顶平面时，
-// 横向落点在格内即落地，否则死亡；跳过头越过目标格不算落点，必死
+// 与微信跳一跳一致的判定口径：起跳方向 = 当前块中心指向下一块中心，
+// 落点距下一块中心水平距离 ≤ 块半径即落地，≤ perfectR 为 PERFECT 连击
 
 import { CONFIG as C } from './config';
 import type { DeathCause, GameEvent, GameState, Tile } from './types';
@@ -11,47 +11,56 @@ import type { DeathCause, GameEvent, GameState, Tile } from './types';
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** 分数 → 难度进度 t∈[0,1]：前 60 分把间距拉满、格宽收窄 */
+/** 分数 → 难度进度 t∈[0,1]：前 60 分把间距拉满、块面收窄 */
 const difficulty = (score: number) => clamp(score / 60, 0, 1);
 
 /** 蓄力秒数 → 蓄力比例 p∈[0,1]，按满封顶 */
 export const chargePower = (holdSec: number): number => clamp(holdSec / C.maxCharge, 0, 1);
 
-/** 蓄力比例 → 跳距 */
+/** 蓄力比例 → 跳距（水平位移） */
 export const jumpLength = (p: number): number => C.minJump + p * (C.maxJump - C.minJump);
 
 /** 跳距 → 所需蓄力秒数（测试/辅助瞄准用，玩法内不依赖） */
 export const chargeForDistance = (d: number): number =>
   clamp((d - C.minJump) / (C.maxJump - C.minJump), 0, 1) * C.maxCharge;
 
-// ---------- 无尽格子生成 ----------
+// ---------- 无尽块生成 ----------
 
-/** 按难度生成下一块格子：间距渐远、宽度渐窄、高度随机步进 */
-function nextTile(prev: Tile, score: number, rand: () => number): Tile {
-  const t = difficulty(score);
-  const w = lerp(C.wide0, C.wide1, t);
-  const gap = lerp(C.gap0, C.gap1, t);
-  const top = clamp(prev.top + (rand() * 2 - 1) * C.step, 0, C.topMax);
-  return { x: prev.x + prev.w + gap, w, top };
+/** 推进一步伪随机流并返回 [0,1)，不依赖外部对象（存档只存 rngState 一个数） */
+function randOf(s: GameState): number {
+  let x = s.rngState;
+  x ^= x << 13;
+  x ^= x >>> 17;
+  x ^= x << 5;
+  s.rngState = x >>> 0 || 0x9e3779b9;
+  return s.rngState / 0x100000000;
 }
 
-/** 推进伪随机流并保证前方始终有两块待跳的格子 */
-function ensureAhead(s: GameState): void {
-  const rand = () => {
-    // xorshift32 内联（与 rng.ts 同算法，避免为热路径留对象引用进存档）
-    let x = s.rngState;
-    x ^= x << 13;
-    x ^= x >>> 17;
-    x ^= x << 5;
-    s.rngState = x >>> 0 || 0x9e3779b9;
-    return s.rngState / 0x100000000;
+/** 按难度生成下一块：中心距沿当前方向、半径收窄、高度随机步进 */
+function nextTile(prev: Tile, score: number, dirX: number, dirZ: number, rand: () => number): Tile {
+  const t = difficulty(score);
+  const r = lerp(C.r0, C.r1, t);
+  const gap = lerp(C.gap0, C.gap1, t) * (0.85 + rand() * 0.3);
+  const h = clamp(prev.h + (rand() * 2 - 1) * C.hStep, C.hMin, C.hMax);
+  const d = prev.r + gap + r; // 中心距 = 半径 + 空隙 + 半径
+  return {
+    cx: prev.cx + dirX * d,
+    cz: prev.cz + dirZ * d,
+    r,
+    h,
+    hue: rand(),
+    shape: rand() < 0.5 ? 'box' : 'cyl',
   };
+}
+
+/** 保证前方始终有两块待跳的块 */
+function ensureAhead(s: GameState): void {
   while (s.tiles.length <= s.idx + 2) {
-    s.tiles.push(nextTile(s.tiles[s.tiles.length - 1]!, s.score, rand));
+    s.tiles.push(nextTile(s.tiles[s.tiles.length - 1]!, s.score, s.dirX, s.dirZ, () => randOf(s)));
   }
 }
 
-/** 裁掉身后多余格子，防止数组无限增长（只在 ready 阶段落地后调） */
+/** 裁掉身后多余块，防止数组无限增长（只在落地后调） */
 function pruneBehind(s: GameState): void {
   if (s.idx < 3) return;
   const cut = s.idx - 1; // 身后只留一块，看得见来路
@@ -61,18 +70,22 @@ function pruneBehind(s: GameState): void {
 
 // ---------- 状态生命周期 ----------
 
-/** 开局：返回初始状态；种子相同则格子序列完全相同 */
+/** 开局：返回初始状态；种子相同则块序列完全相同 */
 export function createState(seed: number): GameState {
   const s: GameState = {
     rngState: (seed >>> 0) || 0x9e3779b9,
-    tiles: [{ x: 0, w: C.startTileW, top: C.startTileTop }],
+    tiles: [{ cx: 0, cz: 0, r: C.startR, h: C.startH, hue: 0.55, shape: 'cyl' }],
     idx: 0,
     phase: 'ready',
     chargeTime: 0,
-    px: C.startTileW / 2,
-    py: C.startTileTop,
+    px: 0,
+    py: C.startH,
+    pz: 0,
     vx: 0,
     vy: 0,
+    vz: 0,
+    dirX: 1,
+    dirZ: 0,
     target: 0,
     score: 0,
     combo: 0,
@@ -91,7 +104,7 @@ export function startCharge(s: GameState): GameEvent[] {
   return [];
 }
 
-/** 松手起跳（charging 时有效）：锁定目标格并按抛物线配平初速度 */
+/** 松手起跳（charging 时有效）：锁定目标块，沿"当前块中心→目标块中心"方向配平抛物线 */
 export function release(s: GameState): GameEvent[] {
   if (s.phase !== 'charging') return [];
   const p = chargePower(s.chargeTime);
@@ -99,9 +112,14 @@ export function release(s: GameState): GameEvent[] {
   const T = C.flightBase + C.flightSpan * p;
   s.target = s.idx + 1;
   const tgt = s.tiles[s.target]!;
-  // 让抛物线恰好在 T 秒后到达目标格顶高度：vy*T - g*T²/2 = Δh
-  const dh = tgt.top - s.py;
-  s.vx = len / T;
+  // 起跳方向 = 目标块中心 − 玩家落点（水平归一化；原版口径：人从落点起跳，不回中）
+  const dx = tgt.cx - s.px;
+  const dz = tgt.cz - s.pz;
+  const dist = Math.hypot(dx, dz) || 1;
+  s.vx = (dx / dist) * (len / T);
+  s.vz = (dz / dist) * (len / T);
+  // 让抛物线恰好在 T 秒后到达目标块顶高度：vy*T - g*T²/2 = Δh
+  const dh = tgt.h - s.py;
   s.vy = dh / T + (C.gravity * T) / 2;
   s.phase = 'flying';
   return ['jump'];
@@ -117,45 +135,57 @@ export function tick(s: GameState, dt: number): GameEvent[] {
   }
   if (s.phase !== 'flying') return [];
 
-  const prevX = s.px;
   const prevY = s.py;
+  const prevX = s.px;
+  const prevZ = s.pz;
   // 半隐式欧拉：先更新速度再更新位置，重力下抛物线不发散
   s.vy -= C.gravity * dt;
   s.px += s.vx * dt;
   s.py += s.vy * dt;
+  s.pz += s.vz * dt;
 
   const tgt = s.tiles[s.target]!;
 
-  // 下降段穿过目标格顶平面：在穿越点做线性插值取横向落点，高速帧也不冤判
-  if (s.vy < 0 && prevY > tgt.top && s.py <= tgt.top) {
-    const frac = (prevY - tgt.top) / (prevY - s.py);
-    const xCross = prevX + (s.px - prevX) * frac;
-    if (xCross >= tgt.x && xCross <= tgt.x + tgt.w) {
-      return landOn(s, xCross);
+  // 下降段穿过目标块顶面高度：在穿越时刻做线性插值取水平落点，高速帧也不冤判
+  if (s.vy < 0 && prevY > tgt.h && s.py <= tgt.h) {
+    const frac = (prevY - tgt.h) / (prevY - s.py);
+    const lx = prevX + (s.px - prevX) * frac;
+    const lz = prevZ + (s.pz - prevZ) * frac;
+    // 圆形判定：距块中心水平距离
+    const off = Math.hypot(lx - tgt.cx, lz - tgt.cz);
+    if (off <= tgt.r) {
+      return landOn(s, lx, lz, off);
     }
-    return die(s, xCross < tgt.x ? 'short' : 'overshoot');
+    // 死因归因：沿起跳方向分量定 short/overshoot，侧偏大算 side
+    const along = (lx - tgt.cx) * s.vx + (lz - tgt.cz) * s.vz;
+    const speed = Math.hypot(s.vx, s.vz) || 1;
+    return die(s, along / speed < -tgt.r ? 'short' : along / speed > tgt.r ? 'overshoot' : 'side');
   }
 
-  // 掉穿死亡线兜底（理论上穿过格顶平面未命中已死，这里防漏）
+  // 掉穿死亡线兜底（正常穿越判定已死，这里防漏）
   if (s.py < C.deathY) {
-    return die(s, s.px < tgt.x ? 'short' : 'overshoot');
+    const tgt2 = s.tiles[s.target]!;
+    const along = (s.px - tgt2.cx) * s.vx + (s.pz - tgt2.cz) * s.vz;
+    const speed = Math.hypot(s.vx, s.vz) || 1;
+    return die(s, along / speed < 0 ? 'short' : 'overshoot');
   }
   return [];
 }
 
-/** 落地：落点吸附、计分（中心连击翻倍）、推进无尽生成 */
-function landOn(s: GameState, x: number): GameEvent[] {
+/** 落地：吸附落点、计分（中心连击翻倍）、转向、推进无尽生成 */
+function landOn(s: GameState, x: number, z: number, off: number): GameEvent[] {
   const tgt = s.tiles[s.target]!;
   s.px = x;
-  s.py = tgt.top;
+  s.pz = z;
+  s.py = tgt.h;
   s.idx = s.target;
   s.phase = 'ready';
   s.vx = 0;
   s.vy = 0;
+  s.vz = 0;
 
-  const center = tgt.x + tgt.w / 2;
   const events: GameEvent[] = [];
-  if (Math.abs(x - center) <= C.centerTol) {
+  if (off <= C.perfectR) {
     s.combo += 1;
     s.maxCombo = Math.max(s.maxCombo, s.combo);
     s.score += 2 ** Math.min(s.combo, C.centerCap);
@@ -165,6 +195,18 @@ function landOn(s: GameState, x: number): GameEvent[] {
     s.score += 1;
     events.push('land');
   }
+
+  // 路径偶发 90° 转向（左右随机），事件通知渲染层转相机
+  if (randOf(s) < C.turnChance) {
+    const left = randOf(s) < 0.5;
+    // 轴向向量旋转 90°：(x,z) → (z,-x) 右转 / (-z,x) 左转
+    const nx = left ? -s.dirZ : s.dirZ;
+    const nz = left ? s.dirX : -s.dirX;
+    s.dirX = nx;
+    s.dirZ = nz;
+    events.push('turn');
+  }
+
   ensureAhead(s);
   pruneBehind(s);
   return events;

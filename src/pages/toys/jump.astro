@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { SITE } from '../../data/site';
 
 const title = `跳格子 · 无尽蓄力跳 | ${SITE.name}玩具箱`;
-const description = '按住蓄力，松手起跳，落点必须在下一块格子里。跳中中心连击翻倍，落空即死。无尽模式，跳到死为止。纯浏览器本地运行。';
+const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落点必须在下一块上。跳中中心连击翻倍，落空即死。无尽模式，跳到死为止。纯浏览器本地运行。';
 ---
 
 <Base title={title} description={description} nav="toys">
@@ -22,10 +22,13 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
       </div>
     </header>
 
-    <canvas id="jp-canvas" aria-label="跳格子游戏画面"></canvas>
-
-    <!-- 首次进入引导（起跳一次后隐藏） -->
-    <div id="jp-hint" class="jp-hint">👇 按住屏幕任意位置蓄力，松手起跳</div>
+    <div class="jp-view">
+      <canvas id="jp-canvas" aria-label="跳格子游戏画面"></canvas>
+      <!-- 蓄力条：块与角色的压缩是主反馈，这条只做精确参考 -->
+      <div id="jp-power" class="jp-power"><i id="jp-power-i"></i></div>
+      <div id="jp-hint" class="jp-hint">👇 按住屏幕任意位置蓄力，松手起跳</div>
+      <div id="jp-toast" class="jp-toast" aria-live="polite"></div>
+    </div>
 
     <!-- 死亡结算层 -->
     <div id="jp-over" class="jp-over" hidden>
@@ -45,7 +48,7 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
   <section id="jp-rest" class="detail-hero" hidden>
     <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 跳格子</nav>
     <h1>🦘 跳格子</h1>
-    <p class="sub">无尽蓄力跳：按住蓄力、松手起跳，落空即死，跳中中心连击翻倍。</p>
+    <p class="sub">无尽等轴测蓄力跳：按住蓄力、松手起跳，落空即死，跳中中心连击翻倍。</p>
     <p><button class="jp-btn" id="jp-enter" type="button">▶ 开工</button></p>
   </section>
 </Base>
@@ -56,7 +59,7 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: #0b0f17;
+    background: linear-gradient(180deg, #d9e8f5 0%, #cfe0ee 55%, #e8e2d8 100%);
     display: flex;
     flex-direction: column;
   }
@@ -68,53 +71,93 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
     align-items: center;
     gap: 16px;
     padding: 10px 18px;
-    color: #cbd5e1;
-    background: rgba(11, 15, 23, 0.85);
-    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    color: #334155;
+    background: rgba(255, 255, 255, 0.6);
+    border-bottom: 1px solid rgba(51, 65, 85, 0.12);
     z-index: 2;
   }
   .jp-hud-l { display: flex; align-items: baseline; gap: 12px; }
   .jp-hud-l h1 { margin: 0; font-size: 18px; }
-  .jp-hud-l p { margin: 0; font-size: 12px; opacity: 0.6; }
+  .jp-hud-l p { margin: 0; font-size: 12px; opacity: 0.55; }
   .jp-hud-r { display: flex; align-items: center; gap: 14px; font-size: 13px; }
-  .jp-stat b { color: #38bdf8; font-size: 16px; }
+  .jp-stat b { color: #0369a1; font-size: 16px; }
 
   .jp-btn {
     padding: 8px 18px;
     border: none;
     border-radius: 8px;
-    background: linear-gradient(135deg, #38bdf8, #6366f1);
-    color: #0b0f17;
+    background: linear-gradient(135deg, #0369a1, #4f46e5);
+    color: #fff;
     font-weight: 700;
     font-size: 14px;
     cursor: pointer;
   }
   .jp-btn.ghost {
     background: transparent;
-    border: 1px solid rgba(148, 163, 184, 0.4);
-    color: #cbd5e1;
+    border: 1px solid rgba(51, 65, 85, 0.4);
+    color: #334155;
     font-weight: 400;
   }
-  .jp-btn:hover { filter: brightness(1.15); }
+  .jp-btn:hover { filter: brightness(1.12); }
 
-  #jp-canvas { flex: 1; display: block; touch-action: none; cursor: pointer; min-height: 0; }
+  .jp-view { position: relative; flex: 1; min-height: 0; }
+  #jp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+
+  .jp-power {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    width: 180px;
+    height: 8px;
+    margin-left: -90px;
+    border-radius: 999px;
+    background: rgba(51, 65, 85, 0.15);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .jp-power i {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0369a1, #f97316);
+    transition: width 0.05s linear;
+  }
 
   .jp-hint {
     position: absolute;
     left: 50%;
-    bottom: 18%;
-    transform: translateX(-50%);
+    top: 46%;
+    transform: translate(-50%, 0);
     padding: 8px 18px;
     border-radius: 999px;
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    color: #7dd3fc;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(3, 105, 161, 0.25);
+    color: #0c4a6e;
     font-size: 14px;
+    white-space: nowrap;
     pointer-events: none;
     animation: jp-float 1.6s ease-in-out infinite alternate;
   }
   @keyframes jp-float { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -8px); } }
   .jp-hint.off { display: none; }
+
+  .jp-toast {
+    position: absolute;
+    left: 50%;
+    top: 15%;
+    transform: translate(-50%, 0);
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(3, 105, 161, 0.85);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .jp-toast.on { opacity: 1; }
 
   .jp-over {
     position: absolute;
@@ -122,7 +165,7 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(7, 10, 16, 0.72);
+    background: rgba(15, 23, 42, 0.5);
     backdrop-filter: blur(3px);
     z-index: 3;
   }
@@ -132,13 +175,13 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
     text-align: center;
     padding: 34px 48px;
     border-radius: 16px;
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(51, 65, 85, 0.15);
+    color: #334155;
   }
-  .jp-over-cause { margin: 0 0 10px; font-size: 15px; color: #f87171; }
+  .jp-over-cause { margin: 0 0 10px; font-size: 15px; color: #dc2626; }
   .jp-over-score { margin: 0; font-size: 15px; }
-  .jp-over-score b { font-size: 42px; color: #38bdf8; }
+  .jp-over-score b { font-size: 42px; color: #0369a1; }
   .jp-over-best { margin: 4px 0 18px; font-size: 13px; opacity: 0.6; }
   .jp-over-btns { display: flex; gap: 12px; justify-content: center; }
 
@@ -146,9 +189,9 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
 </style>
 
 <script>
+  import * as THREE from 'three';
   import { CONFIG as C } from '../../games/jump/config';
-  import { chargePower, createState, release, startCharge, tick, jumpLength } from '../../games/jump/engine';
-  import { hashSeed } from '../../games/jump/rng';
+  import { chargePower, createState, release, startCharge, tick } from '../../games/jump/engine';
   import { loadProgress, record } from '../../games/jump/progress';
   import { webStore } from '../../games/jump/storage';
   import type { GameState, Tile } from '../../games/jump/types';
@@ -157,11 +200,12 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
   const $ = (id: string) => document.getElementById(id)!;
   const stage = $('jp-stage');
   const canvas = $('jp-canvas') as HTMLCanvasElement;
-  const ctx = canvas.getContext('2d')!;
   const elScore = $('jp-score');
   const elBest = $('jp-best');
   const elCombo = $('jp-combo');
   const elHint = $('jp-hint');
+  const elPower = $('jp-power-i');
+  const elToast = $('jp-toast');
   const elOver = $('jp-over');
   const elOverCause = $('jp-over-cause');
   const elOverScore = $('jp-over-score');
@@ -169,8 +213,9 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
   const rest = $('jp-rest');
 
   const ROAST: Record<string, string> = {
-    short: '还没跳到格子就落地了——这次 commit 连编译都没过。',
-    overshoot: '用力过猛，直接把下一块格子踩穿过去了。',
+    short: '还没跳到块上就落地了——这次 commit 连编译都没过。',
+    overshoot: '用力过猛，直接把下一块踩穿过去了。',
+    side: '横向歪出块面，被 Code Review 打回来了。',
     fell: '飞得连 issue 都复现不了，查无此人。',
   };
 
@@ -179,50 +224,179 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
   elBest.textContent = String(progress.best);
 
   // ---------- 状态 ----------
-  let s: GameState = createState(hashSeed(String(Math.floor(Date.now() / 86400000))) ^ Date.now());
-  let jumpsThisRun = 0; // 本局成功跳数（结算用）
-  let charging = false; // 输入层按下标记（与 s.phase 的 charging 同步，防按键重复触发）
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let s: GameState = createState((Math.random() * 0xffffffff) >>> 0);
+  let jumpsThisRun = 0;
+  let charging = false;
+  let hintShown = true;
+  let toastTimer = 0;
 
-  // ---------- 画布尺寸 ----------
-  let W = 0; let H = 0; let DPR = 1;
-  let scale = 8; // 像素/世界单位
-  function resize() {
-    DPR = Math.min(devicePixelRatio || 1, 2);
-    const r = canvas.getBoundingClientRect();
-    W = r.width; H = r.height;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    scale = H / 30; // 竖直可见 30 个世界单位
-  }
-  new ResizeObserver(resize).observe(canvas);
+  // ---------- three.js 场景 ----------
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  // ---------- 粒子与飘字 ----------
-  interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; }
-  interface FloatText { x: number; y: number; text: string; life: number; color: string; }
-  const parts: Particle[] = [];
-  const floats: FloatText[] = [];
+  const scene = new THREE.Scene();
 
-  function dust(x: number, y: number, n: number) {
-    if (reduceMotion) return;
-    for (let i = 0; i < n; i++) {
-      parts.push({
-        x, y,
-        vx: (Math.random() * 2 - 1) * 8,
-        vy: Math.random() * 14,
-        life: 0, max: 0.4 + Math.random() * 0.3,
-      });
+  // 正交相机 = 跳一跳同款"假 3D 看真 3D"等轴测视角
+  const VIEW_HALF_W = 30;
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+  const CAM_PITCH = (35 * Math.PI) / 180;
+  const CAM_DIST = 120; // 正交相机距离不影响大小，只要够远不裁切
+  const LOOKAHEAD = 12; // 相机中心朝路径前方预偏，让目标块出现在画面右上
+
+  const hemi = new THREE.HemisphereLight(0xe8f2ff, 0x8a7f6f, 0.95);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.position.set(40, 70, 26);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -60;
+  sun.shadow.camera.right = 60;
+  sun.shadow.camera.top = 60;
+  sun.shadow.camera.bottom = -60;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 250;
+  scene.add(sun);
+  scene.add(sun.target);
+
+  // ---------- 块网格：以 Tile 对象为键，引擎裁剪数组不影响映射 ----------
+  interface BlockVis { mesh: THREE.Mesh; squash: number; vel: number; }
+  const blockMap = new Map<Tile, BlockVis>();
+  const tileMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  boxGeo.translate(0, 0.5, 0); // 原点挪到底面，缩放时向地面压缩
+  const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 32);
+  cylGeo.translate(0, 0.5, 0);
+
+  function syncBlocks() {
+    for (const t of s.tiles) {
+      if (blockMap.has(t)) continue;
+      const mesh = new THREE.Mesh(t.shape === 'cyl' ? cylGeo : boxGeo, tileMat.clone());
+      mesh.material.color.setHSL(t.hue, 0.42, 0.6);
+      mesh.scale.set(t.r * 2, t.h, t.r * 2);
+      mesh.position.set(t.cx, 0, t.cz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      blockMap.set(t, { mesh, squash: 1, vel: 0 });
+    }
+    // 引擎裁掉的块移出场景并释放
+    for (const [t, vis] of blockMap) {
+      if (!s.tiles.includes(t)) {
+        scene.remove(vis.mesh);
+        (vis.mesh.material as THREE.Material).dispose();
+        blockMap.delete(t);
+      }
     }
   }
 
-  // ---------- HUD ----------
+  // ---------- 玩家：跳一跳小黑人（圆柱身 + 球头） ----------
+  const player = new THREE.Group();
+  const bodyGeo = new THREE.CylinderGeometry(0.62, 0.95, 1.5, 24);
+  bodyGeo.translate(0, 0.75, 0);
+  const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: 0x23272f }));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 18), new THREE.MeshLambertMaterial({ color: 0x23272f }));
+  head.position.y = 2.1;
+  body.castShadow = true;
+  head.castShadow = true;
+  player.add(body, head);
+  player.scale.setScalar(0.85);
+  scene.add(player);
+  let playerSquash = 1;
+  let playerVel = 0;
+
+  // ---------- 尘土粒子（对象池） ----------
+  const dustGeo = new THREE.SphereGeometry(0.22, 8, 6);
+  const dustMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true });
+  const dusts: { m: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
+  for (let i = 0; i < 26; i++) {
+    const m = new THREE.Mesh(dustGeo, dustMat.clone());
+    m.visible = false;
+    scene.add(m);
+    dusts.push({ m, vx: 0, vy: 0, vz: 0, life: 1 });
+  }
+  function burstDust(x: number, y: number, z: number, n: number) {
+    let used = 0;
+    for (const d of dusts) {
+      if (d.life < 1) continue;
+      d.m.visible = true;
+      d.m.position.set(x, y, z);
+      const a = Math.random() * Math.PI * 2;
+      const sp = 2.5 + Math.random() * 3.5;
+      d.vx = Math.cos(a) * sp;
+      d.vz = Math.sin(a) * sp;
+      d.vy = 2 + Math.random() * 3.5;
+      d.life = 0;
+      if (++used >= n) break;
+    }
+  }
+
+  // ---------- 相机跟随 ----------
+  let camYaw = (Math.atan2(s.dirX, s.dirZ) + Math.PI * 1.25) % (Math.PI * 2);
+  let camCX = s.px;
+  let camCY = 3;
+  let camCZ = s.pz;
+
+  const shortestAngle = (from: number, to: number) => {
+    let d = (to - from) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  };
+
+  function updateCamera(dt: number) {
+    // 期望方位角：站在路径侧后方，让前进方向在画面里朝右上
+    const wantYaw = Math.atan2(s.dirX, s.dirZ) + Math.PI + Math.PI / 4;
+    camYaw += shortestAngle(camYaw, wantYaw) * Math.min(1, dt * 3.2);
+    // 中心点：玩家位置 + 朝路径方向预偏；死亡时跟到玩家脚下看坠落
+    const wantX = s.phase === 'dead' ? s.px : s.px + s.dirX * LOOKAHEAD;
+    const wantZ = s.phase === 'dead' ? s.pz : s.pz + s.dirZ * LOOKAHEAD;
+    const k = 1 - Math.exp(-dt * 3.5);
+    camCX += (wantX - camCX) * k;
+    camCZ += (wantZ - camCZ) * k;
+    const y = Math.max(3, s.py - 2);
+    camCY += (y - camCY) * k;
+
+    const off = CAM_DIST * Math.cos(CAM_PITCH);
+    camera.position.set(
+      camCX + Math.sin(camYaw) * off,
+      camCY + CAM_DIST * Math.sin(CAM_PITCH),
+      camCZ + Math.cos(camYaw) * off,
+    );
+    camera.lookAt(camCX, camCY, camCZ);
+    // 平行光跟着相机中心走，阴影只罩可视区
+    sun.position.set(camCX + 40, 70, camCZ + 26);
+    sun.target.position.set(camCX, 0, camCZ);
+  }
+
+  // ---------- 尺寸 ----------
+  function resize() {
+    const w = canvas.clientWidth || 1;
+    const h = canvas.clientHeight || 1;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    const halfW = Math.max(VIEW_HALF_W, 20 * (w / h));
+    const halfH = Math.max(halfW / (w / h), 20);
+    camera.left = -halfW;
+    camera.right = halfW;
+    camera.top = halfH;
+    camera.bottom = -halfH;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  // ---------- HUD / 结算 ----------
   function syncHud() {
     elScore.textContent = String(s.score);
     elCombo.textContent = s.combo > 0 ? `×${2 ** Math.min(s.combo, C.centerCap)}` : '0';
   }
 
-  // ---------- 死亡结算 ----------
+  function toast(text: string) {
+    elToast.textContent = text;
+    elToast.classList.add('on');
+    toastTimer = 0.9;
+  }
+
   function showOver() {
     const { next, newBest } = record(webStore, progress, s.score, jumpsThisRun, s.maxCombo);
     progress = next;
@@ -234,18 +408,22 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
   }
 
   function restart() {
+    for (const [, vis] of blockMap) {
+      scene.remove(vis.mesh);
+      (vis.mesh.material as THREE.Material).dispose();
+    }
+    blockMap.clear();
     s = createState((Math.random() * 0xffffffff) >>> 0);
     jumpsThisRun = 0;
-    parts.length = 0;
-    floats.length = 0;
     elOver.hidden = true;
     syncHud();
+    syncBlocks();
   }
 
   // ---------- 输入 ----------
   function onDown() {
     if (s.phase === 'dead') return;
-    if (elHint.classList.contains('off') === false && s.phase === 'ready') elHint.classList.add('off');
+    if (hintShown) { elHint.classList.add('off'); hintShown = false; }
     if (s.phase !== 'ready' || charging) return;
     charging = true;
     startCharge(s);
@@ -253,8 +431,7 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
   function onUp() {
     if (!charging) return;
     charging = false;
-    const ev = release(s);
-    if (ev.includes('jump')) dust(s.px, s.py, 6);
+    if (release(s).includes('jump')) burstDust(s.px, s.py, s.pz, 5);
   }
 
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
@@ -284,131 +461,14 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
     if (e.key === 'Escape' && !document.documentElement.dataset.boss) exitGame();
   });
 
-  // ---------- 渲染 ----------
-  const camX = () => s.px - (W / scale) * 0.38; // 相机：玩家保持在屏宽 38% 处
-  const sx = (x: number) => (x - camX()) * scale;
-  const sy = (y: number) => H - (y + 2) * scale; // 世界 y=-2 映射到画布底
-
-  const STARS = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * 0.55, r: Math.random() * 1.4 + 0.4 }));
-
-  function drawBg() {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#0b0f17');
-    g.addColorStop(0.75, '#101828');
-    g.addColorStop(1, '#0d1420');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-
-    // 视差星点：横向按相机 0.2 倍速移动
-    ctx.fillStyle = 'rgba(148,163,184,0.35)';
-    for (const st of STARS) {
-      const x = ((st.x * W * 2 - camX() * scale * 0.2) % (W * 2) + W * 2) % (W * 2) - W * 0.5;
-      ctx.beginPath();
-      ctx.arc(x, st.y * H, st.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  function drawTile(t: Tile, isCur: boolean, isNext: boolean) {
-    const x = sx(t.x); const y = sy(t.top);
-    const w = t.w * scale; const h = (t.top + 2) * scale; // 到地面基线以下的厚度
-    if (x + w < -20 || x > W + 20) return;
-
-    // 格身：深色代码块
-    ctx.fillStyle = isCur ? '#1e293b' : '#16202f';
-    ctx.fillRect(x, y, w, h);
-    // 霓虹顶边
-    ctx.fillStyle = isNext ? '#38bdf8' : '#334155';
-    ctx.fillRect(x, y, w, 3);
-    // 顶面中心刻度（下一格的目标提示）
-    if (isNext) {
-      ctx.fillStyle = 'rgba(56,189,248,0.5)';
-      ctx.fillRect(x + w / 2 - 1, y + 3, 2, 5);
-    }
-    // 代码块符号 </>，呼应"踩过的格是 commit"
-    ctx.fillStyle = 'rgba(148,163,184,0.18)';
-    ctx.font = `${Math.min(14, w * 0.3)}px monospace`;
-    ctx.textAlign = 'center';
-    ctx.fillText('</>', x + w / 2, y + h * 0.5);
-  }
-
-  function drawPlayer() {
-    // 蓄力时压扁抖动，飞行中前倾
-    let sq = 1;
-    if (s.phase === 'charging') sq = 1 - chargePower(s.chargeTime) * 0.35;
-    const size = 1.6 * scale; // 1.6 世界单位见方
-    const x = sx(s.px); const y = sy(s.py);
-    ctx.save();
-    ctx.translate(x, y);
-    if (s.phase === 'flying') ctx.rotate(Math.atan2(-s.vy, s.vx) * 0.3);
-    ctx.scale(1 / sq, sq);
-    // 身体
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.roundRect(-size / 2, -size, size, size, size * 0.22);
-    ctx.fill();
-    // 眼睛
-    ctx.fillStyle = '#0b0f17';
-    ctx.beginPath();
-    ctx.arc(-size * 0.14, -size * 0.62, size * 0.09, 0, Math.PI * 2);
-    ctx.arc(size * 0.14, -size * 0.62, size * 0.09, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawCharge() {
-    if (s.phase !== 'charging') return;
-    const p = chargePower(s.chargeTime);
-    // 蓄力条：玩家头顶，随蓄力变红
-    const x = sx(s.px); const y = sy(s.py) - 1.6 * scale - 12;
-    const w = 70 * scale / 8;
-    ctx.fillStyle = 'rgba(15,23,42,0.8)';
-    ctx.fillRect(x - w / 2, y, w, 6);
-    ctx.fillStyle = p < 0.85 ? '#38bdf8' : '#f87171';
-    ctx.fillRect(x - w / 2, y, w * p, 6);
-    // 落点预览弧线：与 release 相同的抛物线配平（含目标格高差），只画轨迹不画落点标记
-    if (p > 0.02) {
-      const tgt = s.tiles[s.idx + 1]!;
-      const L = jumpLength(p);
-      const T = C.flightBase + C.flightSpan * p;
-      const vy0 = (tgt.top - s.py) / T + (C.gravity * T) / 2;
-      ctx.strokeStyle = 'rgba(56,189,248,0.25)';
-      ctx.setLineDash([4, 6]);
-      ctx.beginPath();
-      for (let i = 0; i <= 12; i++) {
-        const t = (i / 12) * T;
-        const ax = sx(s.px + (L / T) * t);
-        const ay = sy(s.py + vy0 * t - 0.5 * C.gravity * t * t);
-        if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-  }
-
-  function drawFx(dt: number) {
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const p = parts[i]!;
-      p.life += dt;
-      if (p.life > p.max) { parts.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 60 * dt;
-      ctx.fillStyle = `rgba(148,163,184,${1 - p.life / p.max})`;
-      ctx.fillRect(sx(p.x) - 1.5, sy(p.y) - 1.5, 3, 3);
-    }
-    for (let i = floats.length - 1; i >= 0; i--) {
-      const f = floats[i]!;
-      f.life += dt;
-      if (f.life > 1) { floats.splice(i, 1); continue; }
-      ctx.globalAlpha = 1 - f.life;
-      ctx.fillStyle = f.color;
-      ctx.font = 'bold 20px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(f.text, sx(f.x), sy(f.y + f.life * 3));
-      ctx.globalAlpha = 1;
-    }
-  }
-
   // ---------- 主循环 ----------
+  const SPRING_K = 130;
+  const SPRING_C = 13;
+  const integrate = (vis: { squash: number; vel: number }, target: number, dt: number) => {
+    vis.vel += ((target - vis.squash) * SPRING_K - vis.vel * SPRING_C) * dt;
+    vis.squash += vis.vel * dt;
+  };
+
   let last = performance.now();
   function loop(now: number) {
     const dt = Math.min((now - last) / 1000, 0.05); // 帧间隔钳制，防切后台回来瞬移
@@ -418,28 +478,69 @@ const description = '按住蓄力，松手起跳，落点必须在下一块格�
       for (const ev of tick(s, dt)) {
         if (ev === 'land' || ev === 'center') {
           jumpsThisRun += 1;
-          dust(s.px, s.py, 10);
-          if (ev === 'center') {
-            floats.push({ x: s.px, y: s.py + 2, text: `PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`, life: 0, color: '#38bdf8' });
-          }
+          burstDust(s.px, s.py, s.pz, 12);
+          const vis = blockMap.get(s.tiles[s.idx]!)!;
+          vis.vel = -5.5; // 落地冲击波：块被压下去再弹起
+          playerVel = -7;
+          if (ev === 'center') toast(`PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`);
           syncHud();
         }
         if (ev === 'death') { charging = false; syncHud(); showOver(); }
       }
     }
 
-    drawBg();
-    const from = Math.max(0, s.idx - 1);
-    for (let i = from; i < s.tiles.length; i++) {
-      drawTile(s.tiles[i]!, i === s.idx, i === s.idx + 1);
+    // 蓄力反馈：角色与脚下块一起被压缩（跳一跳同款）
+    const p = s.phase === 'charging' ? chargePower(s.chargeTime) : 0;
+    elPower.style.width = `${p * 100}%`;
+
+    syncBlocks();
+
+    // 块压缩动画
+    for (const [t, vis] of blockMap) {
+      const target = t === s.tiles[s.idx] && s.phase === 'charging' ? 1 - p * 0.22 : 1;
+      integrate(vis, target, dt);
+      const base = t.h;
+      vis.mesh.scale.set(t.r * 2, Math.max(0.05, base * vis.squash), t.r * 2);
     }
-    drawCharge();
-    drawPlayer();
-    drawFx(dt);
+
+    // 角色压缩/伸展动画（蓄力压扁、落地回弹、飞行微伸展）
+    const pTarget = s.phase === 'charging' ? 1 - p * 0.35 : 1;
+    playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
+    playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
+    const sq = s.phase === 'flying' ? Math.min(1.12, playerSquash * 1.08) : playerSquash;
+    const xz = 0.85 * (1 + (1 - sq) * 0.5); // 压扁时横向外扩，体积感守恒
+    player.scale.set(xz, 0.85 * sq, xz);
+    player.position.set(s.px, s.py, s.pz);
+    // 朝向路径方向
+    player.rotation.y = Math.atan2(s.dirX, s.dirZ);
+
+    // 尘土粒子
+    for (const d of dusts) {
+      if (d.life >= 1) continue;
+      d.life = Math.min(1, d.life + dt * 2.2);
+      d.m.position.x += d.vx * dt;
+      d.m.position.y += d.vy * dt;
+      d.m.position.z += d.vz * dt;
+      d.vy -= 14 * dt;
+      const m = d.m.material as THREE.MeshLambertMaterial;
+      m.opacity = 0.9 * (1 - d.life);
+      d.m.scale.setScalar(1 + d.life * 1.6);
+      if (d.life >= 1) d.m.visible = false;
+    }
+
+    // 飘字消退
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) elToast.classList.remove('on');
+    }
+
+    updateCamera(dt);
+    renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
 
   resize();
   syncHud();
+  syncBlocks();
   requestAnimationFrame(loop);
 </script>

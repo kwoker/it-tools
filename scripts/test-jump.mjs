@@ -1,4 +1,4 @@
-// 跳格子逻辑自测：esbuild 打包 TS 逻辑层直接跑 node，不引入测试框架
+// 跳格子逻辑自测（3D 版）：esbuild 打包 TS 逻辑层直接跑 node，不引入测试框架
 // 两件套（站内游戏自测约定）：全流程随机模拟 + 不变量断言
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -30,34 +30,33 @@ const DT = 1 / 240; // 固定小步长，模拟渲染帧推进
 function playOneJump(s, holdSec) {
   const events = [];
   logic.startCharge(s);
-  // 分步蓄到 holdSec
   let t = 0;
   while (t < holdSec) { events.push(...logic.tick(s, Math.min(DT, holdSec - t))); t += DT; }
   events.push(...logic.release(s));
-  // 推进到非 flying（上限 3 秒防死循环）
   let guard = 0;
   while (s.phase === 'flying' && guard < 3 / DT) { events.push(...logic.tick(s, DT)); guard++; }
   return events;
 }
 
-/** 从状态算"跳到下一格中心"所需蓄力秒数 */
+/** 从状态算"跳到下一块中心"所需蓄力秒数（玩家从当前落点起跳） */
 function aimCenter(s) {
   const tgt = s.tiles[s.idx + 1];
-  const d = tgt.x + tgt.w / 2 - s.px;
+  const d = Math.hypot(tgt.cx - s.px, tgt.cz - s.pz);
   return logic.chargeForDistance(d);
 }
 
-// ---------- 1. 可达性不变量：任意分数段，中心点距离恒在跳距范围内 ----------
+// ---------- 1. 可达性不变量：任意分数段，中心距恒在跳距范围内 ----------
 console.log('▶ 生成器可达性（中心距离 ∈ (MIN_JUMP, MAX_JUMP)）');
 for (let seed = 1; seed <= 300; seed++) {
   const s = logic.createState(seed);
   for (let step = 0; step < 120; step++) {
     const tgt = s.tiles[s.idx + 1];
-    const dCenter = tgt.x + tgt.w / 2 - s.px;
+    const dCenter = Math.hypot(tgt.cx - s.px, tgt.cz - s.pz);
     assert(dCenter > logic.jumpLength(0) + 0.5, `seed ${seed} step ${step} 距离过近可白给`);
     assert(dCenter < logic.jumpLength(1) - 0.5, `seed ${seed} step ${step} 距离超出最大跳距`);
-    s.score += 2; // 只推进难度曲线，不真跳
-    // 手动触发生成：用一次完美跳推进 idx
+    assert(tgt.r >= 4 && tgt.r <= 9, `seed ${seed} step ${step} 半径越界`);
+    assert(tgt.h >= 2 - 1e-9 && tgt.h <= 8 + 1e-9, `seed ${seed} step ${step} 高度越界`);
+    // 完美玩法推进 idx，难度随 score 自然上升
     playOneJump(s, aimCenter(s));
     if (s.phase === 'dead') break;
   }
@@ -70,14 +69,19 @@ for (let seed = 1; seed <= 50; seed++) {
   for (let step = 0; step < 150; step++) {
     const ev = playOneJump(s, aimCenter(s));
     assert(s.phase !== 'dead', `seed ${seed} step ${step} 瞄准中心却死了`);
-    assert(fin(s.px) && fin(s.py), `seed ${seed} step ${step} 出现 NaN`);
-    // 落地后必须站在格子顶中心附近
+    assert(fin(s.px) && fin(s.py) && fin(s.pz), `seed ${seed} step ${step} 出现 NaN`);
+    // 落地后必须站在块顶、落点在块内
     const cur = s.tiles[s.idx];
-    const onTop = Math.abs(s.py - cur.top) < 1e-6;
-    const inTile = s.px >= cur.x && s.px <= cur.x + cur.w;
-    assert(onTop && inTile, `seed ${seed} step ${step} 落地位置不在格顶`);
+    const onTop = Math.abs(s.py - cur.h) < 1e-6;
+    const off = Math.hypot(s.px - cur.cx, s.pz - cur.cz);
+    assert(onTop && off <= cur.r + 1e-9, `seed ${seed} step ${step} 落地位置不在块顶（off=${off} r=${cur.r}）`);
     assert(ev.includes('center'), `seed ${seed} step ${step} 瞄准中心未判 center`);
     assert(ev.filter((e) => e === 'center' || e === 'land').length === 1, `一次跳产生多次落地事件`);
+    // 转向事件后方向必须仍是轴向单位向量
+    if (ev.includes('turn')) {
+      const ax = Math.abs(s.dirX) === 1 || Math.abs(s.dirZ) === 1;
+      assert(ax && s.dirX * s.dirZ === 0, `seed ${seed} step ${step} 转向后方向非法`);
+    }
   }
 }
 
@@ -87,17 +91,18 @@ console.log('▶ 计分与连击');
   const s = logic.createState(42);
   let expected = 0;
   for (let step = 0; step < 40; step++) {
-    const before = s.score;
     const comboBefore = s.combo;
-    // 交替：瞄准中心（连击）/ 瞄格边（普通落点）
     if (step % 2 === 0) {
       playOneJump(s, aimCenter(s));
       expected += 2 ** Math.min(comboBefore + 1, 5);
     } else {
+      // 瞄"块边缘内侧 0.4 单位"：落得上但不进中心容差
       const tgt = s.tiles[s.idx + 1];
-      // 瞄格子前缘内侧 0.5 单位（保证落格但不进中心容差）
-      const d = tgt.x + 0.5 - s.px;
-      playOneJump(s, logic.chargeForDistance(d));
+      const dx = tgt.cx - s.px;
+      const dz = tgt.cz - s.pz;
+      const dist = Math.hypot(dx, dz) || 1;
+      const aim = Math.hypot(tgt.cx + (dx / dist) * (tgt.r - 0.4) - s.px, tgt.cz + (dz / dist) * (tgt.r - 0.4) - s.pz);
+      playOneJump(s, logic.chargeForDistance(aim));
       expected += 1;
       assert(s.combo === 0, '普通落地未清连击');
     }
@@ -106,20 +111,18 @@ console.log('▶ 计分与连击');
   }
 }
 
-// ---------- 4. 死亡三分支：过短 / 过长 / 掉落，终态正确 ----------
+// ---------- 4. 死亡分支：过短 / 过长，终态正确 ----------
 console.log('▶ 死亡判定');
 for (let seed = 1; seed <= 50; seed++) {
   const s = logic.createState(seed);
-  // 过短：跳距只到当前格中心（远不够下一格）
   const ev = playOneJump(s, 0.05);
   assert(s.phase === 'dead' && s.deathCause === 'short', `seed ${seed} 过短未判 short（${s.deathCause}）`);
   assert(ev.includes('death'), '死亡未发 death 事件');
 }
 for (let seed = 1; seed <= 50; seed++) {
   const s = logic.createState(seed);
-  // 过长：满蓄力跳穿下一格
-  playOneJump(s, 10); // 超过 MAX_CHARGE 也应封顶为满力
-  assert(s.phase === 'dead', `seed ${seed} 满蓄力未死（该跳穿则死或恰好落上——检查生成器难度上限）`);
+  playOneJump(s, 10); // 超过 MAX_CHARGE 封顶为满力
+  assert(s.phase === 'dead', `seed ${seed} 满蓄力未死（应跳穿目标块）`);
 }
 
 // ---------- 5. 随机猴测：乱按蓄力时长，引擎不崩、不变量成立 ----------
@@ -134,9 +137,9 @@ for (let game = 0; game < 200; game++) {
     playOneJump(s, rand() * 2);
     steps++;
     totalJumps++;
-    assert(fin(s.px) && fin(s.py) && fin(s.score), `猴测 game ${game} 出现 NaN`);
-    assert(s.tiles.length <= 40, `猴测 game ${game} 格子数组失控膨胀(${s.tiles.length})`);
-    assert(s.tiles[s.idx + 1] != null && s.tiles[s.idx + 2] != null, `猴测 game ${game} 前方格子预生成缺失`);
+    assert(fin(s.px) && fin(s.py) && fin(s.pz) && fin(s.score), `猴测 game ${game} 出现 NaN`);
+    assert(s.tiles.length <= 40, `猴测 game ${game} 块数组失控膨胀(${s.tiles.length})`);
+    assert(s.tiles[s.idx + 1] != null && s.tiles[s.idx + 2] != null, `猴测 game ${game} 前方块预生成缺失`);
     assert(s.score >= 0, `猴测 game ${game} 分数为负`);
   }
 }

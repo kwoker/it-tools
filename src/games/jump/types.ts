@@ -1,49 +1,64 @@
 // 跳格子 · 纯逻辑层类型定义（零 DOM/BOM 依赖，网页与小程序共用）
+// 3D 版：块中心在 XZ 平面（cx, cz），Y 轴向上，块从地面 y=0 垫到 y=h，顶面即落点平面
+// 判定口径与微信跳一跳一致：落点到块中心的水平距离 ≤ 块半径才算落地
 
-/** 一块格子：x 为左边缘，w 为宽度，top 为顶面高度（y 轴向上，地面基线 0） */
+/** 一块格子：中心 (cx, cz)，顶面半径 r（圆判定），块高 h（顶面高度），hue 供渲染层取色 */
 export interface Tile {
-  x: number;
-  w: number;
-  top: number;
+  cx: number;
+  cz: number;
+  /** 顶面判定半径（世界单位） */
+  r: number;
+  /** 块高 = 顶面 y 坐标 */
+  h: number;
+  /** 随机色相 [0,1)，渲染层 setHSL 取色 */
+  hue: number;
+  /** 块形状：box 方块 / cyl 圆柱 */
+  shape: 'box' | 'cyl';
 }
 
 /** 游戏阶段状态机：待蓄力 → 蓄力中 → 飞行中；死亡为终态 */
 export type Phase = 'ready' | 'charging' | 'flying' | 'dead';
 
 /** 死亡原因，渲染层用它出毒舌文案 */
-export type DeathCause = 'short' | 'overshoot' | 'fell';
+export type DeathCause = 'short' | 'overshoot' | 'fell' | 'side';
 
 /** tick 期间产生的事件，渲染层据此播动画/音效，不参与逻辑 */
 export type GameEvent =
   | 'jump' // 起跳
   | 'land' // 普通落地（连击清零）
   | 'center' // 中心落地（连击+1）
+  | 'turn' // 落地后路径转向 90°（渲染层转相机）
   | 'death' // 死亡
   | 'newbest'; // 刷新最高分
 
 export interface GameState {
-  /** 伪随机流（xorshift32），决定无尽格子的间距/宽窄/高度 */
+  /** 伪随机流状态（xorshift32），决定无尽块的间距/半径/高度/色相/转向 */
   rngState: number;
-  /** 场上格子，保证 [当前格, 当前格+2] 范围内一定存在（前方始终预生成两块） */
+  /** 场上块，保证 [当前块, 当前块+2] 范围内一定存在（前方始终预生成两块） */
   tiles: Tile[];
-  /** 玩家当前所在格子的下标（tiles 内的绝对下标） */
+  /** 玩家当前所在块的下标（tiles 内的绝对下标） */
   idx: number;
   phase: Phase;
   /** 蓄力已按住的秒数（phase 为 charging 时增长） */
   chargeTime: number;
-  /** 玩家脚底位置（飞行中逐帧推进；ready 时为当前格顶中心） */
+  /** 玩家脚底位置（飞行中逐帧推进；ready 时为落点） */
   px: number;
   py: number;
-  /** 速度（飞行中有效） */
+  pz: number;
+  /** 速度（飞行中有效），水平速度沿起跳方向 */
   vx: number;
   vy: number;
-  /** 当前飞行目标格下标（release 时锁定为 idx+1） */
+  vz: number;
+  /** 当前路径方向（单位向量，轴向 ±X/±Z），起跳方向 = 该向量 */
+  dirX: number;
+  dirZ: number;
+  /** 当前飞行目标块下标（release 时锁定为 idx+1） */
   target: number;
   /** 本局得分 */
   score: number;
   /** 连击数（连续中心落地次数） */
   combo: number;
-  /** 历史最高连击 */
+  /** 单局最高连击 */
   maxCombo: number;
   /** 死亡原因（phase 为 dead 时有效） */
   deathCause: DeathCause | null;
