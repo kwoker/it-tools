@@ -18,15 +18,16 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         <span class="jp-stat">分数 <b id="jp-score">0</b></span>
         <span class="jp-stat">最高 <b id="jp-best">0</b></span>
         <span class="jp-stat">连击 <b id="jp-combo">0</b></span>
+        <button class="jp-btn ghost" id="jp-sound" type="button" title="音效开关">🔊</button>
         <button class="jp-btn ghost" id="jp-exit" type="button">收工 ESC</button>
       </div>
     </header>
 
     <div class="jp-view">
       <canvas id="jp-canvas" aria-label="跳格子游戏画面"></canvas>
-      <!-- 蓄力条：块与角色的压缩是主反馈，这条只做精确参考 -->
+      <!-- 蓄力条：只做精确参考，主反馈是块与角色的压缩 -->
       <div id="jp-power" class="jp-power"><i id="jp-power-i"></i></div>
-      <div id="jp-hint" class="jp-hint">👇 按住屏幕任意位置蓄力，松手起跳</div>
+      <div id="jp-hint" class="jp-hint">👇 按住蓄力，松手起跳</div>
       <div id="jp-toast" class="jp-toast" aria-live="polite"></div>
     </div>
 
@@ -59,9 +60,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: linear-gradient(180deg, #d9e8f5 0%, #cfe0ee 55%, #e8e2d8 100%);
+    background: linear-gradient(180deg, #cfe4f3 0%, #d8e6ef 45%, #e8e2d8 100%);
     display: flex;
     flex-direction: column;
+    user-select: none;
+    -webkit-user-select: none;
   }
   #jp-stage.hidden { display: none; }
 
@@ -69,18 +72,19 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     padding: 10px 18px;
     color: #334155;
-    background: rgba(255, 255, 255, 0.6);
-    border-bottom: 1px solid rgba(51, 65, 85, 0.12);
+    background: rgba(255, 255, 255, 0.55);
+    border-bottom: 1px solid rgba(51, 65, 85, 0.1);
     z-index: 2;
+    flex: none;
   }
-  .jp-hud-l { display: flex; align-items: baseline; gap: 12px; }
-  .jp-hud-l h1 { margin: 0; font-size: 18px; }
-  .jp-hud-l p { margin: 0; font-size: 12px; opacity: 0.55; }
+  .jp-hud-l { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .jp-hud-l h1 { margin: 0; font-size: 18px; white-space: nowrap; }
+  .jp-hud-l p { margin: 0; font-size: 12px; opacity: 0.55; white-space: nowrap; }
   .jp-hud-r { display: flex; align-items: center; gap: 14px; font-size: 13px; }
-  .jp-stat b { color: #0369a1; font-size: 16px; }
+  .jp-stat b { color: #0369a1; font-size: 16px; font-variant-numeric: tabular-nums; }
 
   .jp-btn {
     padding: 8px 18px;
@@ -91,10 +95,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     font-weight: 700;
     font-size: 14px;
     cursor: pointer;
+    touch-action: manipulation;
   }
   .jp-btn.ghost {
     background: transparent;
-    border: 1px solid rgba(51, 65, 85, 0.4);
+    border: 1px solid rgba(51, 65, 85, 0.35);
     color: #334155;
     font-weight: 400;
   }
@@ -106,33 +111,35 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   .jp-power {
     position: absolute;
     left: 50%;
-    bottom: 22px;
+    bottom: max(20px, env(safe-area-inset-bottom));
     width: 180px;
     height: 8px;
     margin-left: -90px;
     border-radius: 999px;
-    background: rgba(51, 65, 85, 0.15);
+    background: rgba(51, 65, 85, 0.14);
     overflow: hidden;
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
   }
+  .jp-power.on { opacity: 1; }
   .jp-power i {
     display: block;
     width: 0;
     height: 100%;
     border-radius: 999px;
     background: linear-gradient(90deg, #0369a1, #f97316);
-    transition: width 0.05s linear;
   }
 
   .jp-hint {
     position: absolute;
     left: 50%;
-    top: 46%;
+    top: 44%;
     transform: translate(-50%, 0);
     padding: 8px 18px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.75);
-    border: 1px solid rgba(3, 105, 161, 0.25);
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(3, 105, 161, 0.22);
     color: #0c4a6e;
     font-size: 14px;
     white-space: nowrap;
@@ -186,12 +193,25 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   .jp-over-btns { display: flex; gap: 12px; justify-content: center; }
 
   #jp-rest { max-width: 640px; margin: 40px auto; padding: 0 20px; text-align: left; }
+
+  /* 手机：HUD 收紧，副标题让位 */
+  @media (max-width: 640px) {
+    .jp-hud { padding: 8px 12px; gap: 8px; }
+    .jp-hud-l { gap: 8px; }
+    .jp-hud-l h1 { font-size: 16px; }
+    .jp-hud-l p { display: none; }
+    .jp-hud-r { gap: 10px; font-size: 12px; }
+    .jp-stat b { font-size: 15px; }
+    .jp-btn { padding: 6px 14px; font-size: 13px; }
+    .jp-power { width: 140px; margin-left: -70px; }
+  }
 </style>
 
 <script>
   import * as THREE from 'three';
+  import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
   import { CONFIG as C } from '../../games/jump/config';
-  import { chargePower, createState, release, startCharge, tick } from '../../games/jump/engine';
+  import { chargePower, createState, jumpLength, release, startCharge, tick } from '../../games/jump/engine';
   import { loadProgress, record } from '../../games/jump/progress';
   import { webStore } from '../../games/jump/storage';
   import type { GameState, Tile } from '../../games/jump/types';
@@ -204,13 +224,15 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   const elBest = $('jp-best');
   const elCombo = $('jp-combo');
   const elHint = $('jp-hint');
-  const elPower = $('jp-power-i');
+  const elPower = $('jp-power');
+  const elPowerI = $('jp-power-i');
   const elToast = $('jp-toast');
   const elOver = $('jp-over');
   const elOverCause = $('jp-over-cause');
   const elOverScore = $('jp-over-score');
   const elOverBest = $('jp-over-best');
   const rest = $('jp-rest');
+  const elSound = $('jp-sound');
 
   const ROAST: Record<string, string> = {
     short: '还没跳到块上就落地了——这次 commit 连编译都没过。',
@@ -229,88 +251,159 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   let charging = false;
   let hintShown = true;
   let toastTimer = 0;
+  let flightT = 0; // 本次飞行已历时（驱动空翻动画）
+  let chargeP = 0; // 当前蓄力比例（渲染层缓存）
+
+  // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
+  let AC: AudioContext | null = null;
+  let chargeOsc: OscillatorNode | null = null;
+  let chargeGain: GainNode | null = null;
+  let muted = false;
+  const ensureAC = () => {
+    try {
+      if (!AC) {
+        const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (Ctor) AC = new Ctor();
+      }
+      if (AC && AC.state === 'suspended') void AC.resume();
+    } catch { /* 无音频环境忽略 */ }
+  };
+  function beep(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    if (!AC || muted) return;
+    try {
+      const t0 = AC.currentTime + delay;
+      const o = AC.createOscillator();
+      const g = AC.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur);
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g).connect(AC.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.02);
+    } catch { /* 忽略 */ }
+  }
+  function chargeSoundStart() {
+    if (!AC || muted) return;
+    try {
+      chargeOsc = AC.createOscillator();
+      chargeGain = AC.createGain();
+      chargeOsc.type = 'sine';
+      chargeOsc.frequency.value = 180;
+      chargeGain.gain.value = 0.045;
+      chargeOsc.connect(chargeGain).connect(AC.destination);
+      chargeOsc.start();
+    } catch { chargeOsc = null; }
+  }
+  function chargeSoundStop() {
+    try { chargeOsc?.stop(); } catch { /* 忽略 */ }
+    chargeOsc = null;
+    chargeGain = null;
+  }
+  elSound.addEventListener('click', () => {
+    muted = !muted;
+    elSound.textContent = muted ? '🔇' : '🔊';
+    if (muted) chargeSoundStop();
+  });
 
   // ---------- three.js 场景 ----------
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
 
   // 正交相机 = 跳一跳同款"假 3D 看真 3D"等轴测视角
-  const VIEW_HALF_W = 30;
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
-  const CAM_PITCH = (35 * Math.PI) / 180;
-  const CAM_DIST = 120; // 正交相机距离不影响大小，只要够远不裁切
-  const LOOKAHEAD = 12; // 相机中心朝路径前方预偏，让目标块出现在画面右上
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
+  const CAM_PITCH = (40 * Math.PI) / 180; // 俯角 40°：块面与侧面比例最接近原版
+  const CAM_DIST = 160;
 
-  const hemi = new THREE.HemisphereLight(0xe8f2ff, 0x8a7f6f, 0.95);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0xb8a98f, 1.05));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.55);
   sun.position.set(40, 70, 26);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -60;
-  sun.shadow.camera.right = 60;
-  sun.shadow.camera.top = 60;
-  sun.shadow.camera.bottom = -60;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -70;
+  sun.shadow.camera.right = 70;
+  sun.shadow.camera.top = 70;
+  sun.shadow.camera.bottom = -70;
   sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 250;
-  scene.add(sun);
-  scene.add(sun.target);
+  sun.shadow.camera.far = 300;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun, sun.target);
+
+  // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(900, 900),
+    new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 1 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  scene.add(ground);
 
   // ---------- 块网格：以 Tile 对象为键，引擎裁剪数组不影响映射 ----------
-  interface BlockVis { mesh: THREE.Mesh; squash: number; vel: number; }
+  interface BlockVis { mesh: THREE.Mesh; squash: number; vel: number; born: number; }
   const blockMap = new Map<Tile, BlockVis>();
-  const tileMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  boxGeo.translate(0, 0.5, 0); // 原点挪到底面，缩放时向地面压缩
-  const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 32);
+  const roundedBoxGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.16);
+  roundedBoxGeo.translate(0, 0.5, 0); // 原点挪到底面，压缩时向地面沉
+  const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 48);
   cylGeo.translate(0, 0.5, 0);
+
+  /** 马卡龙配色：随机色相、低饱和高亮度；圆柱顶面再亮一档 */
+  function blockMats(hue: number): THREE.Material[] {
+    const side = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(hue, 0.34, 0.68), roughness: 0.9 });
+    const top = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(hue, 0.3, 0.8), roughness: 0.9 });
+    return [side, top, side];
+  }
 
   function syncBlocks() {
     for (const t of s.tiles) {
       if (blockMap.has(t)) continue;
-      const mesh = new THREE.Mesh(t.shape === 'cyl' ? cylGeo : boxGeo, tileMat.clone());
-      mesh.material.color.setHSL(t.hue, 0.42, 0.6);
+      const geo = t.shape === 'cyl' ? cylGeo : roundedBoxGeo;
+      const mesh = new THREE.Mesh(geo, t.shape === 'cyl' ? blockMats(t.hue) : blockMats(t.hue)[0]!);
       mesh.scale.set(t.r * 2, t.h, t.r * 2);
       mesh.position.set(t.cx, 0, t.cz);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
-      blockMap.set(t, { mesh, squash: 1, vel: 0 });
+      blockMap.set(t, { mesh, squash: 1, vel: 0, born: performance.now() });
     }
     // 引擎裁掉的块移出场景并释放
     for (const [t, vis] of blockMap) {
       if (!s.tiles.includes(t)) {
         scene.remove(vis.mesh);
-        (vis.mesh.material as THREE.Material).dispose();
+        const mats = Array.isArray(vis.mesh.material) ? vis.mesh.material : [vis.mesh.material];
+        for (const m of mats) m.dispose();
         blockMap.delete(t);
       }
     }
   }
 
-  // ---------- 玩家：跳一跳小黑人（圆柱身 + 球头） ----------
-  const player = new THREE.Group();
-  const bodyGeo = new THREE.CylinderGeometry(0.62, 0.95, 1.5, 24);
-  bodyGeo.translate(0, 0.75, 0);
-  const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: 0x23272f }));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 18), new THREE.MeshLambertMaterial({ color: 0x23272f }));
-  head.position.y = 2.1;
+  // ---------- 玩家：跳一跳小黑人（两层结构：外层压缩、内层空翻） ----------
+  const player = new THREE.Group(); // 外层：位置 + 朝向 + 压缩
+  const spinner = new THREE.Group(); // 内层：飞行空翻
+  player.add(spinner);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.5, metalness: 0.08 });
+  const bodyGeo = new THREE.CapsuleGeometry(0.66, 0.72, 8, 24);
+  bodyGeo.translate(0, 1.02, 0);
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.6, 28, 22), bodyMat);
+  head.position.y = 1.98;
   body.castShadow = true;
   head.castShadow = true;
-  player.add(body, head);
+  spinner.add(body, head);
   player.scale.setScalar(0.85);
   scene.add(player);
   let playerSquash = 1;
   let playerVel = 0;
 
   // ---------- 尘土粒子（对象池） ----------
-  const dustGeo = new THREE.SphereGeometry(0.22, 8, 6);
-  const dustMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true });
+  const dustGeo = new THREE.SphereGeometry(0.2, 8, 6);
   const dusts: { m: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
   for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(dustGeo, dustMat.clone());
+    const m = new THREE.Mesh(dustGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true }));
     m.visible = false;
     scene.add(m);
     dusts.push({ m, vx: 0, vy: 0, vz: 0, life: 1 });
@@ -320,7 +413,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     for (const d of dusts) {
       if (d.life < 1) continue;
       d.m.visible = true;
-      d.m.position.set(x, y, z);
+      d.m.position.set(x, y + 0.2, z);
+      d.m.scale.setScalar(0.6 + Math.random() * 0.6);
       const a = Math.random() * Math.PI * 2;
       const sp = 2.5 + Math.random() * 3.5;
       d.vx = Math.cos(a) * sp;
@@ -331,11 +425,35 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     }
   }
 
-  // ---------- 相机跟随 ----------
-  let camYaw = (Math.atan2(s.dirX, s.dirZ) + Math.PI * 1.25) % (Math.PI * 2);
-  let camCX = s.px;
-  let camCY = 3;
-  let camCZ = s.pz;
+  // ---------- PERFECT 光环（一个复用网格） ----------
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1, 0.07, 8, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
+  let ringT = 1;
+
+  // ---------- 镜头：一格一格走（跳一跳原版口径） ----------
+  // 蓄力/飞行中镜头纹丝不动；落地后构图目标更新为「当前块与下一块之间」，
+  // 镜头指数阻尼滑过去；转向时方位角随构图一起转；死亡时低头看坠落点
+  interface CamGoal { x: number; y: number; z: number; yaw: number; }
+  let goal: CamGoal = { x: 0, y: 0, z: 0, yaw: 0 };
+  let cur: CamGoal = { x: 0, y: 0, z: 0, yaw: 0 };
+
+  function computeFraming() {
+    const a = s.tiles[s.idx]!;
+    const b = s.tiles[Math.min(s.idx + 1, s.tiles.length - 1)]!;
+    const dx = b.cx - a.cx;
+    const dz = b.cz - a.cz;
+    goal = {
+      x: a.cx + dx * 0.45, // 构图中心落在两块之间，当前块偏左下、下一块偏右上
+      z: a.cz + dz * 0.45,
+      y: Math.min(a.h, b.h) + 2.2,
+      yaw: Math.atan2(dx, dz) + Math.PI + Math.PI / 4, // 相机站路径侧后方 45°
+    };
+  }
 
   const shortestAngle = (from: number, to: number) => {
     let d = (to - from) % (Math.PI * 2);
@@ -345,40 +463,40 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   };
 
   function updateCamera(dt: number) {
-    // 期望方位角：站在路径侧后方，让前进方向在画面里朝右上
-    const wantYaw = Math.atan2(s.dirX, s.dirZ) + Math.PI + Math.PI / 4;
-    camYaw += shortestAngle(camYaw, wantYaw) * Math.min(1, dt * 3.2);
-    // 中心点：玩家位置 + 朝路径方向预偏；死亡时跟到玩家脚下看坠落
-    const wantX = s.phase === 'dead' ? s.px : s.px + s.dirX * LOOKAHEAD;
-    const wantZ = s.phase === 'dead' ? s.pz : s.pz + s.dirZ * LOOKAHEAD;
-    const k = 1 - Math.exp(-dt * 3.5);
-    camCX += (wantX - camCX) * k;
-    camCZ += (wantZ - camCZ) * k;
-    const y = Math.max(3, s.py - 2);
-    camCY += (y - camCY) * k;
+    if (s.phase === 'dead') {
+      // 死亡：镜头中心移到坠落点上方，低头看小黑人掉下去
+      goal = { x: s.px, y: Math.max(2, s.py * 0.6 + 1.5), z: s.pz, yaw: goal.yaw };
+    }
+    const k = 1 - Math.exp(-dt * 5.0); // 位置阻尼
+    const ky = 1 - Math.exp(-dt * 4.0); // 转向阻尼稍慢，转角更从容
+    cur.x += (goal.x - cur.x) * k;
+    cur.y += (goal.y - cur.y) * k;
+    cur.z += (goal.z - cur.z) * k;
+    cur.yaw += shortestAngle(cur.yaw, goal.yaw) * ky;
 
     const off = CAM_DIST * Math.cos(CAM_PITCH);
     camera.position.set(
-      camCX + Math.sin(camYaw) * off,
-      camCY + CAM_DIST * Math.sin(CAM_PITCH),
-      camCZ + Math.cos(camYaw) * off,
+      cur.x + Math.sin(cur.yaw) * off,
+      cur.y + CAM_DIST * Math.sin(CAM_PITCH),
+      cur.z + Math.cos(cur.yaw) * off,
     );
-    camera.lookAt(camCX, camCY, camCZ);
-    // 平行光跟着相机中心走，阴影只罩可视区
-    sun.position.set(camCX + 40, 70, camCZ + 26);
-    sun.target.position.set(camCX, 0, camCZ);
+    camera.lookAt(cur.x, cur.y, cur.z);
+    // 平行光跟构图中心走，阴影罩住可视区
+    sun.position.set(cur.x + 40, 70, cur.z + 26);
+    sun.target.position.set(cur.x, 0, cur.z);
   }
 
-  // ---------- 尺寸 ----------
+  // ---------- 尺寸（手机优先：竖屏保证横向装得下两块） ----------
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
-    const halfW = Math.max(VIEW_HALF_W, 20 * (w / h));
-    const halfH = Math.max(halfW / (w / h), 20);
-    camera.left = -halfW;
-    camera.right = halfW;
+    const aspect = w / h;
+    // 竖屏半宽至少 26 世界单位（装下最远两块），横屏半高至少 30（装下跳跃弧线）
+    const halfH = Math.max(30, 26 / aspect);
+    camera.left = -halfH * aspect;
+    camera.right = halfH * aspect;
     camera.top = halfH;
     camera.bottom = -halfH;
     camera.updateProjectionMatrix();
@@ -410,28 +528,37 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   function restart() {
     for (const [, vis] of blockMap) {
       scene.remove(vis.mesh);
-      (vis.mesh.material as THREE.Material).dispose();
+      const mats = Array.isArray(vis.mesh.material) ? vis.mesh.material : [vis.mesh.material];
+      for (const m of mats) m.dispose();
     }
     blockMap.clear();
     s = createState((Math.random() * 0xffffffff) >>> 0);
     jumpsThisRun = 0;
+    flightT = 0;
     elOver.hidden = true;
     syncHud();
     syncBlocks();
+    computeFraming();
   }
 
   // ---------- 输入 ----------
   function onDown() {
+    ensureAC();
     if (s.phase === 'dead') return;
     if (hintShown) { elHint.classList.add('off'); hintShown = false; }
     if (s.phase !== 'ready' || charging) return;
     charging = true;
+    chargeSoundStart();
     startCharge(s);
   }
   function onUp() {
     if (!charging) return;
     charging = false;
-    if (release(s).includes('jump')) burstDust(s.px, s.py, s.pz, 5);
+    chargeSoundStop();
+    if (release(s).includes('jump')) {
+      flightT = 0;
+      burstDust(s.px, s.py, s.pz, 5);
+    }
   }
 
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
@@ -462,57 +589,87 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   });
 
   // ---------- 主循环 ----------
-  const SPRING_K = 130;
-  const SPRING_C = 13;
-  const integrate = (vis: { squash: number; vel: number }, target: number, dt: number) => {
-    vis.vel += ((target - vis.squash) * SPRING_K - vis.vel * SPRING_C) * dt;
-    vis.squash += vis.vel * dt;
-  };
-
+  const SPRING_K = 170;
+  const SPRING_C = 14;
   let last = performance.now();
+
   function loop(now: number) {
     const dt = Math.min((now - last) / 1000, 0.05); // 帧间隔钳制，防切后台回来瞬移
     last = now;
 
+    // 逻辑推进
     if (s.phase !== 'dead') {
       for (const ev of tick(s, dt)) {
+        if (ev === 'jump') flightT = 0;
         if (ev === 'land' || ev === 'center') {
           jumpsThisRun += 1;
+          flightT = 0;
           burstDust(s.px, s.py, s.pz, 12);
-          const vis = blockMap.get(s.tiles[s.idx]!)!;
-          vis.vel = -5.5; // 落地冲击波：块被压下去再弹起
+          blockMap.get(s.tiles[s.idx]!)!.vel = -5.5; // 落地冲击波：块被压下去再弹起
           playerVel = -7;
-          if (ev === 'center') toast(`PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`);
+          computeFraming(); // 镜头一格一格走：落地才更新构图目标
+          if (ev === 'center') {
+            toast(`PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`);
+            beep('sine', 880, 880, 0.14, 0.12);
+            beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
+            ringT = 0; // 光环从落点扩散
+          } else {
+            beep('triangle', 150, 90, 0.1, 0.14);
+          }
           syncHud();
         }
-        if (ev === 'death') { charging = false; syncHud(); showOver(); }
+        if (ev === 'death') {
+          charging = false;
+          chargeSoundStop();
+          syncHud();
+          showOver();
+          beep('sawtooth', 200, 60, 0.45, 0.14);
+        }
       }
     }
 
-    // 蓄力反馈：角色与脚下块一起被压缩（跳一跳同款）
-    const p = s.phase === 'charging' ? chargePower(s.chargeTime) : 0;
-    elPower.style.width = `${p * 100}%`;
+    // 蓄力反馈：块与角色一起被压缩（跳一跳同款），蓄力条与音高同步
+    chargeP = s.phase === 'charging' ? chargePower(s.chargeTime) : 0;
+    elPower.classList.toggle('on', s.phase === 'charging');
+    elPowerI.style.width = `${chargeP * 100}%`;
+    if (chargeOsc) chargeOsc.frequency.value = 180 + chargeP * 400;
 
     syncBlocks();
 
-    // 块压缩动画
+    // 块：新生成时弹跳出场（0.28s），蓄力时当前块下沉，落地冲击回弹
+    const nowMs = now;
     for (const [t, vis] of blockMap) {
-      const target = t === s.tiles[s.idx] && s.phase === 'charging' ? 1 - p * 0.22 : 1;
-      integrate(vis, target, dt);
-      const base = t.h;
-      vis.mesh.scale.set(t.r * 2, Math.max(0.05, base * vis.squash), t.r * 2);
+      const target = t === s.tiles[s.idx] && s.phase === 'charging' ? 1 - chargeP * 0.16 : 1;
+      vis.vel += ((target - vis.squash) * SPRING_K - vis.vel * SPRING_C) * dt;
+      vis.squash += vis.vel * dt;
+      const born = Math.min(1, (nowMs - vis.born) / 280);
+      const pop = born < 1 ? 1 - (1 - born) ** 2 : 1; // ease-out 比例
+      vis.mesh.scale.set(t.r * 2 * pop, Math.max(0.05, t.h * vis.squash) * pop, t.r * 2 * pop);
     }
 
-    // 角色压缩/伸展动画（蓄力压扁、落地回弹、飞行微伸展）
-    const pTarget = s.phase === 'charging' ? 1 - p * 0.35 : 1;
+    // 角色：蓄力下蹲 → 起跳伸展 → 空中前空翻（一圈恰好在落地时转完）
+    const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.32 : 1;
     playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
     playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
-    const sq = s.phase === 'flying' ? Math.min(1.12, playerSquash * 1.08) : playerSquash;
-    const xz = 0.85 * (1 + (1 - sq) * 0.5); // 压扁时横向外扩，体积感守恒
-    player.scale.set(xz, 0.85 * sq, xz);
+    const xz = 0.85 * (1 + (1 - playerSquash) * 0.45); // 压扁时横向外扩，体积感守恒
+    player.scale.set(xz, 0.85 * playerSquash, xz);
     player.position.set(s.px, s.py, s.pz);
-    // 朝向路径方向
     player.rotation.y = Math.atan2(s.dirX, s.dirZ);
+
+    if (s.phase === 'flying') {
+      flightT += dt;
+      // 一次完整空翻的周期 = 本次飞行时长（release 时的蓄力决定）
+      const T = C.flightBase + C.flightSpan * chargePower(s.chargeTime);
+      const prog = Math.min(1, flightT / Math.max(T, 0.01));
+      const speed = Math.hypot(s.vx, s.vz) || 1;
+      // 前滚翻轴 = 速度方向叉乘重力上方向（垂直于运动方向的水平轴）
+      spinner.quaternion.setFromAxisAngle(
+        new THREE.Vector3(s.vz / speed, 0, -s.vx / speed).normalize(),
+        prog * Math.PI * 2,
+      );
+    } else {
+      spinner.quaternion.identity(); // 空翻一整圈落地即归位，无跳变
+    }
 
     // 尘土粒子
     for (const d of dusts) {
@@ -522,10 +679,21 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       d.m.position.y += d.vy * dt;
       d.m.position.z += d.vz * dt;
       d.vy -= 14 * dt;
-      const m = d.m.material as THREE.MeshLambertMaterial;
-      m.opacity = 0.9 * (1 - d.life);
-      d.m.scale.setScalar(1 + d.life * 1.6);
+      (d.m.material as THREE.MeshLambertMaterial).opacity = 0.85 * (1 - d.life);
+      d.m.scale.multiplyScalar(1 + dt * 1.4);
       if (d.life >= 1) d.m.visible = false;
+    }
+
+    // PERFECT 光环扩散
+    if (ringT < 1) {
+      ringT = Math.min(1, ringT + dt * 1.8);
+      ring.visible = true;
+      ring.position.set(s.tiles[s.idx]!.cx, s.tiles[s.idx]!.h + 0.15, s.tiles[s.idx]!.cz);
+      const k = 0.4 + ringT * 3.2;
+      ring.scale.set(k, k, 1);
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - ringT);
+    } else {
+      ring.visible = false;
     }
 
     // 飘字消退
@@ -542,5 +710,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   resize();
   syncHud();
   syncBlocks();
+  computeFraming();
+  cur = { ...goal }; // 开局镜头直接就位，不播放入场 swoop
   requestAnimationFrame(loop);
 </script>
