@@ -103,6 +103,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     color: #334155;
     font-weight: 400;
   }
+  /* 结算横幅是深色半透明底，ghost 按钮换白描边 */
+  .jp-over .jp-btn.ghost {
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #e2e8f0;
+  }
   .jp-btn:hover { filter: brightness(1.12); }
 
   .jp-view { position: relative; flex: 1; min-height: 0; }
@@ -166,31 +171,40 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   }
   .jp-toast.on { opacity: 1; }
 
+  /* 结算横幅：贴顶半透明，不遮场景——用户能一直看到小黑人摔在哪 */
   .jp-over {
     position: absolute;
-    inset: 0;
+    left: 0;
+    right: 0;
+    top: 0;
     display: flex;
-    align-items: center;
     justify-content: center;
-    background: rgba(15, 23, 42, 0.5);
-    backdrop-filter: blur(3px);
+    padding: 14px 16px;
+    background: linear-gradient(to bottom, rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.55) 70%, transparent);
     z-index: 3;
+    animation: jp-over-in 0.35s ease-out;
   }
+  @keyframes jp-over-in { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   /* 作者 display:flex 会盖掉 [hidden] 的 UA display:none，这里必须显式声明 */
   .jp-over[hidden] { display: none; }
   .jp-over-card {
-    text-align: center;
-    padding: 34px 48px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.95);
-    border: 1px solid rgba(51, 65, 85, 0.15);
-    color: #334155;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 12px 26px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(6px);
+    color: #f1f5f9;
   }
-  .jp-over-cause { margin: 0 0 10px; font-size: 15px; color: #dc2626; }
-  .jp-over-score { margin: 0; font-size: 15px; }
-  .jp-over-score b { font-size: 42px; color: #0369a1; }
-  .jp-over-best { margin: 4px 0 18px; font-size: 13px; opacity: 0.6; }
-  .jp-over-btns { display: flex; gap: 12px; justify-content: center; }
+  .jp-over-cause { margin: 0; font-size: 14px; color: #fca5a5; }
+  .jp-over-score { margin: 0; font-size: 14px; }
+  .jp-over-score b { font-size: 30px; color: #fff; margin-right: 2px; }
+  .jp-over-best { margin: 0; font-size: 13px; opacity: 0.75; }
+  .jp-over-btns { display: flex; gap: 10px; }
 
   #jp-rest { max-width: 640px; margin: 40px auto; padding: 0 20px; text-align: left; }
 
@@ -252,6 +266,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   let hintShown = true;
   let toastTimer = 0;
   let flightT = 0; // 本次飞行已历时（驱动空翻动画）
+  let fallSpin = 0; // 坠落翻滚累计角度（驱动摔倒姿态）
   let chargeP = 0; // 当前蓄力比例（渲染层缓存）
 
   // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
@@ -468,8 +483,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   };
 
   function updateCamera(dt: number) {
-    if (s.phase === 'dead') {
-      // 死亡：镜头中心移到坠落点上方，低头看小黑人掉下去
+    if (s.phase === 'falling' || s.phase === 'dead') {
+      // 坠落/死亡：镜头中心跟到坠落点上方，低头看小黑人掉下去
       goal = { x: s.px, y: Math.max(2, s.py * 0.6 + 1.5), z: s.pz, yaw: goal.yaw };
     }
     const k = 1 - Math.exp(-dt * 5.0); // 位置阻尼
@@ -541,6 +556,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     s = createState((Math.random() * 0xffffffff) >>> 0);
     jumpsThisRun = 0;
     flightT = 0;
+    fallSpin = 0;
     elOver.hidden = true;
     syncHud();
     syncBlocks();
@@ -624,12 +640,16 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
           }
           syncHud();
         }
-        if (ev === 'death') {
+        if (ev === 'fall') {
           charging = false;
           chargeSoundStop();
+          beep('sine', 660, 120, 0.7, 0.06); // 下坠滑音：音高一路掉到底
+        }
+        if (ev === 'death') {
           syncHud();
-          showOver();
           beep('sawtooth', 200, 60, 0.45, 0.14);
+          // 坠落演出先播完（小黑人掉出视野），1 秒后才弹顶部结算横幅
+          setTimeout(showOver, 1000);
         }
       }
     }
@@ -674,8 +694,15 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         new THREE.Vector3(s.vz / speed, 0, -s.vx / speed).normalize(),
         ease * Math.PI * 2,
       );
+    } else if (s.phase === 'falling') {
+      // 坠落演出：沿运动方向前扑翻滚，越掉转得越乱（角速度随下坠加快）
+      fallSpin += dt * (4 + Math.min(10, -s.vy * 0.35));
+      const speed = Math.hypot(s.vx, s.vz) || 1;
+      const axis = new THREE.Vector3(s.vz / speed, 0.35, -s.vx / speed).normalize(); // 轴微抬，摔出侧翻感
+      spinner.quaternion.setFromAxisAngle(axis, fallSpin);
     } else {
       spinner.quaternion.identity(); // 空翻一整圈落地即归位，无跳变
+      fallSpin = 0;
     }
 
     // 尘土粒子

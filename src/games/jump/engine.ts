@@ -4,7 +4,7 @@
 // 落点距下一块中心水平距离 ≤ 块半径即落地，≤ perfectR 为 PERFECT 连击
 
 import { CONFIG as C } from './config';
-import type { DeathCause, GameEvent, GameState, Tile } from './types';
+import type { GameEvent, GameState, Tile } from './types';
 
 // ---------- 工具 ----------
 
@@ -91,6 +91,7 @@ export function createState(seed: number): GameState {
     combo: 0,
     maxCombo: 0,
     deathCause: null,
+    pendingCause: null,
   };
   ensureAhead(s);
   return s;
@@ -127,10 +128,25 @@ export function release(s: GameState): GameEvent[] {
 
 /**
  * 推进一帧（秒）。返回本帧产生的事件；死亡为终态，不再推进。
+ * 飞行中脱靶不立即判死：先转 falling 播坠落演出（物理继续），掉穿死亡线才终态。
  */
 export function tick(s: GameState, dt: number): GameEvent[] {
   if (s.phase === 'charging') {
     s.chargeTime += dt;
+    return [];
+  }
+  if (s.phase === 'falling') {
+    // 坠落演出：惯性水平漂移 + 重力加速下掉，掉穿死亡线判死
+    s.vy -= C.gravity * dt;
+    s.px += s.vx * dt;
+    s.py += s.vy * dt;
+    s.pz += s.vz * dt;
+    if (s.py <= C.deathY) {
+      s.phase = 'dead';
+      s.deathCause = s.pendingCause;
+      s.pendingCause = null;
+      return ['death'];
+    }
     return [];
   }
   if (s.phase !== 'flying') return [];
@@ -156,18 +172,22 @@ export function tick(s: GameState, dt: number): GameEvent[] {
     if (off <= tgt.r) {
       return landOn(s, lx, lz, off);
     }
-    // 死因归因：沿起跳方向分量定 short/overshoot，侧偏大算 side
+    // 脱靶：不立即判死，先进入坠落（死因暂存，掉穿死亡线再终态）
     const along = (lx - tgt.cx) * s.vx + (lz - tgt.cz) * s.vz;
     const speed = Math.hypot(s.vx, s.vz) || 1;
-    return die(s, along / speed < -tgt.r ? 'short' : along / speed > tgt.r ? 'overshoot' : 'side');
+    s.phase = 'falling';
+    s.pendingCause = along / speed < -tgt.r ? 'short' : along / speed > tgt.r ? 'overshoot' : 'side';
+    return ['fall'];
   }
 
-  // 掉穿死亡线兜底（正常穿越判定已死，这里防漏）
+  // 飞行中直接掉穿死亡线兜底（罕见：向上跳却判不到穿越，同样先进坠落）
   if (s.py < C.deathY) {
     const tgt2 = s.tiles[s.target]!;
     const along = (s.px - tgt2.cx) * s.vx + (s.pz - tgt2.cz) * s.vz;
     const speed = Math.hypot(s.vx, s.vz) || 1;
-    return die(s, along / speed < 0 ? 'short' : 'overshoot');
+    s.phase = 'falling';
+    s.pendingCause = along / speed < 0 ? 'short' : 'overshoot';
+    return ['fall'];
   }
   return [];
 }
@@ -210,12 +230,4 @@ function landOn(s: GameState, x: number, z: number, off: number): GameEvent[] {
   ensureAhead(s);
   pruneBehind(s);
   return events;
-}
-
-/** 死亡终态 */
-function die(s: GameState, cause: DeathCause): GameEvent[] {
-  s.phase = 'dead';
-  s.deathCause = cause;
-  s.combo = 0;
-  return ['death'];
 }

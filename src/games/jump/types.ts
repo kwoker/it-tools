@@ -16,8 +16,8 @@ export interface Tile {
   shape: 'box' | 'cyl';
 }
 
-/** 游戏阶段状态机：待蓄力 → 蓄力中 → 飞行中；死亡为终态 */
-export type Phase = 'ready' | 'charging' | 'flying' | 'dead';
+/** 游戏阶段状态机：待蓄力 → 蓄力中 → 飞行中 → 坠落中（脱靶后播坠落演出）→ 死亡终态 */
+export type Phase = 'ready' | 'charging' | 'flying' | 'falling' | 'dead';
 
 /** 死亡原因，渲染层用它出毒舌文案 */
 export type DeathCause = 'short' | 'overshoot' | 'fell' | 'side';
@@ -28,7 +28,8 @@ export type GameEvent =
   | 'land' // 普通落地（连击清零）
   | 'center' // 中心落地（连击+1）
   | 'turn' // 落地后路径转向 90°（渲染层转相机）
-  | 'death' // 死亡
+  | 'fall' // 脱靶进入坠落（渲染层跟拍 + 摔落音效）
+  | 'death' // 坠落出界，死亡（渲染层延迟弹结算）
   | 'newbest'; // 刷新最高分
 
 export interface GameState {
@@ -62,6 +63,8 @@ export interface GameState {
   maxCombo: number;
   /** 死亡原因（phase 为 dead 时有效） */
   deathCause: DeathCause | null;
+  /** 坠落期间暂存的死因（falling → dead 时转正为 deathCause） */
+  pendingCause: DeathCause | null;
 }
 
 /** KeyValue 存储接口：网页传 localStorage 适配器，小程序传 wx.setStorageSync 适配器 */

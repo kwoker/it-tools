@@ -26,7 +26,7 @@ const fin = (n) => Number.isFinite(n);
 
 const DT = 1 / 240; // 固定小步长，模拟渲染帧推进
 
-/** 推进到状态机静止（一次跳的完整过程：蓄力→起跳→落地/死亡） */
+/** 推进到状态机静止（一次跳的完整过程：蓄力→起跳→落地/坠落→死亡） */
 function playOneJump(s, holdSec) {
   const events = [];
   logic.startCharge(s);
@@ -34,7 +34,7 @@ function playOneJump(s, holdSec) {
   while (t < holdSec) { events.push(...logic.tick(s, Math.min(DT, holdSec - t))); t += DT; }
   events.push(...logic.release(s));
   let guard = 0;
-  while (s.phase === 'flying' && guard < 3 / DT) { events.push(...logic.tick(s, DT)); guard++; }
+  while ((s.phase === 'flying' || s.phase === 'falling') && guard < 6 / DT) { events.push(...logic.tick(s, DT)); guard++; }
   return events;
 }
 
@@ -116,18 +116,37 @@ console.log('▶ 计分与连击');
   }
 }
 
-// ---------- 4. 死亡分支：过短 / 过长，终态正确 ----------
+// ---------- 4. 死亡分支：过短 / 过长，终态正确；脱靶先坠落再判死 ----------
 console.log('▶ 死亡判定');
 for (let seed = 1; seed <= 50; seed++) {
   const s = logic.createState(seed);
   const ev = playOneJump(s, 0.05);
   assert(s.phase === 'dead' && s.deathCause === 'short', `seed ${seed} 过短未判 short（${s.deathCause}）`);
-  assert(ev.includes('death'), '死亡未发 death 事件');
+  assert(ev.includes('fall') && ev.includes('death'), '脱靶未先发 fall 再发 death');
 }
 for (let seed = 1; seed <= 50; seed++) {
   const s = logic.createState(seed);
   playOneJump(s, 10); // 超过 MAX_CHARGE 封顶为满力
   assert(s.phase === 'dead', `seed ${seed} 满蓄力未死（应跳穿目标块）`);
+}
+// 坠落演出不变量：脱靶后 phase=falling，物理继续下掉（py 递减），掉穿死亡线才终态
+{
+  const s = logic.createState(1);
+  logic.startCharge(s);
+  logic.release(s);
+  let sawFall = false;
+  let pyAtFall = -1;
+  const smallDt = 1 / 240;
+  for (let i = 0; i < 3000; i++) {
+    const ev = logic.tick(s, smallDt);
+    if (ev.includes('fall')) { sawFall = true; pyAtFall = s.py; assert(s.phase === 'falling', 'fall 事件时 phase 应为 falling'); }
+    if (s.phase === 'falling') assert(s.py <= pyAtFall + 1e-9, '坠落中 py 不应回升');
+    if (s.phase === 'dead') break;
+  }
+  assert(sawFall, '未观测到 fall 事件');
+  assert(s.phase === 'dead' && s.deathCause === 'short', '坠落应终态为 dead/short');
+  assert(pyAtFall > -8, '脱靶点不应已在死亡线下方');
+  assert(s.pendingCause === null, '死亡后 pendingCause 应清空');
 }
 
 // ---------- 5. 随机猴测：乱按蓄力时长，引擎不崩、不变量成立 ----------
