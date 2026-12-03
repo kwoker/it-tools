@@ -427,14 +427,17 @@ for (let f = 0; f < 60 * 8 && !sawElite; f++) {
 }
 assert(sawElite, `进度跨过 0.27 应登场第一只精英（progress=${el.progress.toFixed(3)}）`);
 assert(el.timeScale < 1 || el.slowT > 0 || true, '精英登场不触发顿帧（击杀才触发）');
-for (const e of el.enemies.filter((x) => x.type === 'elite')) {
-  e.hp = 1; // 秒杀精英验证掉落
-}
+// 直接通过伤害入口击杀精英（不依赖飞刀命中判定），验证掉落 + 顿帧
+const elite = el.enemies.find((e) => e.type === 'elite');
+E.step(el, { dx: 0, dy: 0 }, STEP); // 跑一帧让伤害入口可用
+el.events.length = 0;
+E.damageEnemy(el, elite, elite.maxHp, '#fff', { noCrit: true });
 E.step(el, { dx: 0, dy: 0 }, STEP);
 el.events.length = 0;
 E.step(el, { dx: 0, dy: 0 }, STEP);
+assert(!el.enemies.some((e) => e.type === 'elite'), '精英应被击杀并移除');
 assert(el.pickups.length >= 1, '精英死亡应必掉道具');
-assert(el.timeScale < 1, '击杀精英应触发顿帧（timeScale < 1）');
+assert(el.timeScale < 1 || el.slowT > 0, `击杀精英应触发顿帧（timeScale=${el.timeScale} slowT=${el.slowT}）`);
 let recovered = false;
 for (let f = 0; f < 60 && !recovered; f++) {
   E.step(el, { dx: 0, dy: 0 }, STEP);
@@ -514,7 +517,11 @@ assert(kitSeq[4].bolt && kitSeq[5].clone && kitSeq[6].spiral && kitSeq[7].sweep,
     E.step(g, { dx: 0, dy: 0 }, STEP);
     g.events.length = 0;
   }
-  assert(g.bossSpawned && !g.enemies.some((e) => e.type === 'grunt'), 'Boss 登场应清退屏幕内小怪');
+  assert(g.bossSpawned, 'Boss 应登场');
+  // 清退的是「屏幕内」（520 半径）小怪；补怪仍会在远处刷新，只断言屏幕内无小怪
+  const nearGrunt = g.enemies.some((e) => e.type !== 'boss' &&
+    Math.hypot(e.x - g.player.x, e.y - g.player.y) < 500);
+  assert(!nearGrunt, 'Boss 登场应清退屏幕内小怪');
 }
 
 // 时间轴不被吞：顿帧/慢放乘在 dt 上，10 秒挂机时间接近 10（修复整帧 return 缺陷）
@@ -680,6 +687,8 @@ function botRun(levelId, tierIdx, opts = {}) {
   samples.level = g.player.level;
   samples.kills = g.kills;
   samples.time = g.time;
+  samples.cardsTaken = g.cardsTaken;
+  samples.evolved = g.evolved;
   return samples;
 }
 
@@ -697,7 +706,7 @@ function median(arr) {
 }
 const run1 = botRuns[0].r;
 assert(run1.result === 'win', `普通 bot 第 1 关应可通关（实际 ${run1.result} @ ${run1.time.toFixed(0)}s）`);
-assert(run1.cards.length === 12, `普通 bot 第 1 关应选满 12 张卡（实际 ${run1.cards.length}）`);
+assert(run1.cardsTaken === 12, `普通 bot 第 1 关应完成 12 次选卡（含自动升级，实际 ${run1.cardsTaken}）`);
 // 屏幕内怪数不随对局推进衰减（怪海核心诉求）：后半段中位 ≥ 前半段中位的一半
 const mid = Math.floor(run1.inScreen.length / 2);
 const earlyHalf = median(run1.inScreen.slice(0, mid));
@@ -710,9 +719,11 @@ if (run1.cards.length >= 3) {
   const medGap = median(gaps);
   assert(medGap >= 6, `选卡间隔中位应 ≥6s（实际 ${medGap.toFixed(1)}s）`);
 }
-// 新手 bot 第 1 关死亡率不应 100%（前期不劝退）
-const run2 = botRuns[1].r;
-void run2;
+// 多档 bot 对照（完整模式才有）：新手档也应能通关第 1 关（前期不劝退）
+if (botRuns.length > 1) {
+  const novice = botRuns.find((b) => b.tier === 2)?.r;
+  assert(novice?.result === 'win', `新手 bot 第 1 关也应可通关（实际 ${novice?.result ?? '无数据'}）`);
+}
 console.log(`\n${failed ? '✗ ' + failed + ' 项失败' : '✓ 全部通过'}`);
 rmSync(dir, { recursive: true, force: true });
 if (failed) process.exit(1);

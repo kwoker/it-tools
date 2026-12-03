@@ -253,12 +253,16 @@ export function updateSpawning(s: GameState, cfg: LevelConfig, dt: number): void
   }
 
   // 怪潮分批进场：剩余队列按速率逐帧刷出（3 秒内全部进场）
+  // 用累加器保留不足 1 只的小数余量，确保精确按 waveRate（只/秒）进场，而非每帧误刷 1 只
   if (s.waveQueue > 0) {
-    let n = s.waveRate * dt;
-    s.waveQueue -= n;
-    while (n > 0 && s.enemies.length < MAX_ENEMIES) {
+    s.waveAcc += s.waveRate * dt;
+    let n = Math.floor(s.waveAcc);
+    s.waveAcc -= n;
+    let budget = Math.min(n, s.waveQueue);
+    s.waveQueue -= budget;
+    while (budget > 0 && s.enemies.length < MAX_ENEMIES) {
       spawnWaveOne(s, cfg);
-      n -= 1;
+      budget -= 1;
     }
     if (s.waveQueue <= 0) s.waveQueue = 0;
   }

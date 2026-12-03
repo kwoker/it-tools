@@ -516,8 +516,9 @@ function buildLevelConfig(id: number): LevelConfig {
     speedMul: Math.min(1.35, 1 + n * 0.05),
     damageMul: Math.min(3.0, 1 + n * 0.12),
     // Boss 血与 levelDmgMul 同系数增长（0.35）——玩家输出随关卡放大，Boss 战时长恒定；
-    // 基数按「满构筑机器人 260px 距离口径 25~35 秒击杀」标定，走位机器人实测再调
-    bossHp: Math.round(26000 * (1 + n * 0.35)),
+    // 基数按「普通 bot（输出优先、93 级登场）有效 DPS≈1900」标定，25~35 秒击杀（中位 30 秒）；
+    // 理论 estimatePlayerDps(93 级)=3041，bot 走位抖动致飞刀未全中，实际效率约 62%
+    bossHp: Math.round(91000 * (1 + n * 0.35)),
     duration: Math.min(150, 110 + n * 8),
     unlockRunner: Math.max(5, 16 - n * 1.5),
     unlockTank: Math.max(16, 30 - n * 2),

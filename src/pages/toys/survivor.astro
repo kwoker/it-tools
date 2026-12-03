@@ -657,14 +657,19 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
 
     // 设置弹窗打开时冻结推进：不 step、不消费事件、不推进特效，画面保持定格
     if (!paused) {
-      if (state.upgrades.length === 0 && !state.victory && !state.gameOver) {
+      if (state.victory || state.gameOver) {
+        // 结局演出：step 的结局分支只递减 endingT、推进特效、到点发 settle（结算层靠 settle 弹出）
+        step(state, { dx: 0, dy: 0 }, dt);
+        consumeEvents(fx, state.events);
+        onEvents(state);
+      } else if (state.upgrades.length === 0) {
         const dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
         const dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
         step(state, { dx: dx + dragX, dy: dy + dragY }, dt);
         consumeEvents(fx, state.events);
         onEvents(state);
         showCards();
-      } else if (state.upgrades.length > 0) {
+      } else {
         consumeEvents(fx, state.events);
         onEvents(state);
       }

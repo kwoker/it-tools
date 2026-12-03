@@ -239,6 +239,7 @@ export interface GameState {
   waveIndex: number; // 已触发的怪潮序号
   waveQueue: number; // 怪潮分批进场：剩余待刷只数
   waveRate: number; // 怪潮进场速率（只/秒）
+  waveAcc: number; // 怪潮进场的小数累加器（不足 1 只的余量跨帧保留）
   waveDir: WaveDir; // 当前怪潮来向
   eliteIndex: number; // 已登场的精英序号
   combo: number;

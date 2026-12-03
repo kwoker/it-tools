@@ -142,33 +142,6 @@ export function updateBoss(s: GameState, e: Enemy, cfg: LevelConfig, kit: BossKi
     }
   }
 
-  // 召唤小怪（第 4 关起）：在 Boss 周围一圈补兵
-  if (kit.summon) {
-    e.summonCd = (e.summonCd ?? 5) - dt;
-    if (e.summonCd <= 0) {
-      e.summonCd = Math.max(5, 8 - bn * 0.25) * cdFactor;
-      const count = Math.min(10, 3 + Math.ceil(bn / 2));
-      const gBase = ENEMY_BASE.grunt;
-      let spawned = 0;
-      for (let k = 0; k < count && s.enemies.length < MAX_ENEMIES; k++) {
-        const a = (k / count) * Math.PI * 2 + s.rng.range(0, Math.PI);
-        const x = clamp(e.x + Math.cos(a) * 72, 16, s.worldW - 16);
-        const y = clamp(e.y + Math.sin(a) * 72, 16, s.worldH - 16);
-        s.enemies.push({
-          id: s.nextId++, type: 'grunt',
-          x, y, vx: 0, vy: 0, knockX: 0, knockY: 0,
-          hp: gBase.hp * cfg.hpMul, maxHp: gBase.hp * cfg.hpMul,
-          radius: gBase.radius, speed: gBase.speed * cfg.speedMul,
-          damage: gBase.damage * cfg.damageMul, xp: gBase.xp,
-          flash: 0, orbitCd: 0, slow: 0, stun: 0, attackCd: 0, phase: 1,
-          orbit: s.rng.range(0, Math.PI * 2),
-        });
-        spawned++;
-      }
-      s.events.push({ type: 'bossSummon', x: e.x, y: e.y, count: spawned });
-    }
-  }
-
   // 大招（第 3 关起）：每 12 秒一次，1 秒预警后生效，必须走位躲开
   updateBossUlt(s, e, dt, bDmg);
 }
