@@ -1,11 +1,11 @@
 // 小六壬推演引擎：数宫、起卦、综合断语
 // 纯逻辑零 DOM/BOM 依赖；农历换算在 lunar.ts 桥接层（小程序复刻时可整层替换）
 
-import { PALACES, TOPIC_READINGS } from './config';
-import type { DivineInput, DivineResult, PalaceIndex, PalaceReading, ThreePalaces } from './types';
+import { PALACES, TOPICS, TOPIC_READINGS } from './config';
+import type { DivineInput, DivineResult, PalaceIndex, PalaceReading, ThreePalaces, TopicKey } from './types';
 
-/** 六宫定义（供页面与测试取用） */
-export { PALACES };
+/** 六宫定义与分宫断语（供页面与测试取用） */
+export { PALACES, TOPIC_READINGS };
 
 /**
  * 从 start 宫起（含起点）顺数 count 次所得宫位
@@ -56,18 +56,27 @@ function isLucky(p: PalaceIndex): boolean {
   return PALACES[p].luck === '吉';
 }
 
+/** 求测分类中文名（与 config.TOPICS 一致） */
+const TOPIC_LABEL = Object.fromEntries(TOPICS.map((t) => [t.key, t.label])) as Record<TopicKey, string>;
+
+/** 取某宫在指定求测分类下的断语（未选分类回退基础释义） */
+function readingFor(idx: PalaceIndex, topic?: TopicKey): string {
+  return topic ? TOPIC_READINGS[topic][idx] : PALACES[idx].meaning;
+}
+
 /**
- * 三宫综合断语：月宫看起因、日宫看过程、时宫看结果（以时宫为重）
- * 组合规则生成式覆盖（六宫两两组合 216 全表不现实，规则取通行断法）
+ * 三宫综合断语：全部按所问何事生成
+ * 结构：特殊组合/整体格局一条 + 起因（月宫）+ 过程（日宫）+ 结果（时宫）三条
+ * 每条都落到具体宫位与该分类的断语上，避免不同问题输出同一套空话
  */
-function summarize(p: ThreePalaces, topicReading: boolean): string[] {
+function summarize(p: ThreePalaces, topic?: TopicKey): string[] {
   const out: string[] = [];
   const names = p.map((i) => PALACES[i].name);
   const lucky = p.map(isLucky);
-  const resultLucky = lucky[2];
-
-  // 特殊组合规则（优先级从高到低）
   const has = (name: string) => names.includes(name);
+  const ask = topic ? `问${TOPIC_LABEL[topic]}` : '此问';
+
+  // 特殊组合与整体格局（优先级从高到低）
   if (has('空亡') && has('留连')) {
     out.push('留连逢空亡：事已纠缠不清，再等也多半落空，此局主「拖到最后一无所有」，尽早放手另图。');
   } else if (has('赤口') && has('空亡')) {
@@ -75,58 +84,62 @@ function summarize(p: ThreePalaces, topicReading: boolean): string[] {
   } else if (has('速喜') && has('空亡')) {
     out.push('速喜逢空亡：先热后冷，好消息来得快散得也快，切莫因一时之喜仓促拍板。');
   } else if (lucky[0] && lucky[1] && lucky[2]) {
-    out.push('三宫俱吉：起因顺、过程稳、结果佳，全盘顺遂，可放心行事。');
+    out.push(`三宫俱吉：${ask}，起因顺、过程稳、结果佳，可放手去做。`);
   } else if (!lucky[0] && !lucky[1] && !lucky[2]) {
-    out.push('三宫俱凶：起因乱、过程阻、结果空，全盘不利，此事暂缓为上，宜静不宜动。');
-  }
-
-  // 结果主导的通断（时宫最重）
-  if (resultLucky) {
-    out.push(`时宫落「${names[2]}」为吉：所求之事终有结果，${PALACES[p[2]].timing}可见分晓。`);
+    out.push(`三宫俱凶：${ask}，起头就乱、过程受阻、结果落空，此事宜缓不宜急。`);
   } else {
-    out.push(`时宫落「${names[2]}」为凶：所求之事结果不妙，${PALACES[p[2]].meaning.split('。')[0]}。`);
+    const pattern = [
+      lucky[0] ? '起因顺' : '起因不利',
+      lucky[1] ? '过程稳' : '过程有阻',
+      lucky[2] ? '结果有果' : '结果落空',
+    ].join('、');
+    out.push(`${ask}：三宫吉凶参半——${pattern}。`);
   }
 
-  // 过程与起因补充
-  if (lucky[0] && !lucky[1]) {
-    out.push(`起于「${names[0]}」而过程逢「${names[1]}」：开局虽好，中途生变，注意过程里的纠缠反复。`);
-  } else if (!lucky[0] && lucky[1]) {
-    out.push(`起于「${names[0]}」而过程得「${names[1]}」：开局不利，好在中途转顺，坚持即可翻盘。`);
+  // 起因 / 过程 / 结果，逐宫落到所问分类的断语
+  // 月宫日宫同落一宫时合并成一句，避免同一断语重复出现
+  if (names[0] === names[1]) {
+    out.push(`起因与过程同落「${names[0]}」：${readingFor(p[0], topic)}`);
+  } else {
+    out.push(`起因看月宫「${names[0]}」：${readingFor(p[0], topic)}`);
+    out.push(`过程看日宫「${names[1]}」：${readingFor(p[1], topic)}`);
   }
-  if (has('赤口') && topicReading) {
-    out.push('局中带赤口：全程留意口舌是非，少与人争执签字画押，能私了不公论。');
-  }
-  return out.slice(0, 4);
+  out.push(`结果看时宫「${names[2]}」：${readingFor(p[2], topic)}${PALACES[p[2]].timing}。`);
+  return out;
 }
 
 /**
- * 大白话综合总结：直接由三宫的宫名与吉凶推导，逐句对应实际卦象，不输出模板空话
+ * 大白话总结：按所问何事 + 三宫实际吉凶推导
+ * 先交代三宫走势，再说明这件事上具体意味着什么（取结果宫对应分类断语）
  */
-function plainSummary(p: ThreePalaces): string {
+function plainSummary(p: ThreePalaces, topic?: TopicKey): string {
   const [m, d, h] = p;
   const names = [PALACES[m].name, PALACES[d].name, PALACES[h].name];
   const lucky = [isLucky(m), isLucky(d), isLucky(h)];
+  const ask = topic ? `问${TOPIC_LABEL[topic]}` : '你问的这件事';
+  const resultMeaning = readingFor(h, topic).split('，')[0];
+
+  let head: string;
   if (lucky[0] && lucky[1] && lucky[2]) {
-    return `起头稳（${names[0]}）、过程顺（${names[1]}）、结果吉（${names[2]}）——三宫全吉，这事整体是成的，放心做，按${PALACES[h].name === '速喜' ? '快节奏' : '平常心'}推进就好。`;
-  }
-  if (!lucky[0] && !lucky[1] && !lucky[2]) {
-    return `起头就不顺（${names[0]}），过程也多波折（${names[1]}），最后落${names[2]}——三宫全凶，这事十有八九难成，建议缓一缓或者换个方向，别硬上。`;
-  }
-  if (lucky[2]) {
-    const bad = !lucky[0] ? '起头' : '过程';
+    head = `${ask}：起头「${names[0]}」稳、过程「${names[1]}」顺、结果「${names[2]}」吉，三宫全吉——这事整体是成的，按部就班去做就行。`;
+  } else if (!lucky[0] && !lucky[1] && !lucky[2]) {
+    head = `${ask}：起头「${names[0]}」就不顺，过程「${names[1]}」多波折，最后落「${names[2]}」——三宫全凶，这事十有八九难成，建议缓一缓或换个方向，别硬上。`;
+  } else if (lucky[2]) {
+    const badRole = !lucky[0] ? '起头' : '过程';
     const badName = !lucky[0] ? names[0] : names[1];
-    return `前半程有坎（${bad}落${badName}，${PALACES[!lucky[0] ? m : d].plain.split('。')[1] ?? '多波折'}），但结果落在${names[2]}是吉的——熬过去这段就能拿到结果，别在半路放弃。`;
+    head = `${ask}：${badRole}「${badName}」有坎，但结果落「${names[2]}」是吉的——熬过这一段就能拿到结果，别在半路放弃。`;
+  } else {
+    const goodRole = lucky[0] ? '起头' : '过程';
+    const goodName = lucky[0] ? names[0] : names[1];
+    head = `${ask}：${goodRole}「${goodName}」不错，可惜结果落「${names[2]}」是凶——开头的好别当定心丸，越到收尾越要收着，见好就收。`;
   }
-  const good = lucky[0] ? '起头' : '过程';
-  const goodName = lucky[0] ? names[0] : names[1];
-  return `${good}不错（${goodName}），可惜结果落在${names[2]}是凶——${PALACES[h].plain.split('。')[1] ?? '结果不妙'}。开头的好别当定心丸，越到后面越要收着，见好就收。`;
+  return `${head}结果这一宫的具体意思是：${resultMeaning}。`;
 }
 
 /** 完整占断 */
-export function judge(palaces: ThreePalaces, topic?: import('./types').TopicKey): DivineResult {
+export function judge(palaces: ThreePalaces, topic?: TopicKey): DivineResult {
   const readings = palaces.map((idx) => {
     const def = PALACES[idx];
-    const reading = topic ? TOPIC_READINGS[topic][idx] : def.meaning;
     const r: PalaceReading = {
       index: idx,
       name: def.name,
@@ -134,14 +147,19 @@ export function judge(palaces: ThreePalaces, topic?: import('./types').TopicKey)
       meaning: def.meaning,
       direction: def.direction,
       timing: def.timing,
-      reading,
+      reading: readingFor(idx, topic),
     };
     return r;
   }) as [PalaceReading, PalaceReading, PalaceReading];
 
-  const summary = summarize(palaces, Boolean(topic));
-  const verdict = isLucky(palaces[2])
-    ? `终落${PALACES[palaces[2]].name}，所求之事有果，吉。`
-    : `终落${PALACES[palaces[2]].name}，所求之事难成，宜缓图。`;
-  return { palaces: readings, summary, plain: plainSummary(palaces), verdict };
+  const summary = summarize(palaces, topic);
+  const resultName = PALACES[palaces[2]].name;
+  const resultMeaning = readingFor(palaces[2], topic).split('，')[0];
+  const verdict = topic
+    ? `问${TOPIC_LABEL[topic]}：终落「${resultName}」为${isLucky(palaces[2]) ? '吉' : '凶'}，${resultMeaning}，${isLucky(palaces[2]) ? '所求可期。' : '此事宜缓图。'}`
+    : isLucky(palaces[2])
+      ? `终落${resultName}，所求之事有果，吉。`
+      : `终落${resultName}，所求之事难成，宜缓图。`;
+
+  return { palaces: readings, summary, plain: plainSummary(palaces, topic), verdict };
 }

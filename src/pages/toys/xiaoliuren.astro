@@ -100,7 +100,7 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
       </div>
     </div>
     <div class="summary">
-      <h3>综合断</h3>
+      <h3>综合断 · 按所问</h3>
       <ul id="summary-list"></ul>
     </div>
   </div>
@@ -176,7 +176,7 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
   import { divine, judge } from '../../games/xiaoliuren/engine';
   import { solarToLunar } from '../../games/xiaoliuren/lunar';
   import { PALACES } from '../../games/xiaoliuren/config';
-  import type { DivineInput, TopicKey } from '../../games/xiaoliuren/types';
+  import type { DivineInput, ThreePalaces, TopicKey } from '../../games/xiaoliuren/types';
 
   const modeEl = document.getElementById('mode') as HTMLSelectElement;
   const solarRow = document.getElementById('solar-row') as HTMLElement;
@@ -191,6 +191,9 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
   const topicPills = Array.from(document.querySelectorAll('.topic-pill')) as HTMLButtonElement[];
 
   let topic: TopicKey | '' = '';
+  /** 最近一次起卦的三宫与本卦说明，切换所问分类时据此重新出断语，不必重新抽卦 */
+  let lastPalaces: ThreePalaces | null = null;
+  let lastMeta = '';
 
   // 起卦方式切换
   function syncMode() {
@@ -205,11 +208,12 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
     solarEl.value = now.toISOString().slice(0, 16);
   }
 
-  // 求测分类
+  // 求测分类：已有结果时切换分类立即按新问题重出结论
   topicPills.forEach((pill) =>
     pill.addEventListener('click', () => {
-      topic = pill.dataset.topic ?? '';
+      topic = (pill.dataset.topic ?? '') as TopicKey | '';
       topicPills.forEach((p) => p.classList.toggle('is-active', p === pill));
+      if (lastPalaces) renderResult(lastPalaces, lastMeta);
     }),
   );
 
@@ -234,10 +238,36 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
     });
   }
 
+  /** 结果渲染：三宫断语、大白话、综合断全部按当前所问分类生成 */
+  function renderResult(palaces: ThreePalaces, meta: string) {
+    const result = judge(palaces, topic || undefined);
+    verdictEl.textContent = meta ? `${meta} · ${result.verdict}` : result.verdict;
+    (document.getElementById('plain-box') as HTMLElement).textContent = result.plain;
+
+    result.palaces.forEach((p, i) => {
+      const card = document.getElementById(`palace-${i}`)!;
+      (card.querySelector('.palace-name') as HTMLElement).textContent = p.name;
+      const luck = card.querySelector('.palace-luck') as HTMLElement;
+      luck.textContent = p.luck;
+      luck.className = `palace-luck ${p.luck === '吉' ? 'luck-ji' : 'luck-xiong'}`;
+      (card.querySelector('.palace-reading') as HTMLElement).textContent = p.reading;
+      (card.querySelector('.palace-meta') as HTMLElement).textContent = `${p.direction} · ${p.timing}`;
+    });
+
+    summaryEl.textContent = '';
+    for (const s of result.summary) {
+      const li = document.createElement('li');
+      li.textContent = s;
+      summaryEl.appendChild(li);
+    }
+    resultEl.hidden = false;
+  }
+
   async function divineNow() {
     goBtn.disabled = true;
     try {
       let input: DivineInput;
+      let meta = '';
       if (modeEl.value === 'numbers') {
         const nums = numEls.map((el) => Math.floor(Number(el.value)));
         if (nums.some((n) => !Number.isInteger(n) || n < 1)) {
@@ -247,11 +277,12 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
           return;
         }
         input = { mode: 'numbers', numbers: nums as [number, number, number] };
+        meta = `报数 ${nums.join(' · ')}`;
       } else {
         const date = modeEl.value === 'now' ? new Date() : new Date(solarEl.value);
         if (Number.isNaN(date.getTime())) throw new Error('日期无效');
         const lunar = solarToLunar(date);
-        verdictEl.dataset.lunar = lunar.label;
+        meta = lunar.label;
         input = { mode: 'lunar', lunar: { month: lunar.month, day: lunar.day, hourZhi: lunar.hourZhi } };
       }
 
@@ -268,33 +299,9 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
         await showStep(labels[i]!, pathText(starts[i]!, counts[i]!, palaces[i]!));
       }
 
-      const result = judge(palaces, topic || undefined);
-      (document.getElementById('plain-box') as HTMLElement).textContent = result.plain;
-      if (input.mode === 'lunar' && verdictEl.dataset.lunar) {
-        verdictEl.textContent = `${verdictEl.dataset.lunar} · ${result.verdict}`;
-      } else if (input.mode === 'numbers') {
-        verdictEl.textContent = `报数 ${input.numbers!.join(' · ')} · ${result.verdict}`;
-      } else {
-        verdictEl.textContent = result.verdict;
-      }
-
-      result.palaces.forEach((p, i) => {
-        const card = document.getElementById(`palace-${i}`)!;
-        (card.querySelector('.palace-name') as HTMLElement).textContent = p.name;
-        const luck = card.querySelector('.palace-luck') as HTMLElement;
-        luck.textContent = p.luck;
-        luck.className = `palace-luck ${p.luck === '吉' ? 'luck-ji' : 'luck-xiong'}`;
-        (card.querySelector('.palace-reading') as HTMLElement).textContent = p.reading;
-        (card.querySelector('.palace-meta') as HTMLElement).textContent = `${p.direction} · ${p.timing}`;
-      });
-
-      summaryEl.textContent = '';
-      for (const s of result.summary) {
-        const li = document.createElement('li');
-        li.textContent = s;
-        summaryEl.appendChild(li);
-      }
-      resultEl.hidden = false;
+      lastPalaces = palaces;
+      lastMeta = meta;
+      renderResult(palaces, meta);
       resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (err) {
       verdictEl.textContent = err instanceof Error ? err.message : '起卦出错';

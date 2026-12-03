@@ -29,6 +29,11 @@ console.log('▶ 六十四卦数据');
 assert(H.ALL_HEXAGRAMS.length === 64, '卦数不为 64');
 assert(H.ALL_HEXAGRAMS.map((h) => h.no).every((n, i) => n === i + 1), '卦序不连续');
 assert(H.hexagramByName('乾').no === 1 && H.hexagramByName('未济').no === 64, '乾/未济卦序错');
+// 内容差异性：64 卦卦辞、断语提示不得大面积雷同（防止模板化输出）
+assert(new Set(H.ALL_HEXAGRAMS.map((h) => h.judgement)).size === 64, '存在重复卦辞');
+assert(H.ALL_HEXAGRAMS.every((h) => h.advice && h.advice.length >= 8), '存在空断语提示');
+assert(new Set(H.ALL_HEXAGRAMS.map((h) => h.advice)).size >= 60, '卦象断语提示大量重复');
+assert(H.ALL_HEXAGRAMS.every((h) => h.lines.every((l) => l.length >= 2)), '存在空爻辞');
 // 既济：下离(101)上坎(010) → 0b010101=21
 assert(H.hexagramByBits([true, false, true, false, true, false]).name === '既济', '既济卦象反查错');
 // 泰：下乾上坤 → 0b111000=56

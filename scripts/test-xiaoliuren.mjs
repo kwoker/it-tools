@@ -119,9 +119,39 @@ assert(luckyAll.plain.includes('三宫全吉') && luckyAll.plain.includes('成')
 const badAll = logic.judge([1, 1, 3]);
 assert(badAll.plain.includes('三宫全凶') && (badAll.plain.includes('难成') || badAll.plain.includes('缓')), '全凶大白话未对应');
 const mixedLuckyEnd = logic.judge([1, 0, 2]); // 起头凶、过程吉、结果吉
-assert(mixedLuckyEnd.plain.includes('起头落留连') && mixedLuckyEnd.plain.includes('速喜'), '结果吉混合大白话未对应实际宫位');
+assert(mixedLuckyEnd.plain.includes('留连') && mixedLuckyEnd.plain.includes('速喜'), '结果吉混合大白话未对应实际宫位');
 const mixedBadEnd = logic.judge([0, 2, 5]); // 起过程吉、结果空亡
-assert(mixedBadEnd.plain.includes('结果落在空亡是凶'), '结果凶混合大白话未对应实际宫位');
+assert(mixedBadEnd.plain.includes('结果落「空亡」是凶'), '结果凶混合大白话未对应实际宫位');
+
+// 所问何事必须体现在结论里：同一卦，不同分类的综合断/大白话/总评都不能相同
+console.log('▶ 按所问分类出结论');
+const P_ = [0, 1, 2]; // 大安/留连/速喜：起因吉、过程凶、结果吉
+const byCareer = logic.judge(P_, 'career');
+const byWealth = logic.judge(P_, 'wealth');
+const byLove = logic.judge(P_, 'love');
+assert(JSON.stringify(byCareer.summary) !== JSON.stringify(byWealth.summary), '事业与财运综合断相同');
+assert(JSON.stringify(byWealth.summary) !== JSON.stringify(byLove.summary), '财运与姻缘综合断相同');
+assert(byCareer.plain !== byWealth.plain, '事业与财运大白话相同');
+assert(byWealth.plain !== byLove.plain, '财运与姻缘大白话相同');
+assert(byCareer.verdict !== byWealth.verdict, '事业与财运总评相同');
+// 每条结论都必须带分类名与对应宫位的分类断语
+const TOPIC_LABELS = { career: '事业', wealth: '财运', love: '姻缘', lost: '寻物', travel: '出行', health: '健康', study: '学业', lawsuit: '是非' };
+for (const [key, label] of Object.entries(TOPIC_LABELS)) {
+  const r = logic.judge(P_, key);
+  assert(r.plain.includes(`问${label}`), `分类 ${key} 大白话未点明所问何事`);
+  assert(r.verdict.includes(`问${label}`), `分类 ${key} 总评未点明所问何事`);
+  assert(r.summary.some((s) => s.includes(label)), `分类 ${key} 综合断未带分类语境`);
+  // 综合断里的起因/过程/结果三条必须分别包含该宫在本分类下的断语首句
+  const expect = [0, 1, 2].map((i) => logic.TOPIC_READINGS[key][i].split('，')[0]);
+  ['起因', '过程', '结果'].forEach((role, i) => {
+    assert(r.summary.some((s) => s.startsWith(`${role}看`) && s.includes(expect[i])), `分类 ${key} 的${role}断语与分宫断语不一致`);
+  });
+}
+// 未选分类时仍可用基础释义出结论
+const noTopic = logic.judge(P_);
+assert(noTopic.plain.includes('你问的这件事'), '未选分类时大白话缺少通用引导');
+assert(noTopic.summary.some((s) => s.startsWith('起因看月宫「大安」')), '未选分类时起因断语缺失');
+
 
 // 完整结果结构
 console.log('▶ 结果结构');
