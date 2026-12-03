@@ -52,18 +52,23 @@ function nextTile(prev: Tile, score: number, dirX: number, dirZ: number, rand: (
   const gap = clamp(gapRaw, C.gapMin, jumpLength(1) - 3.5 - prev.r - r);
   const h = clamp(prev.h + (rand() * 2 - 1) * C.hStep, C.hMin, C.hMax);
   const d = prev.r + gap + r; // 中心距 = 半径 + 空隙 + 半径
-  // 彩蛋柱抽签：礼盒 / 蛋糕 / 蜂蜜罐 / 唱片机，其余普通（概率在 config.bonusOdds）
+  // 彩蛋柱抽签：礼盒 / 蛋糕 / 蜂蜜罐 / 蘑菇 / 唱片机 / 咖啡，其余普通（概率在 config.bonusOdds）
   const roll = rand();
   const odds = C.bonusOdds;
+  const acc = odds.gift + odds.cake + odds.honey;
   const kind = roll < odds.gift
     ? 'gift'
     : roll < odds.gift + odds.cake
       ? 'cake'
-      : roll < odds.gift + odds.cake + odds.honey
+      : roll < acc
         ? 'honey'
-        : roll < odds.gift + odds.cake + odds.honey + odds.vinyl
-          ? 'vinyl'
-          : 'normal';
+        : roll < acc + odds.mushroom
+          ? 'mushroom'
+          : roll < acc + odds.mushroom + odds.vinyl
+            ? 'vinyl'
+            : roll < acc + odds.mushroom + odds.vinyl + odds.coffee
+              ? 'coffee'
+              : 'normal';
   return {
     cx: prev.cx + dirX * d,
     cz: prev.cz + dirZ * d,

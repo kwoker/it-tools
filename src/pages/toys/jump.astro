@@ -254,13 +254,6 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     font-variant-numeric: tabular-nums;
     text-shadow: 0 2px 4px rgba(214, 51, 132, 0.35);
   }
-  #jp-big-score.bump b { animation: jp-jelly 0.4s cubic-bezier(0.22, 1.6, 0.36, 1); }
-  @keyframes jp-jelly {
-    0% { transform: scale(1); }
-    35% { transform: scale(1.35); }
-    65% { transform: scale(0.92); }
-    100% { transform: scale(1); }
-  }
 
   .jp-power {
     position: absolute;
@@ -304,7 +297,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   @keyframes jp-float { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -8px); } }
   .jp-hint.off { display: none; }
 
-  /* PERFECT/彩蛋提示条：果冻质感蓝色煎饼——蓝渐变 + 内高光 + 软阴影，出现时 Q 弹 */
+  /* PERFECT/彩蛋提示条：果冻质感蓝色煎饼——蓝渐变 + 内高光 + 软阴影（Q 弹由 WAAPI 驱动） */
   .jp-toast {
     position: absolute;
     left: 50%;
@@ -323,14 +316,6 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     letter-spacing: 0.02em;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.12s;
-  }
-  .jp-toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); animation: jp-toast-jelly 0.45s cubic-bezier(0.22, 1.6, 0.36, 1); }
-  @keyframes jp-toast-jelly {
-    0% { transform: translate(-50%, 0) scale(0.6); }
-    40% { transform: translate(-50%, 0) scale(1.18); }
-    70% { transform: translate(-50%, 0) scale(0.94); }
-    100% { transform: translate(-50%, 0) scale(1); }
   }
 
   /* 结算横幅：贴顶半透明，不遮场景——用户能一直看到小黑人摔在哪 */

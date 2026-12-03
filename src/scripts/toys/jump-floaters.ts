@@ -1,9 +1,9 @@
 // 跳格子 · 主角头顶飘分模块：中心落地 / 彩蛋柱加分在人物头顶升起淡出
-// 用 Canvas 画文字 → Sprite（始终面向相机）；对象池复用，纹理按「文本+颜色」缓存
-// （落地瞬间不再逐次创建纹理上传 GPU——这是之前跳中中心时画面卡一下的元凶）
-// 颜色约定：飘字颜色 = 柱子本色加深一档（同色相但更明显），无底框无投影，
-// 由 jump.astro 渲染层调用：落地时 spawn 记录出生点（主角头顶上方世界坐标），
-// 之后每帧 update 让飘字原地上升淡出（不跟随主角，跳一跳同款定格在落点上空）
+// 用 Canvas 画文字 → Sprite（始终面向相机）；对象池复用
+// 性能约定（跳中中心卡屏的教训）：**全部纹理在初始化时预生成**——
+// 飘分文本集合有限（连击 +1/+2/+4/+8/+16/+32 与彩蛋固定分），运行时零画布操作零纹理上传，
+// spawn 只做「换指针 + 设位置」，落地帧绝不碰 Canvas / texImage2D / 强制 reflow
+// 颜色约定：白字 + 深蓝描边 + 微投影，任何柱色与背景下都清晰（不跟柱子/皮肤走）
 
 import * as THREE from 'three';
 
@@ -12,6 +12,8 @@ const DURATION = 1.1; // 单个飘字从升起到消失的秒数
 const RISE = 3.2; // 总上升高度（世界单位）
 /** 出生高度（柱顶上方）：小人世界身高最高约 3.6（建模 2.4×缩放 1.5），加 sprite 半高 0.8 取 4.4 才不擦头 */
 const SPAWN_UP = 4.4;
+/** 预生成纹理覆盖的全部分值：连击封顶 2^5 与彩蛋柱固定加分（config.bonusScore 逐项核对） */
+const GAINS = [1, 2, 4, 5, 6, 7, 8, 9, 16, 32];
 
 interface Floater {
   sprite: THREE.Sprite;
@@ -20,24 +22,30 @@ interface Floater {
   rise: number; // 总上升高度
 }
 
-/** 纹理缓存：飘分文本集合有限（+1/+2/+4…×12 调色板色），命中直接复用零上传 */
-const texCache = new Map<string, THREE.CanvasTexture>();
-
-/** 画一张加分文字纹理：无底框无投影，加粗大数字（2x 画布保清晰） */
-function makeTexture(text: string, color: string): THREE.CanvasTexture {
+/** 画一张加分文字：900 圆体大字，白填充 + 深蓝描边 + 微投影，浅天空/深柱子上都清晰 */
+function makeTexture(text: string): THREE.CanvasTexture {
   const scale = 2;
-  const font = `900 ${60 * scale}px ui-rounded, "PingFang SC", system-ui, sans-serif`;
+  const font = `900 ${62 * scale}px ui-rounded, "SF Pro Rounded", "PingFang SC", system-ui, sans-serif`;
   const cv = document.createElement('canvas');
   const probe = cv.getContext('2d')!;
   probe.font = font;
   const tw = Math.max(probe.measureText(text).width, 10);
-  cv.width = Math.ceil(tw + 16 * scale);
-  cv.height = 104 * scale;
+  cv.width = Math.ceil(tw + 24 * scale);
+  cv.height = 110 * scale;
   const ctx = cv.getContext('2d')!;
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
+  ctx.lineJoin = 'round';
+  // 微投影托底（不是底框），让白字在任何背景上都有边界
+  ctx.shadowColor = 'rgba(30, 41, 59, 0.35)';
+  ctx.shadowBlur = 5 * scale;
+  ctx.shadowOffsetY = 3 * scale;
+  ctx.lineWidth = 10 * scale;
+  ctx.strokeStyle = '#1d4ed8'; // 深蓝描边：和白字对比强，与游戏蓝主色呼应
+  ctx.strokeText(text, cv.width / 2, cv.height / 2);
+  ctx.shadowColor = 'transparent'; // 填充不再投影，描边带影即可
+  ctx.fillStyle = '#ffffff';
   ctx.fillText(text, cv.width / 2, cv.height / 2);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -45,28 +53,21 @@ function makeTexture(text: string, color: string): THREE.CanvasTexture {
   return tex;
 }
 
-function getTexture(text: string, color: string): THREE.CanvasTexture {
-  const key = `${text}|${color}`;
-  let tex = texCache.get(key);
-  if (!tex) {
-    tex = makeTexture(text, color);
-    texCache.set(key, tex);
-  }
-  return tex;
-}
-
 export interface Floaters {
-  /** 在 (x, y, z)（主角头顶上方）升起一个加分飘字；color 为柱子本色（number 色值），自动加深一档 */
-  spawn(x: number, y: number, z: number, gain: number, color: number): void;
+  /** 在 (x, y, z)（主角头顶上方）升起一个加分飘字（gain 必须在预生成分值表内） */
+  spawn(x: number, y: number, z: number, gain: number): void;
   /** 每帧推进（秒） */
   update(dt: number): void;
 }
 
 export function createFloaters(scene: THREE.Scene): Floaters {
+  // 初始化时一次性预生成全部分值纹理：运行时 spawn 零画布操作
+  const textures = new Map<number, THREE.CanvasTexture>();
+  for (const gain of GAINS) textures.set(gain, makeTexture(`+${gain}`));
+
   const floaters: Floater[] = [];
   for (let i = 0; i < POOL; i++) {
-    // 初始给一张 1x1 空纹理占位，spawn 时指向缓存纹理；不 transparent 会显示黑底方块
-    const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(document.createElement('canvas')), transparent: true, depthTest: false });
+    const mat = new THREE.SpriteMaterial({ map: textures.get(1)!, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(mat);
     sprite.visible = false;
     sprite.renderOrder = 20; // 盖在场景与光环之上
@@ -75,15 +76,11 @@ export function createFloaters(scene: THREE.Scene): Floaters {
   }
   let idx = 0;
 
-  function spawn(x: number, y: number, z: number, gain: number, color: number) {
+  function spawn(x: number, y: number, z: number, gain: number) {
+    const tex = textures.get(gain);
+    if (!tex) return; // 超出预生成表（不应发生），静默跳过不卡帧
     const f = floaters[idx++ % floaters.length]!;
-    const text = `+${gain}`;
-    // 柱子本色加深一档（S 提到 0.75 / L 压到 0.42）：同色相但比柱子明显，浅色天空下也清晰
-    const c = new THREE.Color(color);
-    const hsl = { h: 0, s: 0, l: 0 };
-    c.getHSL(hsl);
-    c.setHSL(hsl.h, 0.75, 0.42);
-    f.mat.map = getTexture(text, `#${c.getHexString()}`);
+    f.mat.map = tex;
     f.mat.opacity = 1;
     f.sprite.position.set(x, y + SPAWN_UP, z);
     f.sprite.scale.set(3.2, 1.6, 1);

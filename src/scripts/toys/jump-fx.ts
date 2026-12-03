@@ -51,14 +51,14 @@ export function createFx(scene: THREE.Scene): GameFx {
   // 发射源（柱子四周）由渲染层传入，目标（小人身体）每帧刷新为玩家实时位置
   const energies: { m: THREE.Mesh; a: number; r0: number; life: number; dur: number; spin: number; sx: number; sy: number; sz: number; tx: number; ty: number; tz: number }[] = [];
   for (let i = 0; i < 72; i++) {
-    // 不受光材质：能量点保持原色冲击力
-    const m = new THREE.Mesh(energyGeo, new THREE.MeshBasicMaterial({ color: 0x7fffd4, transparent: true }));
+    // 不受光 + 关 tone mapping：ACES 会把小光点压得灰暗（用户实测「颜色不明显」），关掉才保留原色冲击力
+    const m = new THREE.Mesh(energyGeo, new THREE.MeshBasicMaterial({ color: 0x2ee6a8, transparent: true, toneMapped: false }));
     m.visible = false;
     scene.add(m);
     energies.push({ m, a: 0, r0: 1, life: 1, dur: 0.5, spin: 0, sx: 0, sy: 0, sz: 0, tx: 0, ty: 0, tz: 0 });
   }
-  const energyColorLow = new THREE.Color(0x6ee7d8); // 青绿：刚起步
-  const energyColorHigh = new THREE.Color(0xffb347); // 橙金：蓄满炽热
+  const energyColorLow = new THREE.Color(0x2ee6a8); // 亮翡翠青：刚起步
+  const energyColorHigh = new THREE.Color(0xffa716); // 炽金橙：蓄满高热
 
   function chargeEnergy(blockX: number, blockY: number, blockZ: number, px: number, py: number, pz: number, p: number) {
     const color = energyColorLow.clone().lerp(energyColorHigh, p);

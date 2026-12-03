@@ -20,17 +20,6 @@ function stdMat(h: number, s: number, l: number, roughness = 0.85): THREE.MeshSt
   return new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(h, s, l), roughness });
 }
 
-/** 柱子本色（头顶飘分取色用）：普通柱走调色板，彩蛋柱取造型主色，与柱体同色系 */
-export function tileColor(t: Tile): number {
-  switch (t.kind) {
-    case 'gift': return new THREE.Color().setHSL(0.985, 0.52, 0.7).getHex(); // 礼盒粉
-    case 'cake': return new THREE.Color().setHSL(0.08, 0.45, 0.9).getHex(); // 蛋糕橙
-    case 'honey': return new THREE.Color().setHSL(0.11, 0.72, 0.52).getHex(); // 蜜罐琥珀
-    case 'vinyl': return new THREE.Color().setHSL(0.11, 0.72, 0.62).getHex(); // 唱片彩标紫
-    default: return new THREE.Color().setHSL(pickHue(t.hue), 0.46, 0.6).getHex();
-  }
-}
-
 // ---------- 共享几何 ----------
 const roundedBoxGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.18);
 roundedBoxGeo.translate(0, 0.5, 0); // 原点挪到底面：压缩时向地面沉
@@ -63,7 +52,9 @@ export function makeBlockMesh(t: Tile): THREE.Object3D {
   if (t.kind === 'gift') return withShadows(makeGift());
   if (t.kind === 'cake') return withShadows(makeCake());
   if (t.kind === 'honey') return withShadows(makeHoney());
+  if (t.kind === 'mushroom') return withShadows(makeMushroom());
   if (t.kind === 'vinyl') return withShadows(makeVinyl());
+  if (t.kind === 'coffee') return withShadows(makeCoffee());
   const h = pickHue(t.hue);
   if (t.shape === 'cyl') {
     const side = stdMat(h, 0.46, 0.6);
@@ -150,6 +141,59 @@ function makeHoney(): THREE.Group {
   bead.scale.setScalar(0.14);
   bead.position.y = 1.12;
   g.add(body, lid, bead);
+  return g;
+}
+
+/** 🍄 蘑菇柱：白柄 + 红伞白点（毒蝇伞同款），伞顶圆点是中心点提示 */
+function makeMushroom(): THREE.Group {
+  const g = new THREE.Group();
+  // 白柄（略上收的柱）
+  const stem = new THREE.Mesh(cylGeo, stdMat(0.12, 0.18, 0.92, 0.7));
+  stem.scale.set(0.82, 0.55, 0.82);
+  stem.position.y = 0.5;
+  // 红伞：压扁半球
+  const cap = new THREE.Mesh(sphereGeo, stdMat(0.0, 0.78, 0.52, 0.6));
+  cap.scale.set(2.0, 1.1, 2.0);
+  cap.position.y = 0.86;
+  // 白点三颗（顶上一颗就是中心点提示）
+  const spots = [
+    { x: 0, y: 1.28, z: 0, s: 0.16 },
+    { x: 0.42, y: 1.12, z: 0.2, s: 0.1 },
+    { x: -0.3, y: 1.14, z: -0.3, s: 0.09 },
+  ];
+  for (const sp of spots) {
+    const dot = new THREE.Mesh(sphereGeo, stdMat(0.12, 0.15, 0.94, 0.6));
+    dot.scale.setScalar(sp.s * 2);
+    dot.scale.y = sp.s * 1.2;
+    dot.position.set(sp.x, sp.y, sp.z);
+    g.add(dot);
+  }
+  g.add(stem, cap);
+  return g;
+}
+
+/** ☕ 咖啡柱：白瓷杯 + 棕咖液面 + 把手 + 顶上拉花圆点（拉花就是中心点提示） */
+function makeCoffee(): THREE.Group {
+  const g = new THREE.Group();
+  // 杯体：白瓷圆柱
+  const cup = new THREE.Mesh(cylGeo, stdMat(0.1, 0.12, 0.94, 0.35));
+  // 咖啡液面：棕咖圆片贴顶
+  const coffee = new THREE.Mesh(cylGeo, stdMat(0.06, 0.6, 0.3, 0.4));
+  coffee.scale.set(0.88, 0.06, 0.88);
+  coffee.position.y = 1.0;
+  // 拉花心：奶白圆点（中心点提示）
+  const art = new THREE.Mesh(cylGeo, stdMat(0.12, 0.2, 0.95));
+  art.scale.set(0.2, 0.08, 0.2);
+  art.position.y = 1.03;
+  // 把手：竖环
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 10, 20), stdMat(0.1, 0.12, 0.94, 0.35));
+  handle.position.set(0.56, 0.62, 0);
+  handle.rotation.y = Math.PI / 2;
+  // 杯托碟
+  const saucer = new THREE.Mesh(cylGeo, stdMat(0.1, 0.12, 0.9, 0.4));
+  saucer.scale.set(1.15, 0.08, 1.15);
+  saucer.position.y = 0.04;
+  g.add(cup, coffee, art, handle, saucer);
   return g;
 }
 

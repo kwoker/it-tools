@@ -27,11 +27,11 @@ export const CONFIG = {
   r0: 2.5,
   r1: 1.5,
   /** 半径随机抖动：生成半径再乘 [1-R_JITTER, 1+R_JITTER] 并 clamp，柱子大小参差要一眼可辨 */
-  rJitter: 0.22,
+  rJitter: 0.3,
 
   /** 中心距随分数从 gap0 拉大到 gap1（表面到表面的空隙），单块再乘抖动
    * 生成器保证 gap 恒 > 0：任何相邻两块建模永不接触 */
-  gap0: 2.5,
+  gap0: 3.5,
   gap1: 10,
   /** 间距随机抖动：gap 再乘 [1-GAP_JITTER, 1+GAP_JITTER]，节奏忽远忽近要一眼可辨 */
   gapJitter: 0.35,
@@ -58,11 +58,11 @@ export const CONFIG = {
   /** 摔地定格一瞬的再推半径：死亡压扁会横向摊开（最大约 1.13），保证摊开的身体也不嵌进块体 */
   fallDeathR: 1.13,
 
-  /** 彩蛋柱出现概率（按 gift→cake→honey→vinyl 顺序累计抽取，总和即出现率） */
-  bonusOdds: { gift: 0.05, cake: 0.03, honey: 0.02, vinyl: 0.02 },
+  /** 彩蛋柱出现概率（按 gift→cake→honey→mushroom→vinyl→coffee 顺序累计抽取，总和即出现率，约五分之一块是彩蛋） */
+  bonusOdds: { gift: 0.05, cake: 0.04, honey: 0.04, mushroom: 0.03, vinyl: 0.02, coffee: 0.02 },
 
   /** 彩蛋柱中心落地的固定加分（在连击分之外追加） */
-  bonusScore: { gift: 5, cake: 6, honey: 7, vinyl: 8, normal: 0 },
+  bonusScore: { gift: 5, cake: 6, honey: 7, mushroom: 6, vinyl: 8, coffee: 9, normal: 0 },
 
   /** 场上保留的块数量（后方自动裁剪，防止数组无限增长） */
   keepTiles: 8,

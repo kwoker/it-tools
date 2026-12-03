@@ -5,7 +5,7 @@
   import { webStore } from '../../games/jump/storage';
   import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
   import type { GameState, Tile } from '../../games/jump/types';
-  import { makeBlockMesh, makeDecor, tileColor } from '../../scripts/toys/jump-visuals';
+  import { makeBlockMesh, makeDecor } from '../../scripts/toys/jump-visuals';
   import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
   import { createFx } from '../../scripts/toys/jump-fx';
   import { createFloaters } from '../../scripts/toys/jump-floaters';
@@ -59,10 +59,13 @@
   let popT = 0; // 摔落憋气鼓起计时（气球炸开两段式）
   let popped = false; // 是否已爆开（爆开后小人隐藏，只剩碎片与残渍）
   const fallAxis = new THREE.Vector3(0, 0, 1); // 坠落翻滚轴（每次 fall 事件按运动方向刷新）
+  const spinAxis = new THREE.Vector3(); // 空翻轴复用向量（免每帧 new 产生 GC 抖动）
+  const Y_UP = new THREE.Vector3(0, 1, 0); // 本地系变换的旋转基准轴
   let chargeP = 0; // 当前蓄力比例（渲染层缓存）
   let fullPulse = 0; // 满格后能量脉冲抖动（渲染层纯视觉）
   let fullPulsed = false; // 蓄力满格提示只发一次
   let bgPhase = 0; // 背景柔渐变色块漂移相位（渲染层纯视觉）
+  let playerYaw = Math.PI / 2; // 小人朝向平滑插值（开局 dir=(1,0) → yaw=π/2）
 
   // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
   let AC: AudioContext | null = null;
@@ -171,12 +174,18 @@
   sun.shadow.bias = -0.0004;
   scene.add(sun, sun.target);
 
-  // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线
-  // 刻意压暗：素色但不够亮，柱顶的本色才能在它上面跳出来
+  // 地面：大平面接住阴影。颜色刻意压暗（柱顶本色才跳得出来），
+  // 色相随 bgPhase 在三个柔和大地色之间极缓插值——「地图慢慢渐变」落在地面而不是只在天上
+  const GROUND_STOPS = [
+    { h: 0.11, s: 0.14, l: 0.77 }, // 暖米（基调 0xd8d2c7 同色）
+    { h: 0.24, s: 0.13, l: 0.77 }, // 淡草绿
+    { h: 0.06, s: 0.12, l: 0.77 }, // 淡杏粉
+  ];
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
     new THREE.MeshStandardMaterial({ color: 0xd8d2c7, roughness: 1 }),
   );
+  const groundMat = ground.material as THREE.MeshStandardMaterial; // 地面色每帧插值的写入目标
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   ground.receiveShadow = true;
@@ -197,6 +206,16 @@
     });
   }
 
+  /** 装饰落点是否撞到任何在场块（含冠幅外扩 1.8）：
+   * 转向 90° 后，前一块的路旁装饰会恰好落在新路径的块位上（用户实测「树长在格子上」），撞上宁可不摆 */
+  function decorHitsAnyTile(dx: number, dz: number): boolean {
+    for (const t2 of s.tiles) {
+      const clearR = t2.r + 1.8;
+      if (Math.hypot(dx - t2.cx, dz - t2.cz) < clearR) return true;
+    }
+    return false;
+  }
+
   function syncBlocks() {
     for (const t of s.tiles) {
       if (blockMap.has(t)) continue;
@@ -205,7 +224,7 @@
       scene.add(mesh);
       blockMap.set(t, { mesh, squash: 1, vel: 0, born: performance.now() });
       const decor = makeDecor(t, s.dirX, s.dirZ);
-      if (decor) {
+      if (decor && !decorHitsAnyTile(decor.position.x, decor.position.z)) {
         scene.add(decor);
         decorMap.set(t, decor);
       }
@@ -342,18 +361,33 @@
     elCombo.textContent = s.combo > 0 ? `×${2 ** Math.min(s.combo, C.centerCap)}` : '0';
   }
 
-  /** 加分瞬间的 Q 弹动画。与 syncHud 分离：死亡/重开只刷数字不弹，避免「加 0 分」的错觉 */
+  /** 加分瞬间的 Q 弹动画。与 syncHud 分离：死亡/重开只刷数字不弹，避免「加 0 分」的错觉。
+   * Web Animations API：无 reflow、合成器驱动，落地帧零额外布局开销 */
   function scoreBump() {
-    elBigScore.classList.remove('bump');
-    void elBigScore.offsetWidth; // 强制 reflow 让动画可重复触发
-    elBigScore.classList.add('bump');
+    elBigScore.animate(
+      [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.25)', offset: 0.35 },
+        { transform: 'scale(0.94)', offset: 0.65 },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 400, easing: 'cubic-bezier(0.22, 1.6, 0.36, 1)' },
+    );
   }
 
   function toast(text: string) {
     elToast.textContent = text;
-    elToast.classList.remove('on');
-    void elToast.offsetWidth; // 强制 reflow：连续 toast 时 Q 弹动画也能重播
-    elToast.classList.add('on');
+    elToast.getAnimations().forEach((a) => a.cancel()); // 取消旧动画（Q 弹/淡出），防堆叠
+    // Web Animations API：无 reflow，连续 toast 每次都重播 Q 弹
+    elToast.animate(
+      [
+        { transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 },
+        { transform: 'translate(-50%, 0) scale(1.18)', opacity: 1, offset: 0.4 },
+        { transform: 'translate(-50%, 0) scale(0.94)', opacity: 1, offset: 0.7 },
+        { transform: 'translate(-50%, 0) scale(1)', opacity: 1 },
+      ],
+      { duration: 450, easing: 'cubic-bezier(0.22, 1.6, 0.36, 1)', fill: 'both' },
+    );
     toastTimer = 0.9;
   }
 
@@ -381,6 +415,7 @@
     fallSpin = 0;
     popT = 0;
     popped = false;
+    playerYaw = Math.PI / 2; // 新局方向重置（开局 dir=(1,0)）
     player.visible = true;
     elOver.hidden = true;
     syncHud();
@@ -558,10 +593,10 @@
           syncHud();
           scoreBump(); // 真正落地计分才 Q 弹大分数
         }
-        // center / bonus 事件都在主角头顶飘出加分（颜色 = 柱子本色加深一档，连击分与彩蛋分分开飘）
+        // center / bonus 事件都在主角头顶飘出加分（连击分与彩蛋分分开飘，纹理已预生成零开销）
         if (ev.type === 'center' || ev.type === 'bonus') {
           const gain = ev.type === 'bonus' ? ev.bonusGain : ev.comboGain;
-          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain, tileColor(s.tiles[s.idx]!));
+          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain);
           if (ev.type === 'bonus') fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
         }
         if (ev === 'fall') {
@@ -644,7 +679,9 @@
       }
     }
     player.position.set(s.px, s.py, s.pz);
-    player.rotation.y = Math.atan2(s.dirX, s.dirZ);
+    // 朝向平滑跟随路径方向：转向落地瞬间不瞬转（用户实测「提前一格就转头」），指数插值缓缓转过去
+    playerYaw += shortestAngle(playerYaw, Math.atan2(s.dirX, s.dirZ)) * (1 - Math.exp(-dt * 9));
+    player.rotation.y = playerYaw;
 
     if (s.phase === 'flying') {
       flightT += dt;
@@ -653,16 +690,16 @@
       const prog = Math.min(1, flightT / Math.max(T, 0.01));
       const ease = prog * prog * (3 - 2 * prog); // smoothstep：起跳/落地前转速慢、空中快
       const speed = Math.hypot(s.vx, s.vz) || 1;
-      // 前滚翻轴 = 垂直于运动方向的水平轴；spinner 原点已在腰部，绕重心翻
-      spinner.quaternion.setFromAxisAngle(
-        new THREE.Vector3(s.vz / speed, 0, -s.vx / speed).normalize(),
-        ease * Math.PI * 2,
-      );
+      // 前滚翻轴 = 垂直于运动方向的水平轴；spinner 原点已在腰部，绕重心翻。
+      // 轴是世界系的，而 spinner 挂在已转 playerYaw 的 player 里——必须先转到本地系，
+      // 否则转向后前翻会歪成侧翻（用户实测「左右翻」的真因）；向量复用免每帧 GC
+      spinAxis.set(s.vz / speed, 0, -s.vx / speed).normalize().applyAxisAngle(Y_UP, -playerYaw);
+      spinner.quaternion.setFromAxisAngle(spinAxis, ease * Math.PI * 2);
     } else if (s.phase === 'falling') {
-      // 坠落演出：沿运动方向前扑翻滚，越掉转得越乱（角速度随下坠加快）
+      // 坠落演出：沿运动方向前扑翻滚，越掉转得越乱（角速度随下坠加快）；轴同空翻转到本地系
       fallSpin += dt * (4 + Math.min(10, -s.vy * 0.35));
       const speed = Math.hypot(s.vx, s.vz) || 1;
-      fallAxis.set(s.vz / speed, 0, -s.vx / speed).normalize();
+      fallAxis.set(s.vz / speed, 0, -s.vx / speed).normalize().applyAxisAngle(Y_UP, -playerYaw);
       spinner.quaternion.setFromAxisAngle(fallAxis, fallSpin);
     } else {
       // 空翻一整圈落地即归位，无跳变；死亡转正配重度压扁 = 摔扁瘫在地上
@@ -683,6 +720,16 @@
     bgA.style.transform = `translate(${dx}vmax, ${dy}vmax)`;
     bgB.style.transform = `translate(${-dx}vmax, ${-dy}vmax)`;
     bgC.style.transform = `translate(${-dy * 0.8}vmax, ${dx * 0.8}vmax)`; // 第三块走正交轨道，层次错开
+    // 地面色跟随同一个相位循环插值：地图颜色真的在慢慢变（同明度微色相偏移，不抢柱子对比度）
+    {
+      const seg = (bgPhase % (Math.PI * 2)) / (Math.PI * 2) * GROUND_STOPS.length;
+      const i = Math.floor(seg);
+      const t = seg - i;
+      const a = GROUND_STOPS[i]!;
+      const b = GROUND_STOPS[(i + 1) % GROUND_STOPS.length]!;
+      const k = t * t * (3 - 2 * t); // smoothstep：段界处停顿，色变更从容
+      groundMat.color.setHSL(a.h + (b.h - a.h) * k, a.s + (b.s - a.s) * k, a.l + (b.l - a.l) * k);
+    }
 
     // PERFECT 光环扩散
     if (ringT < 1) {
@@ -696,10 +743,12 @@
       ring.visible = false;
     }
 
-    // 飘字消退
+    // 飘字消退：WAAPI 淡出（toast() 已改为动画驱动，不再走 class）
     if (toastTimer > 0) {
       toastTimer -= dt;
-      if (toastTimer <= 0) elToast.classList.remove('on');
+      if (toastTimer <= 0) {
+        elToast.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'both' });
+      }
     }
 
     updateCamera(dt);
