@@ -267,6 +267,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   let toastTimer = 0;
   let flightT = 0; // 本次飞行已历时（驱动空翻动画）
   let fallSpin = 0; // 坠落翻滚累计角度（驱动摔倒姿态）
+  const fallAxis = new THREE.Vector3(0, 0, 1); // 坠落翻滚轴（每次 fall 事件按运动方向刷新）
   let chargeP = 0; // 当前蓄力比例（渲染层缓存）
 
   // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
@@ -647,8 +648,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         }
         if (ev === 'death') {
           syncHud();
+          // 摔到地面的定格反馈：落点扬尘 + 小黑人压扁一截趴在地上
+          burstDust(s.px, s.py, s.pz, 16);
+          playerVel = -9;
           beep('sawtooth', 200, 60, 0.45, 0.14);
-          // 坠落演出先播完（小黑人掉出视野），1 秒后才弹顶部结算横幅
+          // 坠落演出先播完（小黑人摔到地上定格），1 秒后才弹顶部结算横幅
           setTimeout(showOver, 1000);
         }
       }
@@ -674,7 +678,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     }
 
     // 角色：蓄力下蹲 → 起跳伸展 → 空中前空翻（一圈恰好在落地时转完）
-    const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.32 : 1;
+    // 死亡摔扁定格：压到 0.18 瘫在地上不回弹，活着才回弹到 1
+    const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.32 : s.phase === 'dead' ? 0.18 : 1;
     playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
     playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
     const xz = 1.5 * (1 + (1 - playerSquash) * 0.45); // 压扁时横向外扩，体积感守恒
@@ -698,10 +703,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       // 坠落演出：沿运动方向前扑翻滚，越掉转得越乱（角速度随下坠加快）
       fallSpin += dt * (4 + Math.min(10, -s.vy * 0.35));
       const speed = Math.hypot(s.vx, s.vz) || 1;
-      const axis = new THREE.Vector3(s.vz / speed, 0.35, -s.vx / speed).normalize(); // 轴微抬，摔出侧翻感
-      spinner.quaternion.setFromAxisAngle(axis, fallSpin);
+      fallAxis.set(s.vz / speed, 0, -s.vx / speed).normalize();
+      spinner.quaternion.setFromAxisAngle(fallAxis, fallSpin);
     } else {
-      spinner.quaternion.identity(); // 空翻一整圈落地即归位，无跳变
+      // 空翻一整圈落地即归位，无跳变；死亡转正配重度压扁 = 摔扁瘫在地上
+      spinner.quaternion.identity();
       fallSpin = 0;
     }
 

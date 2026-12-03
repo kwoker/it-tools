@@ -128,7 +128,7 @@ export function release(s: GameState): GameEvent[] {
 
 /**
  * 推进一帧（秒）。返回本帧产生的事件；死亡为终态，不再推进。
- * 飞行中脱靶不立即判死：先转 falling 播坠落演出（物理继续），掉穿死亡线才终态。
+ * 飞行中脱靶不立即判死：先转 falling 播坠落演出（物理继续），摔到地面定格才终态。
  */
 export function tick(s: GameState, dt: number): GameEvent[] {
   if (s.phase === 'charging') {
@@ -136,12 +136,14 @@ export function tick(s: GameState, dt: number): GameEvent[] {
     return [];
   }
   if (s.phase === 'falling') {
-    // 坠落演出：惯性水平漂移 + 重力加速下掉，掉穿死亡线判死
+    // 坠落演出：惯性水平漂移 + 重力加速下掉，摔到地面（y=0）定格判死
     s.vy -= C.gravity * dt;
     s.px += s.vx * dt;
+    const prevY = s.py;
     s.py += s.vy * dt;
     s.pz += s.vz * dt;
-    if (s.py <= C.deathY) {
+    if (prevY > 0 && s.py <= 0) {
+      s.py = 0; // 落地定格：小黑人摔在地上，不再掉穿消失
       s.phase = 'dead';
       s.deathCause = s.pendingCause;
       s.pendingCause = null;
@@ -180,14 +182,15 @@ export function tick(s: GameState, dt: number): GameEvent[] {
     return ['fall'];
   }
 
-  // 飞行中直接掉穿死亡线兜底（罕见：向上跳却判不到穿越，同样先进坠落）
-  if (s.py < C.deathY) {
+  // 坠落兜底：飞行中 py 已在地面下（几乎不可能，防漏），直接落定判死
+  if (s.py < 0) {
     const tgt2 = s.tiles[s.target]!;
     const along = (s.px - tgt2.cx) * s.vx + (s.pz - tgt2.cz) * s.vz;
     const speed = Math.hypot(s.vx, s.vz) || 1;
-    s.phase = 'falling';
-    s.pendingCause = along / speed < 0 ? 'short' : 'overshoot';
-    return ['fall'];
+    s.py = 0;
+    s.phase = 'dead';
+    s.deathCause = along / speed < 0 ? 'short' : 'overshoot';
+    return ['death'];
   }
   return [];
 }

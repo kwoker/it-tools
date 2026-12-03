@@ -46,9 +46,6 @@ export const CONFIG = {
   /** 连击得分：2^combo，封顶 2^centerCap */
   centerCap: 5,
 
-  /** 掉出屏幕的死亡线（y 低于此值必死） */
-  deathY: -8,
-
   /** 场上保留的块数量（后方自动裁剪，防止数组无限增长） */
   keepTiles: 8,
 } as const;

@@ -129,7 +129,7 @@ for (let seed = 1; seed <= 50; seed++) {
   playOneJump(s, 10); // 超过 MAX_CHARGE 封顶为满力
   assert(s.phase === 'dead', `seed ${seed} 满蓄力未死（应跳穿目标块）`);
 }
-// 坠落演出不变量：脱靶后 phase=falling，物理继续下掉（py 递减），掉穿死亡线才终态
+// 坠落演出不变量：脱靶后 phase=falling，物理继续下掉（py 递减），摔到地面（y=0）定格才终态
 {
   const s = logic.createState(1);
   logic.startCharge(s);
@@ -145,7 +145,8 @@ for (let seed = 1; seed <= 50; seed++) {
   }
   assert(sawFall, '未观测到 fall 事件');
   assert(s.phase === 'dead' && s.deathCause === 'short', '坠落应终态为 dead/short');
-  assert(pyAtFall > -8, '脱靶点不应已在死亡线下方');
+  assert(pyAtFall > 0, '脱靶点不应已在地面下方');
+  assert(s.py === 0, `小黑人应定格在地面 y=0，实得 ${s.py}`);
   assert(s.pendingCause === null, '死亡后 pendingCause 应清空');
 }
 
