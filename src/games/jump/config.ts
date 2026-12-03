@@ -46,6 +46,9 @@ export const CONFIG = {
   /** 连击得分：2^combo，封顶 2^centerCap */
   centerCap: 5,
 
+  /** 坠落演出用角色碰撞半径（渲染胶囊体半径 0.62，取整留余量） */
+  fallBodyR: 0.7,
+
   /** 场上保留的块数量（后方自动裁剪，防止数组无限增长） */
   keepTiles: 8,
 } as const;

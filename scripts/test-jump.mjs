@@ -149,6 +149,24 @@ for (let seed = 1; seed <= 50; seed++) {
   assert(s.py === 0, `小黑人应定格在地面 y=0，实得 ${s.py}`);
   assert(s.pendingCause === null, '死亡后 pendingCause 应清空');
 }
+// 坠落碰撞：摔停位置身体不得压进沿途块体（水平距离 ≥ 块半径 + 碰撞半径，或摔在块顶上）
+{
+  const BODY_R = 0.71; // 引擎 fallBodyR + 推出余量
+  let checked = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = logic.createState(seed);
+    const ev = playOneJump(s, 0.05); // 极短蓄力必过短坠落
+    if (!ev.includes('fall')) continue;
+    checked++;
+    for (const t of [s.tiles[s.idx], s.tiles[s.idx + 1]]) {
+      const d = Math.hypot(s.px - t.cx, s.pz - t.cz);
+      const onTop = s.py >= t.h - 1e-9 && d <= t.r; // 摔在块顶：顶面承接
+      const outside = d >= t.r + BODY_R - 0.02; // 摔在地面：身体整体在块缘外
+      assert(onTop || outside, `seed ${seed} 摔停距块心 ${d.toFixed(2)}（r=${t.r}, py=${s.py}）既不在块顶也未避开块体`);
+    }
+  }
+  assert(checked >= 50, `坠落碰撞取样不足（${checked}）`);
+}
 
 // ---------- 5. 随机猴测：乱按蓄力时长，引擎不崩、不变量成立 ----------
 console.log('▶ 随机猴测（200 局，乱按蓄力）');

@@ -136,13 +136,45 @@ export function tick(s: GameState, dt: number): GameEvent[] {
     return [];
   }
   if (s.phase === 'falling') {
-    // 坠落演出：惯性水平漂移 + 重力加速下掉，摔到地面（y=0）定格判死
+    // 坠落演出：惯性水平漂移 + 重力加速下掉，与沿途块体做碰撞（顶面可摔上、侧壁贴壁滑落），
+    // 摔到地面（y=0）定格判死。碰撞口径 = 胶囊身体（半径 fallBodyR）与块缘圆的水平重叠
     s.vy -= C.gravity * dt;
     s.px += s.vx * dt;
     const prevY = s.py;
     s.py += s.vy * dt;
     s.pz += s.vz * dt;
-    if (prevY > 0 && s.py <= 0) {
+
+    const near = [s.tiles[s.idx], s.tiles[s.idx + 1], s.tiles[s.idx + 2]];
+    for (const t of near) {
+      if (!t) continue;
+      // 只碰脚底低于块顶的块体（人还在块体上方时无侧壁可言）
+      if (s.py >= t.h) continue;
+      const dx = s.px - t.cx;
+      const dz = s.pz - t.cz;
+      const dist = Math.hypot(dx, dz);
+      const overlap = t.r + C.fallBodyR - dist; // >0 = 身体与块缘水平重叠
+      if (overlap <= 0) continue;
+      if (dist < t.r && prevY >= t.h && s.py <= t.h && s.vy < 0) {
+        // 中心在块缘内且本帧下坠穿顶：摔在块顶定格
+        s.py = t.h;
+        s.vx = 0;
+        s.vz = 0;
+        s.phase = 'dead';
+        s.deathCause = s.pendingCause;
+        s.pendingCause = null;
+        return ['death'];
+      }
+      // 侧壁碰撞：身体推到贴壁位置（中心距块心 r + fallBodyR），撞壁失速贴壁直落
+      if (dist > 0.001) {
+        s.px = t.cx + (dx / dist) * (t.r + C.fallBodyR);
+        s.pz = t.cz + (dz / dist) * (t.r + C.fallBodyR);
+      } else {
+        s.px = t.cx + t.r + C.fallBodyR; // 正中心极罕见，任意方向推出
+      }
+      s.vx = 0;
+      s.vz = 0;
+    }
+    if (s.py <= 0) {
       s.py = 0; // 落地定格：小黑人摔在地上，不再掉穿消失
       s.phase = 'dead';
       s.deathCause = s.pendingCause;
