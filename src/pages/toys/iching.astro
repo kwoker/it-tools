@@ -39,6 +39,7 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
         <div class="compass-item">
           <div class="compass-stage">
             <div class="compass-dial" id="dial-gua"></div>
+            <div class="compass-center" id="center-gua"></div>
             <div class="compass-pointer"></div>
           </div>
           <p class="compass-name">八卦盘 · 定上下卦</p>
@@ -46,6 +47,7 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
         <div class="compass-item">
           <div class="compass-stage is-small">
             <div class="compass-dial" id="dial-line"></div>
+            <div class="compass-center" id="center-line"></div>
             <div class="compass-pointer"></div>
           </div>
           <p class="compass-name">六爻盘 · 定动爻</p>
@@ -132,6 +134,7 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
   .changing-detail ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.7; }
   /* 罗盘：SVG 天池罗盘，转盘与落定动画 */
   .compass { margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .compass[hidden] { display: none; }
   .compass-row { display: flex; gap: 36px; flex-wrap: wrap; justify-content: center; }
   .compass-item { text-align: center; }
   .compass-stage { position: relative; width: 208px; height: 208px; margin: 18px auto 0; }
@@ -171,6 +174,9 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
     will-change: transform;
   }
   :global(.compass-dial svg) { width: 100%; height: 100%; display: block; }
+  /* 天池静态层：磁针独立浮动，不随盘转 */
+  :global(.compass-center) { position: absolute; inset: 0; pointer-events: none; }
+  :global(.compass-center svg) { width: 100%; height: 100%; display: block; }
   :global(.dial-rim) { fill: #1a1611; stroke: #c9a227; stroke-width: 3; }
   :global(.dial-band) { fill: #241d14; stroke: rgba(201, 162, 39, .4); stroke-width: 1; }
   :global(.dial-tick) { stroke: rgba(232, 201, 106, .55); stroke-width: 1; }
@@ -205,6 +211,8 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
   const compassStatusEl = document.getElementById('compass-status') as HTMLElement;
   const guaDial = document.getElementById('dial-gua') as HTMLElement;
   const lineDial = document.getElementById('dial-line') as HTMLElement;
+  const guaCenter = document.getElementById('center-gua') as HTMLElement;
+  const lineCenter = document.getElementById('center-line') as HTMLElement;
   const resultEl = document.getElementById('result') as HTMLElement;
   const headEl = document.getElementById('result-head') as HTMLElement;
   const detailEl = document.getElementById('changing-detail') as HTMLElement;
@@ -266,11 +274,12 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
     el.textContent = '';
     el.style.transform = 'rotate(0deg)';
     dialRotation.delete(el);
+    dialActive.delete(el);
     const root = svg('svg', { viewBox: '0 0 200 200', class: 'dial-svg' });
 
-    // 盘面：外缘铜圈 + 漆黑环带
-    root.appendChild(svg('circle', { r: '98', class: 'dial-rim' }));
-    root.appendChild(svg('circle', { r: '90', class: 'dial-band' }));
+    // 盘面：外缘铜圈 + 漆黑环带（圆心必须显式给 100,100，circle 默认在原点）
+    root.appendChild(svg('circle', { cx: '100', cy: '100', r: '98', class: 'dial-rim' }));
+    root.appendChild(svg('circle', { cx: '100', cy: '100', r: '90', class: 'dial-band' }));
     // 二十四山刻度（每 15° 一格，逢 45° 加长）
     for (let t = 0; t < 24; t++) lineAt(root, t * 15, 95.5, t % 3 === 0 ? 90.5 : 93, 'dial-tick');
 
@@ -300,24 +309,31 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
       root.appendChild(g);
     });
 
-    // 中央天池：米白盘面 + 红十字线 + 南红北黑磁针
-    root.appendChild(svg('circle', { r: '46', class: 'dial-disc' }));
-    root.appendChild(svg('circle', { r: '42', fill: 'none', stroke: 'rgba(140,107,63,.45)', 'stroke-width': '1' }));
-    root.appendChild(svg('line', { class: 'dial-cross', x1: '58', y1: '100', x2: '142', y2: '100' }));
-    root.appendChild(svg('polygon', { class: 'dial-needle-n', points: '100,70 95.5,100 104.5,100' }));
-    root.appendChild(svg('polygon', { class: 'dial-needle-s', points: '95.5,100 104.5,100 100,130' }));
-    const pin = svg('circle', { class: 'dial-needle-pin', r: '3.2' });
-    pin.setAttribute('cx', '100');
-    pin.setAttribute('cy', '100');
-    root.appendChild(pin);
-
     el.appendChild(root);
   }
 
-  /** 点亮第 idx 扇区（idx < 0 全灭） */
+  /** 中央天池（静态层）：米白盘面 + 红十字线 + 南红北黑磁针，独立于转盘 */
+  function buildCenter(el: HTMLElement) {
+    el.textContent = '';
+    const root = svg('svg', { viewBox: '0 0 200 200', class: 'dial-center-svg' });
+    root.appendChild(svg('circle', { cx: '100', cy: '100', r: '46', class: 'dial-disc' }));
+    root.appendChild(svg('circle', { cx: '100', cy: '100', r: '42', fill: 'none', stroke: 'rgba(140,107,63,.45)', 'stroke-width': '1' }));
+    root.appendChild(svg('line', { class: 'dial-cross', x1: '58', y1: '100', x2: '142', y2: '100' }));
+    root.appendChild(svg('line', { class: 'dial-cross', x1: '100', y1: '58', x2: '100', y2: '142', opacity: '.18' }));
+    root.appendChild(svg('polygon', { class: 'dial-needle-n', points: '100,70 95.5,100 104.5,100' }));
+    root.appendChild(svg('polygon', { class: 'dial-needle-s', points: '95.5,100 104.5,100 100,130' }));
+    root.appendChild(svg('circle', { class: 'dial-needle-pin', cx: '100', cy: '100', r: '3.2' }));
+    el.appendChild(root);
+  }
+
+  /** 累计点亮扇区：八卦盘先后落定的上卦、下卦都保留高亮 */
+  const dialActive = new Map<HTMLElement, Set<number>>();
   function highlight(dial: HTMLElement, idx: number) {
+    const set = dialActive.get(dial) ?? new Set<number>();
+    set.add(idx);
+    dialActive.set(dial, set);
     dial.querySelectorAll('.dial-slice, .dial-sector').forEach((e) => {
-      e.classList.toggle('is-active', Number((e as SVGElement).dataset.idx) === idx);
+      e.classList.toggle('is-active', set.has(Number((e as SVGElement).dataset.idx)));
     });
   }
 
@@ -325,7 +341,6 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
   const dialRotation = new Map<HTMLElement, number>();
   async function spinTo(el: HTMLElement, sector: number, idx: number, turns: number) {
     el.closest('.compass-stage')?.classList.remove('is-landed');
-    highlight(el, -1);
     const prev = dialRotation.get(el) ?? 0;
     const current = ((prev % 360) + 360) % 360;
     const target = (360 - idx * sector) % 360;
@@ -406,6 +421,8 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
         compassEl.hidden = false;
         buildDial(guaDial, GUA_SECTORS);
         buildDial(lineDial, LINE_SECTORS);
+        buildCenter(guaCenter);
+        buildCenter(lineCenter);
         const spins: [number, number, number] = [
           1 + Math.floor(Math.random() * 8),
           1 + Math.floor(Math.random() * 8),
@@ -414,18 +431,20 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
         castResult = compassCast(...spins);
         compassStatusEl.textContent = '净手诚心，天盘三转……';
         await sleep(500);
-        const steps: Array<[string, HTMLElement, number, number, number]> = [
-          ['第一转 · 定上卦', guaDial, 45, (spins[0]! - 1) % 8, 3],
-          ['第二转 · 定下卦', guaDial, 45, (spins[1]! - 1) % 8, 2],
-          ['第三转 · 定动爻', lineDial, 60, (spins[2]! - 1) % 6, 3],
+        const steps: Array<[string, string, HTMLElement, number, number, number, string]> = [
+          ['第一转 · 定上卦', '上卦', guaDial, 45, (spins[0]! - 1) % 8, 3, GUA_SECTORS[(spins[0]! - 1) % 8]!.name],
+          ['第二转 · 定下卦', '下卦', guaDial, 45, (spins[1]! - 1) % 8, 2, GUA_SECTORS[(spins[1]! - 1) % 8]!.name],
+          ['第三转 · 定动爻', '动爻', lineDial, 60, (spins[2]! - 1) % 6, 3, LINE_SECTORS[(spins[2]! - 1) % 6]!.name],
         ];
-        for (const [text, dial, sector, idx, turns] of steps) {
+        const landed: string[] = [];
+        for (const [text, role, dial, sector, idx, turns, name] of steps) {
           compassStatusEl.textContent = `${text}……`;
           await spinTo(dial, sector, idx, turns);
-          compassStatusEl.textContent = `${text.split(' · ')[0]}落定。`;
+          landed.push(`${role}「${name}」`);
+          compassStatusEl.textContent = `${text.split(' · ')[0]}落定：${role}「${name}」。`;
           await sleep(350);
         }
-        compassStatusEl.textContent = '三转已毕，卦象乃成。';
+        compassStatusEl.textContent = `${landed.join(' · ')}——三转已毕，卦成。`;
       } else {
         compassEl.hidden = true;
         castResult = cast(modeEl.value as CastResult['mode']);
