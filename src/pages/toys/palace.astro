@@ -1,0 +1,332 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '妃子晋升 · 一介凡人做到皇后 | 码得清玩具箱';
+const description = '宫斗晋升游戏：从秀女一步步走到皇后，请安争宠、构陷危机、子嗣太后线全程可走。容貌心机圣宠人脉威望五维养成，定期晋升考核，堕落值过高会被参降位甚至赐死，十余种结局各有高度。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 妃子晋升</nav>
+    <h1>👑 妃子晋升</h1>
+    <p class="sub">
+      一介凡人入宫为婢，一步一步走到凤位。请安、争宠、结盟、构陷、侍疾、教子——
+      <b>不同选择通往不同高度</b>：有人君临后宫，有人打入冷宫，也有人走出宫门重见天日。
+    </p>
+  </section>
+
+  <!-- 开局 -->
+  <div class="calc-panel" id="origin-panel">
+    <h2 class="panel-title">选择出身</h2>
+    <div class="origin-grid" id="origin-grid"></div>
+    <div style="margin-top:16px">
+      <button class="btn" id="start-btn" disabled>🏯 入宫</button>
+      <button class="btn ghost" id="continue-btn" hidden>▶ 继续上次的宫斗</button>
+    </div>
+    <p class="toy-note" id="ending-note"></p>
+  </div>
+
+  <!-- 游戏主界面 -->
+  <div id="game" hidden>
+    <div class="hud">
+      <div class="hud-rank">
+        <span class="rank-label">位分</span>
+        <span class="rank-name" id="hud-rank">秀女</span>
+        <span class="hud-turn" id="hud-turn">入宫第 1 日</span>
+      </div>
+      <div class="hud-bars" id="hud-bars"></div>
+      <div class="hud-hidden">
+        <span title="皇帝好感">🖤 圣心 <b id="hud-emperor"></b></span>
+        <span title="太后好感">🧓 太后 <b id="hud-dowager"></b></span>
+        <span title="堕落值：越高越危险">🌑 堕落 <b id="hud-downfall"></b></span>
+      </div>
+    </div>
+
+    <div class="hand" id="hand"></div>
+    <div class="feedback" id="feedback" hidden></div>
+
+    <div class="chronicle">
+      <h3>📜 宫闱记事</h3>
+      <ul id="chronicle-list"></ul>
+    </div>
+  </div>
+
+  <!-- 结算屏 -->
+  <div class="settle" id="settle" hidden>
+    <div class="settle-icon" id="settle-icon"></div>
+    <h2 id="settle-title"></h2>
+    <p class="settle-text" id="settle-text"></p>
+    <div class="settle-stats">
+      <div>终局位分 <b id="settle-rank"></b></div>
+      <div>历经 <b id="settle-turn"></b> 个回合</div>
+    </div>
+    <h3>📜 宫闱记事</h3>
+    <ul class="settle-chronicle" id="settle-chronicle"></ul>
+    <div style="margin-top:16px">
+      <button class="btn" id="again-btn">🔄 再入宫门</button>
+    </div>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>玩法说明</h2>
+    <ul>
+      <li>每回合发三张事件卡选一张做决定；每 5 回合一次晋升考核，位分越高门槛越高。</li>
+      <li>圣心（皇帝好感）与太后好感是隐藏数值：圣心连续垫底会被打入冷宫，太后的喜爱是另一种护身符。</li>
+      <li>堕落值是双刃剑：构陷害人涨得快，报应也来得快——涨满 100 直接赐死；行止不端会被参降位。</li>
+      <li>子嗣是晋位的硬门槛（妃→贵妃必须），高位还有太后临朝的隐藏线。</li>
+      <li>60 回合内未到凤位则按位分结算。宫斗仅供娱乐，职场请走正规渠道。</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .panel-title { margin: 0 0 12px; font-size: 16px; }
+  .origin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  #game, #settle { margin-top: 20px; }
+  .hud { display: grid; gap: 10px; border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 14px 16px; background: var(--card, rgba(127,127,127,.05)); }
+  .hud-rank { display: flex; align-items: baseline; gap: 10px; }
+  .rank-label { font-size: 12px; opacity: .6; }
+  .rank-name { font-size: 26px; font-weight: 800; letter-spacing: 4px; }
+  .hud-turn { font-size: 12px; opacity: .65; margin-left: auto; }
+  .hud-hidden { display: flex; gap: 18px; font-size: 13px; opacity: .9; }
+  .chronicle { margin-top: 14px; border: 1px dashed var(--line, #ddd); border-radius: 14px; padding: 14px 18px; }
+  .chronicle h3 { margin: 0 0 8px; font-size: 14px; }
+  .settle { border: 1px solid var(--line, #ddd); border-radius: 16px; padding: 24px; text-align: center; }
+  .settle h2 { margin: 6px 0 4px; font-size: 24px; }
+  .settle-text { opacity: .85; max-width: 560px; margin: 0 auto; line-height: 1.8; }
+  .settle-stats { display: flex; justify-content: center; gap: 24px; margin: 14px 0; font-size: 14px; opacity: .9; }
+  .settle h3 { font-size: 15px; margin: 14px 0 8px; }
+  @media (max-width: 720px) { .origin-grid { grid-template-columns: 1fr; } }
+</style>
+
+<style>
+  /* 以下节点由 JS 动态插入，Astro scoped 选择器不匹配，必须 :global() */
+  :global(.origin-card) { border: 1px solid var(--line, #ddd); border-radius: 12px; padding: 12px; cursor: pointer; transition: all .15s; text-align: left; }
+  :global(.origin-card:hover) { border-color: var(--accent, #888); }
+  :global(.origin-card.is-active) { border-color: var(--accent, #888); box-shadow: inset 0 0 0 1px var(--accent, #888); }
+  :global(.origin-card h4) { margin: 0 0 4px; font-size: 15px; }
+  :global(.origin-card p) { margin: 0; font-size: 12px; opacity: .75; line-height: 1.6; }
+  :global(.origin-card .talent) { margin-top: 6px; font-size: 12px; color: var(--accent, #888); }
+  :global(.attr-row) { display: grid; grid-template-columns: 72px 1fr 30px; align-items: center; gap: 8px; font-size: 13px; }
+  :global(.attr-bar) { height: 10px; border-radius: 999px; background: rgba(127,127,127,.18); overflow: hidden; }
+  :global(.attr-bar i) { display: block; height: 100%; border-radius: 999px; background: var(--accent, #888); transition: width .4s ease; }
+  :global(.attr-val) { font-size: 12px; opacity: .7; text-align: right; }
+  :global(.attr-row.pulse i) { animation: attr-pulse .6s ease; }
+  @keyframes attr-pulse { 0% { filter: brightness(1.8); } 100% { filter: none; } }
+  :global(.hand) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  :global(.event-card) { border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 16px; animation: card-in .4s ease both; cursor: pointer; transition: all .15s; }
+  :global(.event-card:nth-child(2)) { animation-delay: .08s; }
+  :global(.event-card:nth-child(3)) { animation-delay: .16s; }
+  :global(.event-card:hover) { border-color: var(--accent, #888); transform: translateY(-3px); }
+  :global(.event-card.is-open) { cursor: default; border-color: var(--accent, #888); }
+  :global(.event-card.is-muted) { opacity: .35; pointer-events: none; }
+  @keyframes card-in { from { opacity: 0; transform: rotateY(60deg) translateY(10px); } to { opacity: 1; transform: none; } }
+  :global(.event-text) { font-size: 14px; line-height: 1.8; margin: 0 0 12px; }
+  :global(.event-choices) { display: grid; gap: 8px; }
+  :global(.choice-btn) { text-align: left; border: 1px solid var(--line, #ddd); background: transparent; color: inherit; border-radius: 10px; padding: 9px 12px; font-size: 13px; cursor: pointer; transition: all .15s; }
+  :global(.choice-btn:hover) { border-color: var(--accent, #888); transform: translateX(2px); }
+  :global(.feedback) { margin-top: 12px; border: 1px solid var(--line, #ddd); border-radius: 12px; padding: 14px 18px; font-size: 14px; line-height: 1.8; animation: fb-in .3s ease; }
+  :global(.feedback .promo) { display: block; margin-top: 8px; font-weight: 700; color: #c9a227; }
+  @keyframes fb-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  :global(#chronicle-list) { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.9; display: grid; gap: 2px; max-height: 200px; overflow-y: auto; }
+  :global(.settle-chronicle) { text-align: left; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; max-height: 240px; overflow-y: auto; }
+  /* 册封全屏转场 */
+  :global(.edict-overlay) { position: fixed; inset: 0; z-index: 9999; background: rgba(10, 8, 4, .92); display: grid; place-items: center; animation: edict-bg .4s ease; }
+  @keyframes edict-bg { from { opacity: 0; } to { opacity: 1; } }
+  :global(.edict) { text-align: center; animation: edict-unroll .8s ease both; padding: 40px 60px; border: 3px double #c9a227; border-radius: 8px; background: linear-gradient(180deg, #2a2416, #1a1710); color: #e8d48a; }
+  @keyframes edict-unroll { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+  :global(.edict .small) { font-size: 14px; letter-spacing: 8px; opacity: .8; }
+  :global(.edict .big) { font-size: 34px; font-weight: 800; letter-spacing: 10px; margin: 14px 0 8px; }
+  :global(.edict .go) { font-size: 13px; opacity: .7; margin-top: 18px; }
+</style>
+
+<script>
+  import { ENDINGS, ORIGINS, RANK_NAMES } from '../../games/palace/config';
+  import { pickCard, startPalace } from '../../games/palace/engine';
+  import { loadProgress, recordEnding, saveProgress } from '../../games/palace/progress';
+  import type { PalaceState } from '../../games/palace/types';
+
+  const ATTR_DEFS = [
+    { key: 'beauty', label: '🌸 容貌' },
+    { key: 'cunning', label: '🧠 心机' },
+    { key: 'favor', label: '💝 圣宠' },
+    { key: 'network', label: '🕸️ 人脉' },
+    { key: 'prestige', label: '⚔️ 威望' },
+  ] as const;
+
+  const originGrid = document.getElementById('origin-grid') as HTMLElement;
+  const startBtn = document.getElementById('start-btn') as HTMLButtonElement;
+  const continueBtn = document.getElementById('continue-btn') as HTMLButtonElement;
+  const endingNote = document.getElementById('ending-note') as HTMLElement;
+  const gameEl = document.getElementById('game') as HTMLElement;
+  const settleEl = document.getElementById('settle') as HTMLElement;
+  const handEl = document.getElementById('hand') as HTMLElement;
+  const feedbackEl = document.getElementById('feedback') as HTMLElement;
+
+  const progress = loadProgress(localStorage);
+  if (progress.endings.length) {
+    const seen = ENDINGS.filter((e) => progress.endings.includes(e.id));
+    endingNote.textContent = `🏆 已解锁结局 ${seen.length}/${ENDINGS.length}：${seen.map((e) => e.icon + e.title).join('、')}`;
+  }
+  if (progress.last) {
+    try {
+      const last = JSON.parse(progress.last) as PalaceState;
+      if (!last.ended && last.pending?.length) {
+        continueBtn.hidden = false;
+        continueBtn.addEventListener('click', () => enterGame(last));
+      }
+    } catch { /* 存档损坏忽略 */ }
+  }
+
+  let selectedOrigin = '';
+  ORIGINS.forEach((o) => {
+    const card = document.createElement('button');
+    card.className = 'origin-card';
+    card.innerHTML = `<h4>${o.label}</h4><p>${o.desc}</p><div class="talent">天赋：${o.talent}</div>`;
+    card.addEventListener('click', () => {
+      selectedOrigin = o.id;
+      startBtn.disabled = false;
+      originGrid.querySelectorAll('.origin-card').forEach((c) => c.classList.toggle('is-active', c === card));
+    });
+    originGrid.appendChild(card);
+  });
+
+  startBtn.addEventListener('click', () => {
+    if (selectedOrigin) enterGame(startPalace(selectedOrigin));
+  });
+
+  function enterGame(state: PalaceState) {
+    document.getElementById('origin-panel')!.hidden = true;
+    settleEl.hidden = true;
+    gameEl.hidden = false;
+    render(state);
+  }
+
+  /** 册封全屏转场 */
+  function showEdict(rank: number) {
+    const overlay = document.createElement('div');
+    overlay.className = 'edict-overlay';
+    overlay.innerHTML = `
+      <div class="edict">
+        <div class="small">奉 天 承 运</div>
+        <div class="big">晋 位 ${RANK_NAMES[rank]}</div>
+        <div class="go">点击任意处继续</div>
+      </div>`;
+    overlay.addEventListener('click', () => overlay.remove());
+    document.body.appendChild(overlay);
+    setTimeout(() => overlay.remove(), 2600);
+  }
+
+  function render(state: PalaceState) {
+    if (state.ended) {
+      showSettle(state);
+      return;
+    }
+    // HUD
+    (document.getElementById('hud-rank') as HTMLElement).textContent = RANK_NAMES[state.rank];
+    (document.getElementById('hud-turn') as HTMLElement).textContent = `入宫第 ${state.turn + 1} 个回合`;
+    (document.getElementById('hud-emperor') as HTMLElement).textContent = String(state.emperor);
+    (document.getElementById('hud-dowager') as HTMLElement).textContent = String(state.dowager);
+    const df = document.getElementById('hud-downfall') as HTMLElement;
+    df.textContent = String(state.downfall);
+    df.style.color = state.downfall >= 60 ? '#cf3c3c' : 'inherit';
+
+    const barsEl = document.getElementById('hud-bars') as HTMLElement;
+    barsEl.textContent = '';
+    for (const def of ATTR_DEFS) {
+      const row = document.createElement('div');
+      row.className = 'attr-row';
+      row.innerHTML = `<span>${def.label}</span><div class="attr-bar"><i></i></div><span class="attr-val">${state[def.key]}</span>`;
+      (row.querySelector('i') as HTMLElement).style.width = `${state[def.key]}%`;
+      barsEl.appendChild(row);
+    }
+
+    // 手牌
+    feedbackEl.hidden = true;
+    handEl.textContent = '';
+    state.pending.forEach((ev, cardIdx) => {
+      const card = document.createElement('div');
+      card.className = 'event-card';
+      card.innerHTML = `<p class="event-text">${ev.text}</p>`;
+      const choicesEl = document.createElement('div');
+      choicesEl.className = 'event-choices';
+      choicesEl.hidden = true;
+      ev.choices.forEach((choice, choiceIdx) => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = choice.text;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          resolveChoice(state, cardIdx, choiceIdx, card);
+        });
+        choicesEl.appendChild(btn);
+      });
+      card.appendChild(choicesEl);
+      card.addEventListener('click', () => {
+        if (card.classList.contains('is-open')) return;
+        handEl.querySelectorAll('.event-card').forEach((c) => {
+          c.classList.toggle('is-open', c === card);
+          c.classList.toggle('is-muted', c !== card);
+        });
+        choicesEl.hidden = false;
+      });
+      handEl.appendChild(card);
+    });
+
+    // 大事记
+    const list = document.getElementById('chronicle-list') as HTMLElement;
+    list.textContent = '';
+    for (const c of state.chronicle) {
+      const li = document.createElement('li');
+      li.innerHTML = `<b>第 ${c.turn + 1} 回合</b>${c.text}`;
+      list.appendChild(li);
+    }
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function resolveChoice(state: PalaceState, cardIdx: number, choiceIdx: number, card: HTMLElement) {
+    const before = { rank: state.rank };
+    const { feedback, promotion } = pickCard(state, cardIdx, choiceIdx);
+    card.querySelector('.event-choices')?.remove();
+    card.querySelector('.event-text')?.remove();
+    feedbackEl.hidden = false;
+    feedbackEl.innerHTML = `<b>你说：</b>${feedback}${promotion ? `<span class="promo">${promotion}</span>` : ''}`;
+    handEl.querySelectorAll('.event-card').forEach((c) => c.classList.add('is-muted'));
+
+    if (!state.ended && state.rank > before.rank) showEdict(state.rank);
+    persist(state);
+    setTimeout(() => render(state), 1400);
+  }
+
+  function showSettle(state: PalaceState) {
+    gameEl.hidden = true;
+    settleEl.hidden = false;
+    const ending = ENDINGS.find((e) => e.id === state.endingId) ?? ENDINGS[0]!;
+    (document.getElementById('settle-icon') as HTMLElement).textContent = ending.icon;
+    (document.getElementById('settle-title') as HTMLElement).textContent = `结局：${ending.title}`;
+    (document.getElementById('settle-text') as HTMLElement).textContent = ending.text;
+    (document.getElementById('settle-rank') as HTMLElement).textContent = RANK_NAMES[state.rank];
+    (document.getElementById('settle-turn') as HTMLElement).textContent = String(state.turn);
+    const cl = document.getElementById('settle-chronicle') as HTMLElement;
+    cl.textContent = '';
+    for (const c of state.chronicle) {
+      const li = document.createElement('li');
+      li.innerHTML = `<b>第 ${c.turn + 1} 回合</b>${c.text}`;
+      cl.appendChild(li);
+    }
+    saveProgress(localStorage, recordEnding({ endings: progress.endings }, state.endingId!));
+    document.getElementById('origin-panel')!.hidden = false;
+    document.getElementById('origin-panel')!.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function persist(state: PalaceState) {
+    if (!state.ended) saveProgress(localStorage, { ...progress, last: JSON.stringify(state) });
+  }
+
+  document.getElementById('again-btn')!.addEventListener('click', () => {
+    settleEl.hidden = true;
+    document.getElementById('origin-panel')!.hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
