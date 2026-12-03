@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { SITE } from '../../data/site';
 
 const title = `割草幸存者 · 无限闯关 | ${SITE.name}玩具箱`;
-const description = '小人进图，怪从四面八方来，技能自动打怪，捡经验升级，满级 20 级三选一，打爆 Boss 过关。纯浏览器本地运行。';
+const description = '小人进图，怪从四面八方来，技能自动打怪，捡经验升级，满级 100 三选一，主题地图轮换、词条千变，打爆 Boss 过关。纯浏览器本地运行。';
 ---
 
 <Base title={title} description={description} nav="toys">
@@ -34,7 +34,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
           <span id="sv-hp-text">100/100</span>
         </div>
         <div class="sv-xp-wrap">
-          <span>LV <b id="sv-lv">1</b></span>
+          <span>LV <b id="sv-lv">1</b>/100 · 强化 <b id="sv-next-up">LV.5</b></span>
           <div class="sv-xp-track"><div class="sv-xp-fill" id="sv-xp-fill"></div></div>
         </div>
         <div class="sv-skills" id="sv-skills"></div>
@@ -48,7 +48,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <div class="sv-levelup" id="sv-cards" hidden>
         <div class="sv-cards-title">⬆️ 升级！选择一项强化</div>
         <div class="sv-cards-row" id="sv-cards-row"></div>
-        <div class="sv-cards-tip">选中重复技能可以叠加强化</div>
+        <div class="sv-cards-tip">每 5 级强化一次 · 选重复技能可以叠加强化</div>
       </div>
       <div class="sv-overlay" id="sv-overlay" hidden>
         <h2 id="sv-over-title">通关！</h2>
@@ -88,9 +88,10 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <div class="sv-home-card">
         <div>
           <span class="sv-home-tag">激活：自动攻击</span>
-          <h2>第 <span id="sv-home-level">1</span> 关 · 准备开割</h2>
+          <h2>第 <span id="sv-home-level">1</span> 关 · <span id="sv-home-theme">星夜草原</span> · 准备开割</h2>
           <p>段位 <b id="sv-home-rank">初出茅庐</b> · 已通关 <b id="sv-home-max">0</b> 关 · 累计击杀 <b id="sv-home-kills">0</b></p>
-          <p class="sv-home-tips">进图自动横屏：WASD / 方向键走位，手机按住画面任意位置拖动。技能自动打怪，小人脚下绿色圈就是<b>经验拾取范围</b>，随升级变大；<b>走过去捡</b>绿色经验球升级，三选一强化技能。怪会成片涌来、成片倒下，顶部进度条走满出 Boss，刻度点突然刷一大波怪。点右上角 ⚙️ 设置可暂停查看本局信息、开关音乐或退出。地图里有石堆和水晶做参照，右上角小地图看怪群位置。</p>
+          <p class="sv-home-mut">本关词条：<b id="sv-home-mut">无 · 教学关</b></p>
+          <p class="sv-home-tips">进图自动横屏：WASD / 方向键走位，手机按住画面任意位置拖动。开局一把飞刀随等级自动变强；技能自动打怪，小人脚下绿色圈就是<b>经验拾取范围</b>，随升级变大；<b>走过去捡</b>绿色经验球升级，<b>每 5 级</b>三选一强化，满级 100 正好练满 4 个技能。6 大主题地图轮换、词条千变，每一关都不一样。顶部进度条走满出 Boss，刻度点突然刷一大波怪。点右上角 ⚙️ 设置可暂停查看本局信息、开关音乐或退出。地图里有石堆和水晶做参照，右上角小地图看怪群位置。</p>
         </div>
         <div class="sv-home-actions">
           <button class="sv-btn big" id="sv-start" type="button">▶ 开始闯关</button>
@@ -102,8 +103,9 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <ul>
         <li><b>走位</b>：大地图遛怪，怪从四面八方涌入；石堆和水晶既是掩体也是方位参照，右上角小地图能看怪群位置。</li>
         <li><b>捡经验</b>：小人脚下的绿色圈就是拾取范围，随等级变大；经验球落地后不会消失，走进圈里就会拖着光尾飞过来。选「磁力核心」还能再把圈扩大，满屏经验很壮观。</li>
-        <li><b>升级</b>：越往后升级需要的经验越多。开局只有一把飞刀，捡经验升级三选一，重复技能会变得更强（飞刀弹道也会变多）；满级 20 时正好能把已选的 4 个技能全部练满，再放进化爆发。</li>
-        <li><b>技能</b>：飞刀、环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环、回旋镖、龙卷风、磁力核心。已满级技能不会再出现在升级卡里。</li>
+        <li><b>升级</b>：越往后升级需要的经验越多。开局只有一把飞刀，它随你的等级自动变强、不占技能位；<b>每 5 级</b>弹一次三选一，满级 100 时正好把 4 个技能全部练满，再放进化爆发。</li>
+        <li><b>技能</b>：环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环、回旋镖、龙卷风、磁力核心。已满级技能不会再出现在升级卡里。</li>
+        <li><b>主题与词条</b>：星夜草原 / 熔岩裂谷 / 极寒冰原 / 幽暗森林 / 遗迹沙漠 / 虚空秘境 6 大主题轮换，画面与障碍物完全不同；第 2 关起每关随机一条词条（怪更强 / 经验更多 / 冷却更快……），打法要跟着变。</li>
         <li><b>进度条与 Boss</b>：顶部进度条走满出大 Boss，刻度点会突然涌入一大波怪；关卡越往后怪越多、越硬、越痛、Boss 血越厚。</li>
         <li><b>设置 / ESC</b>：点 ⚙️ 或按 ESC 暂停并打开设置弹窗，可查看本局信息、开关音乐、退出本局；老板键 <b>B</b> 全站通用。</li>
       </ul>
@@ -260,6 +262,8 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   .sv-home-card h2 { margin: 6px 0; }
   .sv-home-card p { margin: 6px 0; color: #9fb2ca; font-size: 13px; }
   .sv-home-card b { color: #7ee2a8; }
+  .sv-home-mut { font-size: 13px !important; }
+  .sv-home-mut b { color: #ffd166 !important; }
   .sv-home-tag { font-size: 11px; padding: 4px 10px; border-radius: 20px; background: rgba(126,226,168,.15); color: #7ee2a8; }
   .sv-home-tips { max-width: 560px; line-height: 1.7; }
   .sv-home-actions { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
@@ -292,7 +296,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
 
 <script>
   import { createGame, step, applyUpgrade } from '../../games/survivor/engine';
-  import { MAX_LEVEL, WAVE_MARKS, SKILL_MAX_LEVEL } from '../../games/survivor/config';
+  import { MAX_LEVEL, UPGRADE_EVERY, WAVE_MARKS, SKILL_MAX_LEVEL, levelConfig } from '../../games/survivor/config';
   import { render, emptyFx, consumeEvents, updateFx, skillBadges } from '../../games/survivor/render';
   import { GameAudio } from '../../games/survivor/audio';
   import { loadProgress, saveProgress, completeLevel, recordRun, rankOf } from '../../games/survivor/progress';
@@ -334,7 +338,12 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
 
   function refreshHome() {
     const next = Math.max(1, progress.maxLevel + 1);
+    const cfg = levelConfig(next);
     $('sv-home-level').textContent = String(next);
+    $('sv-home-theme').textContent = cfg.theme.name;
+    $('sv-home-mut').textContent = cfg.mutations.length
+      ? cfg.mutations.map((m) => `${m.name}（${m.desc}）`).join(' / ')
+      : '无 · 教学关';
     $('sv-home-rank').textContent = rankOf(progress.maxLevel);
     $('sv-home-max').textContent = String(progress.maxLevel);
     $('sv-home-kills').textContent = String(progress.totalKills);
@@ -366,6 +375,14 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     $('sv-wave-marks').innerHTML = WAVE_MARKS.map((v) =>
       `<i class="sv-wave-mark" style="left:${(v * 100).toFixed(1)}%"></i>`
     ).join('');
+    // 进图横幅：主题名 + 词条提示，给每关一点仪式感
+    const cfg = levelConfig(state.levelId);
+    showBanner(
+      cfg.mutations.length
+        ? `第 ${state.levelId} 关 · ${cfg.theme.name} · 词条「${cfg.mutations[0]!.name}」`
+        : `第 ${state.levelId} 关 · ${cfg.theme.name}`,
+      2000,
+    );
     audio.unlock(); // 开始按钮是用户手势，合法解锁音频
     forceLandscape(); // 同在点击手势里，系统方向锁/全屏更容易被允许
     lastTime = performance.now();
@@ -377,13 +394,16 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     if (!state) return;
     const p = state.player;
     const mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
+    const cfg = levelConfig(state.levelId);
     $('sv-settings-info').innerHTML = [
-      `关卡 <b>第 ${state.levelId} 关</b>`,
+      `关卡 <b>第 ${state.levelId} 关 · ${cfg.theme.name}</b>`,
+      `词条 <b>${cfg.mutations.length ? cfg.mutations.map((m) => m.name).join('、') : '无'}</b>`,
       `击杀 <b>${state.kills}</b>`,
       `等级 <b>LV.${p.level} / ${MAX_LEVEL}</b>`,
       `用时 <b>${mins}:${String(secs).padStart(2, '0')}</b>`,
       `进度 <b>${Math.floor(state.progress * 100)}%</b>`,
       `在场怪物 <b>${state.enemies.length}</b>`,
+      `下次强化 <b>LV.${(Math.floor(p.level / UPGRADE_EVERY) + 1) * UPGRADE_EVERY}</b>`,
     ].map((row) => `<span>${row}</span>`).join('');
   }
 
@@ -437,6 +457,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     const xpPct = p.level >= MAX_LEVEL ? 100 : Math.min(100, p.xp / p.xpNext * 100);
     ($('sv-xp-fill') as HTMLElement).style.width = `${xpPct}%`;
     $('sv-lv').textContent = String(p.level);
+    $('sv-next-up').textContent = `LV.${(Math.floor(p.level / UPGRADE_EVERY) + 1) * UPGRADE_EVERY}`;
     // 关卡进度条：走满即 Boss 登场
     ($('sv-progress-fill') as HTMLElement).style.width = `${(state.progress * 100).toFixed(1)}%`;
     $('sv-progress-text').textContent = state.bossSpawned ? 'BOSS' : `${Math.floor(state.progress * 100)}%`;

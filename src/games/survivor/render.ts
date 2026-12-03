@@ -1,9 +1,12 @@
 // Canvas 2D 渲染层：把游戏状态画到画布上。纯渲染，零游戏逻辑。
 // 二轮：大地图摄像机跟随（玩家居中、边界夹紧）、障碍物、怪海、酷炫特效、小地图。
+// 五轮：主题化换皮（地板/网格/边界/障碍种类/氛围粒子随关卡主题变化）。
 
 import {
   ENEMY_BASE, SKILLS, orbitCount, orbitRadius, frostRadius, pickupRadius,
+  WORLD_W, WORLD_H, themeOf,
 } from './config';
+import type { Theme } from './config';
 import type { GameState, GameEvent, SkillId } from './types';
 
 const TAU = Math.PI * 2;
@@ -70,14 +73,16 @@ export function render(
   viewW: number, viewH: number,
 ): void {
   const cam = cameraOf(s, viewW, viewH);
+  const theme = themeOf(s.levelId);
   // 视口裁剪：怪海 700 只 + 经验球 800 颗时只画看得见的，省掉大量离屏绘制
   const inView = (x: number, y: number, pad = 40): boolean =>
     x > cam.x - pad && x < cam.x + viewW + pad && y > cam.y - pad && y < cam.y + viewH + pad;
   ctx.save();
   ctx.translate(-cam.x, -cam.y);
 
-  drawFloor(ctx, cam.x, cam.y, viewW, viewH, s.worldW, s.worldH);
-  drawObstacles(ctx, s.obstacles, time);
+  drawFloor(ctx, cam.x, cam.y, viewW, viewH, s.worldW, s.worldH, theme);
+  drawAmbient(ctx, time, theme, cam, viewW, viewH);
+  drawObstacles(ctx, s.obstacles, time, theme);
 
   const p = s.player;
 
@@ -374,18 +379,18 @@ export function render(
   drawMinimap(ctx, s, viewW, viewH);
 }
 
-/** 绘制可见区域的地板网格与边界（大地图只画视口附近，省性能） */
+/** 绘制可见区域的地板网格与边界：配色随关卡主题变化（大地图只画视口附近，省性能） */
 function drawFloor(
   ctx: CanvasRenderingContext2D, camX: number, camY: number, viewW: number, viewH: number,
-  worldW: number, worldH: number,
+  worldW: number, worldH: number, theme: Theme,
 ): void {
-  ctx.fillStyle = '#0a111c';
+  ctx.fillStyle = theme.floor;
   ctx.fillRect(camX, camY, viewW, viewH);
   const g = ctx.createRadialGradient(worldW / 2, worldH / 2, 60, worldW / 2, worldH / 2, worldW * 0.6);
-  g.addColorStop(0, 'rgba(40,72,105,.32)');
+  g.addColorStop(0, theme.glow);
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.fillRect(camX, camY, viewW, viewH);
-  ctx.strokeStyle = 'rgba(130,180,215,.07)';
+  ctx.strokeStyle = theme.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
   const x0 = Math.floor(camX / 60) * 60, x1 = camX + viewW;
@@ -394,47 +399,125 @@ function drawFloor(
   for (let y = y0; y <= y1; y += 60) { ctx.moveTo(camX, y); ctx.lineTo(camX + viewW, y); }
   ctx.stroke();
   // 大地图边界：走到这里就不能再走了
-  ctx.strokeStyle = 'rgba(126,226,168,.35)';
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 4;
   ctx.strokeRect(2, 2, worldW - 4, worldH - 4);
 }
 
-/** 障碍物：岩石暗色多边形 + 水晶发光，作为方位参照 */
+/** 障碍物：形状 + 配色随主题种类变化，既是掩体也是方位参照 */
 function drawObstacles(
-  ctx: CanvasRenderingContext2D, obstacles: GameState['obstacles'], time: number,
+  ctx: CanvasRenderingContext2D, obstacles: GameState['obstacles'], time: number, theme: Theme,
 ): void {
   for (const o of obstacles) {
     ctx.save();
-    if (o.kind === 'crystal') {
-      ctx.shadowBlur = 18; ctx.shadowColor = '#7ee2ff';
-      ctx.fillStyle = 'rgba(126,226,255,.35)';
-      ctx.beginPath();
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * TAU + time * 0.2;
-        const r = o.radius * (k % 2 === 0 ? 1 : 0.7);
-        const px = o.x + Math.cos(a) * r, py = o.y + Math.sin(a) * r;
-        k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-      }
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(200,245,255,.7)'; ctx.lineWidth = 2; ctx.stroke();
-    } else {
-      ctx.fillStyle = '#1c2939';
-      ctx.strokeStyle = 'rgba(150,180,210,.35)'; ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let k = 0; k < 7; k++) {
-        const a = (k / 7) * TAU;
-        const r = o.radius * (0.85 + 0.15 * Math.sin(k * 3.7));
-        const px = o.x + Math.cos(a) * r, py = o.y + Math.sin(a) * r;
-        k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-      }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+    switch (o.kind) {
+      case 'crystal': // 发光水晶：旋转六边形
+        ctx.shadowBlur = 18; ctx.shadowColor = theme.accent;
+        ctx.fillStyle = hexA(theme.accent, 0.35);
+        polyPath(ctx, o.x, o.y, o.radius, 6, time * 0.2, 0.7);
+        ctx.fill();
+        ctx.strokeStyle = hexA(theme.accent, 0.8); ctx.lineWidth = 2; ctx.stroke();
+        break;
+      case 'lava': // 熔岩核：暗色岩壳 + 内部脉动岩浆
+        ctx.fillStyle = '#1d120e';
+        polyPath(ctx, o.x, o.y, o.radius, 7, 0, 0.85);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,138,92,.4)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.shadowBlur = 16; ctx.shadowColor = '#ff6a3c';
+        ctx.fillStyle = `rgba(255,106,60,${0.5 + Math.sin(time * 2 + o.x) * 0.2})`;
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.radius * 0.5, 0, TAU); ctx.fill();
+        break;
+      case 'ice': // 冰晶：半透明淡蓝多棱晶体
+        ctx.shadowBlur = 12; ctx.shadowColor = '#8ad9ff';
+        ctx.fillStyle = 'rgba(160,220,255,.28)';
+        polyPath(ctx, o.x, o.y, o.radius, 5, o.x * 0.01, 0.75);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(225,245,255,.65)'; ctx.lineWidth = 2; ctx.stroke();
+        break;
+      case 'stump': // 树桩：深棕多边形 + 年轮
+        ctx.fillStyle = '#231a12';
+        polyPath(ctx, o.x, o.y, o.radius, 7, 0, 0.9);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(160,120,80,.4)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = 'rgba(160,130,90,.3)';
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.radius * 0.55, 0, TAU); ctx.stroke();
+        break;
+      case 'ruin': // 古遗迹石柱：斜置方柱 + 顶盖
+        ctx.fillStyle = '#2a2318';
+        ctx.strokeStyle = 'rgba(230,200,140,.4)'; ctx.lineWidth = 2;
+        ctx.translate(o.x, o.y); ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-o.radius * 0.7, -o.radius * 0.7, o.radius * 1.4, o.radius * 1.4);
+        ctx.strokeRect(-o.radius * 0.7, -o.radius * 0.7, o.radius * 1.4, o.radius * 1.4);
+        ctx.fillStyle = 'rgba(255,209,102,.18)';
+        ctx.fillRect(-o.radius * 0.45, -o.radius * 0.45, o.radius * 0.9, o.radius * 0.9);
+        break;
+      case 'void': // 虚空晶体：暗核 + 紫色脉动光环
+        ctx.fillStyle = '#120e20';
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.radius * 0.85, 0, TAU); ctx.fill();
+        ctx.shadowBlur = 18; ctx.shadowColor = '#b98cff';
+        ctx.strokeStyle = `rgba(185,140,255,${0.4 + Math.sin(time * 1.6 + o.y) * 0.2})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.radius * (0.95 + Math.sin(time * 1.2 + o.x) * 0.06), 0, TAU); ctx.stroke();
+        break;
+      default: // rock 岩石：暗色不规则多边形
+        ctx.fillStyle = '#1c2939';
+        ctx.strokeStyle = 'rgba(150,180,210,.35)'; ctx.lineWidth = 2;
+        polyPath(ctx, o.x, o.y, o.radius, 7, 0, 0.85, (k) => Math.sin(k * 3.7) * 0.15);
+        ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
 }
 
-/** 小地图：右上角 160×94，显示大地图全貌 */
+/** 正多边形路径：rotate 为起始角，indent 为内缩系数，wobble 可选每顶点半径扰动 */
+function polyPath(
+  ctx: CanvasRenderingContext2D, x: number, y: number, r: number, sides: number,
+  rotate: number, indent: number, wobble?: (k: number) => number,
+): void {
+  ctx.beginPath();
+  for (let k = 0; k < sides; k++) {
+    const a = (k / sides) * TAU + rotate;
+    const rr = r * (indent + (wobble ? wobble(k) : 0) + (1 - indent));
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+// 氛围粒子：主题专属的漂浮点缀（萤火/火星/雪花/孢子/沙尘/星屑），纯视觉不进逻辑层
+let ambTheme = '';
+let amb: { x: number; y: number; phase: number; speed: number; size: number }[] = [];
+function drawAmbient(
+  ctx: CanvasRenderingContext2D, time: number, theme: Theme,
+  cam: { x: number; y: number }, viewW: number, viewH: number,
+): void {
+  if (ambTheme !== theme.id) {
+    ambTheme = theme.id;
+    amb = Array.from({ length: 42 }, () => ({
+      x: Math.random() * WORLD_W, y: Math.random() * WORLD_H,
+      phase: Math.random() * TAU, speed: 0.3 + Math.random() * 0.7,
+      size: 1 + Math.random() * 2,
+    }));
+  }
+  ctx.save();
+  ctx.fillStyle = theme.ambientColor;
+  for (const a of amb) {
+    let x = a.x, y = a.y;
+    if (theme.ambient === 'ember') y = WORLD_H - ((a.y + time * 14 * a.speed) % WORLD_H);
+    else if (theme.ambient === 'snow') y = (a.y + time * 10 * a.speed) % WORLD_H;
+    else if (theme.ambient === 'sand') x = (a.x + time * 30 * a.speed) % WORLD_W;
+    x += Math.sin(time * a.speed + a.phase) * 8;
+    // 只画视口内的
+    if (x < cam.x - 10 || x > cam.x + viewW + 10 || y < cam.y - 10 || y > cam.y + viewH + 10) continue;
+    ctx.globalAlpha = 0.2 + 0.4 * (0.5 + 0.5 * Math.sin(time * (1 + a.speed) + a.phase * 3));
+    ctx.beginPath(); ctx.arc(x, y, a.size, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** 小地图：右上角，显示大地图全貌，配色随主题 */
 function drawMinimap(ctx: CanvasRenderingContext2D, s: GameState, viewW: number, viewH: number): void {
+  const theme = themeOf(s.levelId);
   const w = 172, h = Math.round(w * s.worldH / s.worldW);
   const x = viewW - w - 16, y = 62;
   const sx = w / s.worldW, sy = h / s.worldH;
@@ -442,7 +525,7 @@ function drawMinimap(ctx: CanvasRenderingContext2D, s: GameState, viewW: number,
   ctx.globalAlpha = 0.85;
   ctx.fillStyle = 'rgba(6,12,20,.82)';
   ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
-  ctx.strokeStyle = 'rgba(255,255,255,.25)';
+  ctx.strokeStyle = hexA(theme.accent, 0.45);
   ctx.strokeRect(x - 4, y - 4, w + 8, h + 8);
   // 障碍
   ctx.fillStyle = 'rgba(130,180,215,.3)';

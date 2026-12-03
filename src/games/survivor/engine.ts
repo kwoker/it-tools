@@ -1,10 +1,11 @@
 // 割草幸存者 · 游戏状态机：tick 推进、碰撞、伤害、经验、升级、Boss 触发
 // 纯逻辑，零 DOM/BOM；状态原地推进（几百实体每帧复制会 GC 抖动）
 // 帧事件写入 state.events，渲染层消费后清空
-// 二轮：大地图 + 障碍 + 怪海 + 手动捡经验 + 回旋镖/龙卷风/磁力技能
+// 五轮：飞刀转基础武器（随人物等级成长、不进卡池）、100 级每 5 级选卡、
+//       数值配比重标定、前期刷怪放缓、关卡词条乘区、主题化障碍生成
 
 import {
-  WORLD_W, WORLD_H, MAX_LEVEL, MAX_ENEMIES, MAX_ORBS, SKILLS, SKILL_IDS, ENEMY_BASE,
+  WORLD_W, WORLD_H, MAX_LEVEL, MAX_ENEMIES, MAX_ORBS, UPGRADE_EVERY, SKILLS, POOL_SKILL_IDS, ENEMY_BASE,
   levelConfig, xpForLevel, pickupRadius, WAVE_MARKS, waveSize, spawnBatchSize, maxMasteredSkills,
   bladeCd, bladeCount, bladeDmg, bladePierce, orbitCount, orbitRadius, orbitDmg,
   chainCd, chainJumps, chainDmg, blastCd, blastRadius, blastDmg,
@@ -31,8 +32,8 @@ function dist2(ax: number, ay: number, bx: number, by: number): number {
   return dx * dx + dy * dy;
 }
 
-/** 关卡号 → 固定种子 → 固定障碍布局（无限关卡零内容成本） */
-function makeObstacles(rng: Rng): Obstacle[] {
+/** 关卡号 → 固定种子 → 固定障碍布局（无限关卡零内容成本）；障碍种类随主题变化 */
+function makeObstacles(rng: Rng, kinds: [Obstacle['kind'], Obstacle['kind']]): Obstacle[] {
   const out: Obstacle[] = [];
   const margin = 180;
   // 核心区留空给开局走位，其余区域随机撒障碍
@@ -44,7 +45,7 @@ function makeObstacles(rng: Rng): Obstacle[] {
     out.push({
       x, y,
       radius: rng.range(22, 46),
-      kind: rng.next() < 0.28 ? 'crystal' : 'rock',
+      kind: rng.next() < 0.28 ? kinds[1] : kinds[0],
     });
   }
   return out;
@@ -72,25 +73,26 @@ function hitsObstacle(x: number, y: number, radius: number, obstacles: Obstacle[
   return false;
 }
 
-/** 开新局：关卡号 → 固定种子 → 固定波次；每关等级重置为 1 */
+/** 开新局：关卡号 → 固定种子 → 固定波次；每关等级重置为 1，词条乘区在开局生效 */
 export function createGame(levelId: number, seed = levelId * 7919 + 104729): GameState {
   const rng = new Rng(seed);
+  const cfg = levelConfig(levelId);
   const player: Player = {
     x: WORLD_W / 2, y: WORLD_H / 2,
     vx: 0, vy: 0,
     hp: 100, maxHp: 100,
     level: 1, xp: 0, xpNext: xpForLevel(1),
-    radius: 13, speed: 168,
+    radius: 13, speed: 168 * cfg.moveMul,
     invuln: 0,
-    skills: { blade: 1, orbit: 0, chain: 0, blast: 0, frost: 0, vamp: 0, boomerang: 0, tornado: 0, magnet: 0 },
+    // 飞刀是基础武器（按人物等级取数），skills.blade 恒 0 不进卡池/徽章
+    skills: { blade: 0, orbit: 0, chain: 0, blast: 0, frost: 0, vamp: 0, boomerang: 0, tornado: 0, magnet: 0 },
     orbitAngle: 0,
     cooldowns: {},
   };
-  const cfg = levelConfig(levelId);
   return {
     levelId, time: 0, player,
     enemies: [], bullets: [], orbs: [], particles: [], texts: [], tornadoes: [],
-    obstacles: makeObstacles(rng), events: [],
+    obstacles: makeObstacles(rng, cfg.theme.kinds), events: [],
     rng,
     spawnTimer: 0.4,
     kills: 0, killTarget: cfg.killTarget,
@@ -136,42 +138,43 @@ export function step(s: GameState, input: Input, dt: number): void {
   const boss = s.enemies.find((e) => e.type === 'boss' && e.hp > 0);
   const autoTargetRange = boss ? 1200 : 700;
 
-  if (p.skills.blade > 0 && ready(p, 'blade', bladeCd(p.skills.blade))) {
-    fireBlades(s, p.skills.blade, boss, autoTargetRange);
-    p.cooldowns.blade = bladeCd(p.skills.blade);
+  // 飞刀是基础武器：按人物等级取数，不占技能卡位
+  if (ready(p, 'blade', bladeCd(p.level))) {
+    fireBlades(s, p.level, boss, autoTargetRange);
+    p.cooldowns.blade = bladeCd(p.level) * cfg.cdMul;
   }
   if (p.skills.chain > 0 && ready(p, 'chain', chainCd(p.skills.chain))) {
     fireChain(s, p.skills.chain, boss, autoTargetRange);
-    p.cooldowns.chain = chainCd(p.skills.chain);
+    p.cooldowns.chain = chainCd(p.skills.chain) * cfg.cdMul;
   }
   if (p.skills.blast > 0 && ready(p, 'blast', blastCd(p.skills.blast))) {
     fireBlast(s, p.skills.blast);
-    p.cooldowns.blast = blastCd(p.skills.blast);
+    p.cooldowns.blast = blastCd(p.skills.blast) * cfg.cdMul;
   }
   if (p.skills.boomerang > 0 && ready(p, 'boomerang', boomerangCd(p.skills.boomerang))) {
     fireBoomerangs(s, p.skills.boomerang, boss, autoTargetRange);
-    p.cooldowns.boomerang = boomerangCd(p.skills.boomerang);
+    p.cooldowns.boomerang = boomerangCd(p.skills.boomerang) * cfg.cdMul;
   }
   if (p.skills.tornado > 0 && ready(p, 'tornado', tornadoCd(p.skills.tornado))) {
     spawnTornado(s, p.skills.tornado);
-    p.cooldowns.tornado = tornadoCd(p.skills.tornado);
+    p.cooldowns.tornado = tornadoCd(p.skills.tornado) * cfg.cdMul;
   }
 
   // ---- 关卡进度条：时间推进，走满出 Boss ----
   if (!s.bossSpawned) s.progress = Math.min(1, s.time / s.duration);
 
-  // ---- 常规刷怪：开局即成群，随时间线性加密，从屏幕外四周包抄霸屏 ----
+  // ---- 常规刷怪：开局小群慢刷（五轮放缓），随时间线性加密，词条「密集」再加成 ----
   s.spawnTimer -= dt;
   if (s.spawnTimer <= 0 && !s.victory && !s.gameOver && !s.bossSpawned) {
-    const interval = cfg.spawnInterval * Math.max(0.45, 1 - s.time / 240);
+    const interval = (cfg.spawnInterval / cfg.spawnMul) * Math.max(0.45, 1 - s.time / 240);
     s.spawnTimer = interval;
-    const count = spawnBatchSize(s.time);
+    const count = spawnBatchSize(s.time, cfg.spawnMul);
     for (let i = 0; i < count && s.enemies.length < MAX_ENEMIES; i++) spawnEnemy(s, cfg);
   }
 
-  // ---- 怪潮：进度条到特定点突然刷一大波怪（爽感爆点） ----
+  // ---- 怪潮：进度条到特定点突然刷一大波怪（爽感爆点），规模乘词条系数 ----
   while (s.waveIndex < WAVE_MARKS.length && s.progress >= WAVE_MARKS[s.waveIndex]!) {
-    const size = waveSize(s.waveIndex, s.levelId);
+    const size = waveSize(s.waveIndex, s.levelId, cfg.waveMul);
     for (let i = 0; i < size && s.enemies.length < MAX_ENEMIES; i++) spawnEnemy(s, cfg);
     s.shake = Math.max(s.shake, 10);
     s.events.push({ type: 'wave', count: size, progress: WAVE_MARKS[s.waveIndex]! });
@@ -657,8 +660,9 @@ function updateBullets(s: GameState, dt: number): void {
 }
 
 function updateOrbs(s: GameState, dt: number, p: Player): void {
-  // 拾取圈：默认可见，随等级/磁力技能变大；与渲染层画圈共用同一函数
-  const pickupR = pickupRadius(p.level, p.skills.magnet);
+  // 拾取圈：默认可见，随等级/磁力技能变大，词条「磁感」再乘算；与渲染层画圈共用同一函数
+  const { pickupMul } = levelConfig(s.levelId);
+  const pickupR = pickupRadius(p.level, p.skills.magnet, pickupMul);
   const pickup2 = pickupR * pickupR;
   const eat2 = (p.radius + 6) ** 2;
   for (let i = s.orbs.length - 1; i >= 0; i--) {
@@ -695,36 +699,40 @@ function updateOrbs(s: GameState, dt: number, p: Player): void {
 
 function gainXp(s: GameState, amount: number): void {
   const p = s.player;
-  p.xp += amount;
+  const { xpMul } = levelConfig(s.levelId);
+  p.xp += Math.round(amount * xpMul);
   while (p.xp >= p.xpNext && p.level < MAX_LEVEL) {
     p.xp -= p.xpNext;
     p.level++;
     p.maxHp += 5;
     p.hp = Math.min(p.maxHp, p.hp + 10);
     p.xpNext = xpForLevel(p.level);
-    s.pendingLevels++;
-    s.events.push({ type: 'levelup', level: p.level });
-    if (s.pendingLevels === 1 && s.upgrades.length === 0) {
-      s.upgrades = rollUpgrades(s);
+    // 五轮：每 5 级弹一次选卡（levelup 事件只在弹卡时发，避免 100 次特效刷屏）
+    if (p.level % UPGRADE_EVERY === 0) {
+      s.pendingLevels++;
+      s.events.push({ type: 'levelup', level: p.level });
+      if (s.pendingLevels === 1 && s.upgrades.length === 0) {
+        s.upgrades = rollUpgrades(s);
+      }
     }
   }
   if (p.level >= MAX_LEVEL) { p.xp = 0; p.xpNext = 0; }
 }
 
 /**
- * 三选一，按「升级预算守恒」生成卡池：
- * 本局总技能点 = 1（开局飞刀）+ (MAX_LEVEL - 1) 次选卡 = 20 = 4 × 5，
- * 因此一局恰好练满 4 个技能。恒等式：剩余选卡数 R = 20 - 已花点数 Σlv；
+ * 三选一，按「升级预算守恒」生成卡池（五轮）：
+ * 总技能点 = MAX_LEVEL / UPGRADE_EVERY = 20 次选卡（飞刀已转基础武器不占点），
+ * 恰好练满 4 个 5 级技能。恒等式：剩余选卡数 R = 20 - 已花点数 Σlv；
  * 练满已选技能还差 5k - Σlv 点，R 够用 ⟺ 5k ≤ 20 ⟺ 已选技能数 k ≤ 4。
  * 所以卡池规则只有两条：已满级技能不出现；k 已达 4 时不再给新技能。
  * 池子不足 3 张是后期自然收敛，如实给 1~2 张，不拿废卡凑数。
  */
 function rollUpgrades(s: GameState): UpgradeOption[] {
   const p = s.player;
-  const owned = SKILL_IDS.filter((id) => p.skills[id] > 0);
+  const owned = POOL_SKILL_IDS.filter((id) => p.skills[id] > 0);
   const open = owned.filter((id) => p.skills[id] < SKILLS[id].maxLevel);
   const fresh = owned.length < maxMasteredSkills()
-    ? SKILL_IDS.filter((id) => p.skills[id] === 0)
+    ? POOL_SKILL_IDS.filter((id) => p.skills[id] === 0)
     : [];
   const pool: SkillId[] = [...open, ...fresh];
   s.rng.shuffle(pool);

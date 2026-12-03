@@ -15,11 +15,11 @@ export type SkillId = 'blade' | 'orbit' | 'chain' | 'blast' | 'frost' | 'vamp' |
 /** 怪物类型 */
 export type EnemyType = 'grunt' | 'runner' | 'tank' | 'boss';
 
-/** 障碍物：大地图固定布局，作为走位掩体与方位参照 */
+/** 障碍物：大地图固定布局，作为走位掩体与方位参照；种类随关卡主题变化 */
 export interface Obstacle {
   x: number; y: number;
   radius: number;
-  kind: 'rock' | 'crystal'; // 岩石 / 发光水晶（水晶有辉光，方便辨认位置）
+  kind: 'rock' | 'crystal' | 'lava' | 'ice' | 'stump' | 'ruin' | 'void'; // 五轮：主题化障碍
 }
 
 /** 玩家 */
