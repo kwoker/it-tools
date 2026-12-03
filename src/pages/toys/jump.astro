@@ -60,7 +60,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: linear-gradient(180deg, #cfe4f3 0%, #d8e6ef 45%, #e8e2d8 100%);
+    background: linear-gradient(180deg, #d6e9f5 0%, #dde9f0 45%, #eae4da 100%);
     display: flex;
     flex-direction: column;
     user-select: none;
@@ -229,7 +229,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   import { loadProgress, record } from '../../games/jump/progress';
   import { webStore } from '../../games/jump/storage';
   import type { GameState, Tile } from '../../games/jump/types';
-  import { makeBlockMesh, makeDecor, makeEnvironment } from '../../scripts/toys/jump-visuals';
+  import { makeBlockMesh, makeDecor } from '../../scripts/toys/jump-visuals';
 
   // ---------- DOM ----------
   const $ = (id: string) => document.getElementById(id)!;
@@ -328,6 +328,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // 电影级色调映射：高光柔和、颜色过渡不生硬
+  renderer.toneMappingExposure = 1.12;
 
   const scene = new THREE.Scene();
 
@@ -336,8 +338,9 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   const CAM_PITCH = (40 * Math.PI) / 180; // 俯角 40°：块面与侧面比例最接近原版
   const CAM_DIST = 160;
 
-  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0xb8a98f, 1.05));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.55);
+  // 环境光占比调高、直射光调低：阴影边缘更软、整体更"奶油"
+  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0xcabfae, 1.25));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.35);
   sun.position.set(40, 70, 26);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -353,15 +356,12 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0xeae4da, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   ground.receiveShadow = true;
   scene.add(ground);
-
-  // 云与远山：环绕镜头回绕的氛围层，随镜头推进永远有景
-  const env = makeEnvironment(scene);
 
   // ---------- 块网格：以 Tile 对象为键，引擎裁剪数组不影响映射 ----------
   interface BlockVis { mesh: THREE.Object3D; squash: number; vel: number; born: number; }
@@ -497,8 +497,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       // 坠落/死亡：镜头中心跟到坠落点上方，低头看小黑人掉下去
       goal = { x: s.px, y: Math.max(2, s.py * 0.6 + 1.5), z: s.pz, yaw: goal.yaw };
     }
-    const k = 1 - Math.exp(-dt * 5.0); // 位置阻尼
-    const ky = 1 - Math.exp(-dt * 4.0); // 转向阻尼稍慢，转角更从容
+    const k = 1 - Math.exp(-dt * 4.2); // 位置阻尼（慢一档更顺滑）
+    const ky = 1 - Math.exp(-dt * 3.2); // 转向阻尼更慢，转角从容不甩
     cur.x += (goal.x - cur.x) * k;
     cur.y += (goal.y - cur.y) * k;
     cur.z += (goal.z - cur.z) * k;
@@ -622,8 +622,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   });
 
   // ---------- 主循环 ----------
-  const SPRING_K = 170;
-  const SPRING_C = 14;
+  const SPRING_K = 150; // 弹簧稍软：落地冲击的压缩回弹更绵
+  const SPRING_C = 13;
   let last = performance.now();
 
   function loop(now: number) {
@@ -764,7 +764,6 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     }
 
     updateCamera(dt);
-    env.update(cur.x, cur.z, dt);
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }

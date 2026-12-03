@@ -1,6 +1,9 @@
-// 跳格子 · 视觉资产模块：块体造型（含彩蛋柱）、路旁装饰、云与远山氛围
+// 跳格子 · 视觉资产模块：块体造型（含彩蛋柱）、路旁装饰（含土丘远景）
 // 只被 src/pages/toys/jump.astro 渲染层引用；几何全部模块级共享（不随块销毁），
-// 块体材质逐块新建（随块 dispose），装饰/环境材质全局共享（移除时只摘不 dispose）
+// 块体材质逐块新建（随块 dispose），装饰材质全局共享（移除时只摘不 dispose）
+// 遮挡口径：一律不用悬浮元素（云/飞鸟等在正交相机下必然横穿柱体），
+// 氛围全靠贴地物——贴地物要盖到柱底需 f < −高度×1.19（f=沿视线到构图中心的距离），
+// 装饰偏移 ≥ 块半径+3 几何上到不了这个距离，只会形成自然前景视差
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -51,18 +54,18 @@ export function makeBlockMesh(t: Tile): THREE.Object3D {
   const h = pickHue(t.hue);
   if (t.shape === 'cyl') {
     return withShadows(new THREE.Mesh(cylGeo, [
-      stdMat(h, 0.34, 0.68), // 侧面
-      stdMat(h, 0.3, 0.8), // 顶面
-      stdMat(h, 0.36, 0.58), // 底面
+      stdMat(h, 0.3, 0.7), // 侧面
+      stdMat(h, 0.26, 0.82), // 顶面
+      stdMat(h, 0.32, 0.6), // 底面
     ]));
   }
   return withShadows(new THREE.Mesh(roundedBoxGeo, [
-    stdMat(h, 0.34, 0.66),
-    stdMat(h, 0.34, 0.66),
-    stdMat(h, 0.3, 0.79), // +y 顶面
-    stdMat(h, 0.36, 0.56), // -y 底面
-    stdMat(h, 0.34, 0.66),
-    stdMat(h, 0.34, 0.66),
+    stdMat(h, 0.3, 0.68),
+    stdMat(h, 0.3, 0.68),
+    stdMat(h, 0.26, 0.81), // +y 顶面
+    stdMat(h, 0.32, 0.58), // -y 底面
+    stdMat(h, 0.3, 0.68),
+    stdMat(h, 0.3, 0.68),
   ]));
 }
 
@@ -144,6 +147,7 @@ const leafMats = [stdMat(0.36, 0.4, 0.62), stdMat(0.29, 0.42, 0.55), stdMat(0.44
 const rockMat = stdMat(0.1, 0.08, 0.72);
 const petalPink = stdMat(0.93, 0.55, 0.75);
 const petalYellow = stdMat(0.12, 0.7, 0.68);
+const moundMats = [stdMat(0.36, 0.32, 0.74), stdMat(0.44, 0.28, 0.78)];
 const patchMat = new THREE.MeshLambertMaterial({ color: 0xe0d8c8 });
 
 /** mulberry32：以块坐标为种子，同一块每次生成的装饰完全一致 */
@@ -157,12 +161,14 @@ function tileRng(cx: number, cz: number): () => number {
   };
 }
 
-/** 在块旁的垂直侧生成一处装饰（约半数留白）；偏移 ≥ 块半径+3，永不压到前后块面 */
+/** 在块旁的垂直侧生成一处装饰（约半数留白）；贴路旁的偏移 ≥ 块半径+3，永不压到前后块面 */
 export function makeDecor(t: Tile, dirX: number, dirZ: number): THREE.Group | null {
   const rand = tileRng(t.cx, t.cz);
   if (rand() < 0.45) return null;
   const side = rand() < 0.5 ? 1 : -1;
-  const off = t.r + 3 + rand() * 5;
+  const roll = rand();
+  // 土丘是远景点缀放得更远（≥ 半径+8），其余贴着路旁
+  const off = t.r + (roll < 0.12 ? 8 + rand() * 7 : 3 + rand() * 5);
   const g = new THREE.Group();
   g.position.set(t.cx - dirZ * side * off, 0, t.cz + dirX * side * off);
   g.rotation.y = rand() * Math.PI * 2;
@@ -175,8 +181,15 @@ export function makeDecor(t: Tile, dirX: number, dirZ: number): THREE.Group | nu
   g.add(patch);
 
   const leaf = leafMats[Math.floor(rand() * leafMats.length)]!;
-  const roll = rand();
-  if (roll < 0.42) {
+  if (roll < 0.12) {
+    // 草坡土丘：半埋的柔和扁球撑起地面起伏（贴地元素，不遮挡柱体）
+    const mound = new THREE.Mesh(sphereGeo, moundMats[Math.floor(rand() * moundMats.length)]!);
+    mound.scale.set(3 + rand() * 3, 1 + rand() * 1.2, 2.4 + rand() * 2.4);
+    mound.position.y = 0.02;
+    mound.castShadow = true;
+    mound.receiveShadow = true;
+    g.add(mound);
+  } else if (roll < 0.5) {
     // 小树：双叠锥叶 + 树干
     const s = 1.1 + rand() * 1.1;
     const trunk = new THREE.Mesh(cylGeo, trunkMat);
@@ -189,7 +202,7 @@ export function makeDecor(t: Tile, dirX: number, dirZ: number): THREE.Group | nu
     l2.position.y = 1.35 * s;
     trunk.castShadow = l1.castShadow = l2.castShadow = true;
     g.add(trunk, l1, l2);
-  } else if (roll < 0.72) {
+  } else if (roll < 0.78) {
     // 灌木：两三颗圆球挤在一起
     const n = 2 + Math.floor(rand() * 2);
     for (let i = 0; i <= n; i++) {
@@ -224,58 +237,4 @@ export function makeDecor(t: Tile, dirX: number, dirZ: number): THREE.Group | nu
     }
   }
   return g;
-}
-
-// ---------- 云与远山：环绕镜头回绕的氛围层，随镜头推进永远有景 ----------
-
-export function makeEnvironment(scene: THREE.Scene): { update: (cx: number, cz: number, dt: number) => void } {
-  const wrap = (o: THREE.Object3D, cx: number, cz: number, w: number) => {
-    if (o.position.x - cx > w) o.position.x -= w * 2;
-    if (o.position.x - cx < -w) o.position.x += w * 2;
-    if (o.position.z - cz > w) o.position.z -= w * 2;
-    if (o.position.z - cz < -w) o.position.z += w * 2;
-  };
-
-  // 远山：半埋的大扁球撑起地平线层次（在画面上缘随路径轮换掠过）
-  const hills: THREE.Mesh[] = [];
-  const hillColors = [0xdde7d4, 0xe9e4d6, 0xd8e2ea, 0xe6dcd2];
-  for (let i = 0; i < 8; i++) {
-    const m = new THREE.Mesh(sphereGeo, new THREE.MeshLambertMaterial({ color: hillColors[i % hillColors.length]! }));
-    const ang = (i / 8) * Math.PI * 2 + i * 0.7;
-    const rad = 45 + (i % 3) * 12;
-    m.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
-    const s = 16 + ((i * 7) % 14);
-    m.scale.set(s, 6 + ((i * 5) % 6), s * 0.8);
-    scene.add(m);
-    hills.push(m);
-  }
-
-  // 云：扁球组合绕镜头四周分布，缓慢漂移，进出画面制造"活着的天空"
-  const clouds: { g: THREE.Group; vx: number }[] = [];
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  for (let i = 0; i < 7; i++) {
-    const g = new THREE.Group();
-    const n = 3 + (i % 2);
-    for (let j = 0; j < n; j++) {
-      const m = new THREE.Mesh(sphereGeo, cloudMat);
-      m.position.set((j - (n - 1) / 2) * 2.2, (j % 2) * 0.7 - 0.2, (j % 2) * 0.9);
-      m.scale.set(4.5 + ((i + j * 3) % 4), 1.8, 3);
-      g.add(m);
-    }
-    const ang = (i / 7) * Math.PI * 2;
-    const rad = 20 + ((i * 13) % 40);
-    g.position.set(Math.cos(ang) * rad, 24 + (i % 3) * 5, Math.sin(ang) * rad);
-    scene.add(g);
-    clouds.push({ g, vx: 0.6 + (i % 3) * 0.35 });
-  }
-
-  return {
-    update(cx: number, cz: number, dt: number) {
-      for (const h of hills) wrap(h, cx, cz, 70);
-      for (const c of clouds) {
-        c.g.position.x += c.vx * dt;
-        wrap(c.g, cx, cz, 60);
-      }
-    },
-  };
 }
