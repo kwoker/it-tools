@@ -17,6 +17,8 @@ export const MAX_ENEMIES = 700;
 export const MAX_ORBS = 800;
 /** 单技能满级 5 级：20 次选卡 = 4 × 5，满级时恰好练满 4 个技能 */
 export const SKILL_MAX_LEVEL = 5;
+/** 六轮：两次弹卡的最小间隔（秒，战斗时间）。连升多级时排队逐张弹，不会连环打断 */
+export const CARD_GAP = 5;
 
 // ---------- 基础武器：飞刀（不占技能卡位，随人物等级自动成长） ----------
 // 传入的是玩家等级 lv=player.level，不是技能等级
@@ -27,7 +29,7 @@ export const bladeCount = (lv: number) => 1 + Math.floor(lv / 9);
 export const bladeDmg = (lv: number) => 15 + Math.round(lv * 1.1);
 export const bladePierce = (lv: number) => Math.floor(lv / 14);
 
-// ---------- 升级技能（卡池 8 个，各 5 级） ----------
+// ---------- 升级技能（卡池 12 个，各 5 级；一局预算仍只够练满 4 个，复打才有不同流派） ----------
 // 配比原则：lv1 伤害约为 grunt 血(30) 的 0.55~0.95（重伤不秒，2 次命中击杀），
 // lv5 满级对同级怪 1~2 击杀；怪 HP 随关卡系数同步上涨
 
@@ -59,6 +61,27 @@ export const tornadoCd = (lv: number) => Math.max(1.8, 4.8 - lv * 0.6);
 export const tornadoRadius = (lv: number) => 130 + lv * 30;
 export const tornadoDmg = (lv: number) => 15 + lv * 10;
 export const tornadoLife = (lv: number) => 3.5 + lv * 0.7;
+
+// ---------- 七轮新增技能（卡池扩到 12 个，一局仍只练满 4 个） ----------
+// 配比原则同上：lv1 单次命中伤害落在 grunt 血(30) 的 0.4~1.2 区间
+
+export const laserCd = (lv: number) => 2.2; // 激光固定周期，强度走伤害与穿透
+export const laserDmg = (lv: number) => 28 + lv * 12;
+export const laserPierce = (lv: number) => 3 + lv * 2;
+
+export const novaCd = (lv: number) => Math.max(2.0, 3.4 - lv * 0.28);
+export const novaCount = (lv: number) => 6 + lv * 2;
+export const novaDmg = (lv: number) => 11 + lv * 5;
+
+export const poisonCd = (lv: number) => Math.max(2.6, 5.2 - lv * 0.5);
+export const poisonRadius = (lv: number) => 75 + lv * 15;
+export const poisonDmg = (lv: number) => 8 + lv * 3; // 每 0.4s 一跳
+export const poisonLife = (lv: number) => 4 + lv * 0.5;
+
+export const mineCd = (lv: number) => Math.max(1.8, 3.4 - lv * 0.3);
+export const mineCount = (lv: number) => 1 + Math.floor(lv / 3);
+export const mineDmg = (lv: number) => 34 + lv * 14; // 踩中引爆的范围伤害
+export const mineRadius = (lv: number) => 78 + lv * 8;
 
 // 拾取圈：默认就有可见范围，随玩家等级线性变大，磁力核心大幅加成，词条可再乘算
 // 逻辑层判定与渲染层画圈共用此函数，保证圈内必被吸、圈外不吸
@@ -114,6 +137,22 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     id: 'magnet', name: '磁力核心', icon: '🧲', color: '#c0ff8a', maxLevel: SKILL_MAX_LEVEL,
     desc: (lv) => `经验拾取圈额外扩大 ${30 + lv * 34}，圈内经验自动飞向你`,
   },
+  laser: {
+    id: 'laser', name: '激光束', icon: '🔆', color: '#ff7ee2', maxLevel: SKILL_MAX_LEVEL,
+    desc: (lv) => `每 ${laserCd(lv).toFixed(1)}s 射出贯穿光束，穿透 ${laserPierce(lv)} 名敌人，每名 ${laserDmg(lv)} 伤害`,
+  },
+  nova: {
+    id: 'nova', name: '圣光新星', icon: '🌟', color: '#f2b36d', maxLevel: SKILL_MAX_LEVEL,
+    desc: (lv) => `每 ${novaCd(lv).toFixed(1)}s 向四周迸发 ${novaCount(lv)} 发圣光弹，每发 ${novaDmg(lv)} 伤害`,
+  },
+  poison: {
+    id: 'poison', name: '剧毒沼泽', icon: '☣️', color: '#a4f25c', maxLevel: SKILL_MAX_LEVEL,
+    desc: (lv) => `每 ${poisonCd(lv).toFixed(1)}s 在怪群处留下毒沼：半径 ${poisonRadius(lv)}，持续 ${poisonLife(lv).toFixed(1)}s，每 0.4s ${poisonDmg(lv)} 伤害`,
+  },
+  mine: {
+    id: 'mine', name: '地雷阵', icon: '💣', color: '#ff7043', maxLevel: SKILL_MAX_LEVEL,
+    desc: (lv) => `每 ${mineCd(lv).toFixed(1)}s 在脚下布置 ${mineCount(lv)} 颗地雷，踩中引爆：半径 ${mineRadius(lv)}，${mineDmg(lv)} 伤害`,
+  },
 };
 
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
@@ -124,11 +163,21 @@ export const POOL_SKILL_IDS = SKILL_IDS.filter((id) => id !== 'blade');
  * 升到下一级所需经验：指数增长 + 末段陡增，越往后越难升。
  * 注意：100 级若从头严格 +1，仅线性增量就需 4950 经验，一局供给撑不住；
  * 因此低中级别允许同值（非递减），80 级起叠加线性项保证严格递增、通关前明显变贵。
- * 1 级 2 → 100 级约 40，总约 950，对齐一局约 800~1200 的经验供给（挂机实测标定）：
- * 主动捡球的玩家满级发生在 Boss 战前后。
+ * 六轮二调（用户手机实测扛不到 10 级就死）：前期再降档——基数 2.2 / 增长率 1.024，
+ * LV5 首卡约 10 经验（~10s）、LV10 第二张约 24 经验（~25s）；总消耗约 1010（供给 ~1150 仍可满级）。
+ * 坑：前期调便宜的缺口靠增长率在已有曲线斜率上补回，别动尾部线性项（+1/级），动它总量直接翻倍。
  */
 export function xpForLevel(lv: number): number {
-  return Math.round(2.2 * Math.pow(1.022, lv - 1)) + Math.max(0, lv - 80);
+  return Math.round(2.2 * Math.pow(1.024, lv - 1)) + Math.max(0, lv - 80);
+}
+
+/**
+ * 六轮：玩家伤害全局乘区，与怪血 hpMul 基础系数一致——第 N 关玩家输出与怪血
+ * 同比放大，游戏内相对配比与第 1 关恒定（进图就能打），Boss 战时长也恒定。
+ * 只乘基础关卡系数，不含词条（词条本来就是关卡挑战的一部分）。
+ */
+export function levelDmgMul(levelId: number): number {
+  return 1 + Math.max(0, levelId - 1) * 0.35;
 }
 
 /**
@@ -266,7 +315,9 @@ export function levelConfig(id: number): LevelConfig {
     damageMul: (1 + n * 0.2) * (m.damageMul ?? 1),
     // 五轮：前期刷怪间隔放宽到 0.75s 起步（低于 lv1 飞刀清怪速率），随关卡收紧到 0.12 下限
     spawnInterval: Math.max(0.12, 0.75 - n * 0.02),
-    bossHp: Math.round(900 * (1 + n * 0.6) * (m.bossHpMul ?? 1)),
+    // 六轮：Boss 血与 levelDmgMul 同系数增长（0.35）——玩家输出随关卡放大，Boss 战时长恒定；
+    // 基数 32000 按满级玩家输出标定（模拟实测 Boss 战约 25s）
+    bossHp: Math.round(32000 * (1 + n * 0.35)),
     killTarget: 420 + n * 90,
     duration: 110 + n * 15, // 第 1 关 110 秒，逐关拉长
     unlockRunner: Math.max(5, 16 - n * 1.5),

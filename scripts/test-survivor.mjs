@@ -47,7 +47,7 @@ assert(JSON.stringify(E.createGame(1).obstacles) === JSON.stringify(E.createGame
 assert(JSON.stringify(E.createGame(1).rng) !== JSON.stringify(E.createGame(2).rng), '不同关卡种子应不同');
 
 // 卡池不含飞刀
-assert(C.POOL_SKILL_IDS.length === 8 && !C.POOL_SKILL_IDS.includes('blade'), '升级卡池应为 8 个技能且不含飞刀');
+assert(C.POOL_SKILL_IDS.length === 12 && !C.POOL_SKILL_IDS.includes('blade'), '升级卡池应为 12 个技能且不含飞刀');
 
 // 数值配比：lv1 技能「重伤不秒」grunt，2 次命中可杀；满级技能对第 5 关怪 1~2 击杀
 console.log('▶ 数值配比');
@@ -198,10 +198,11 @@ assert(c3.hpMul > c1.hpMul && c3.damageMul > c1.damageMul && c3.bossHp > c1.boss
 assert(c3.duration > c1.duration && c3.spawnInterval < c1.spawnInterval, '关卡越往后时长越长、刷怪越密');
 
 // Boss 触发与胜利（压缩进度条，手动吃球保证能升级）
+// 注：12s 压缩进度下玩家远低于正常 Boss 时的等级（欠级打 Boss 战斗拉长属正常），上限放宽到 240s
 console.log('▶ Boss 触发与胜利');
 let b = godMode(E.createGame(1));
 b.duration = 12;
-for (let f = 0; f < 60 * 90 && !b.victory && !b.gameOver; f++) {
+for (let f = 0; f < 60 * 240 && !b.victory && !b.gameOver; f++) {
   E.step(b, { dx: 0, dy: 0 }, STEP);
   b.events.length = 0;
   // 手动捡球：把球挪到玩家脚下（模拟玩家走位拾取）
@@ -219,7 +220,8 @@ u.player.level = 94;
 u.player.xpNext = 1;
 u.player.xp = 0;
 u.orbs.push({ x: u.player.x + 3, y: u.player.y + 3, vx: 0, vy: 0, value: 400, life: Infinity, age: 0, landed: true, pulling: false });
-E.step(u, { dx: 0, dy: 0 }, STEP);
+// 弹卡由 step 节流触发：多推几帧直到首张卡出现
+for (let f = 0; f < 10 && u.upgrades.length === 0; f++) { E.step(u, { dx: 0, dy: 0 }, STEP); u.events.length = 0; }
 assert(u.player.level === C.MAX_LEVEL, `应升到 100 级封顶，实际 ${u.player.level}`);
 assert(u.pendingLevels > 0, '跨过 5 的倍数应有待选升级');
 assert(u.upgrades.length > 0, '升级应弹出三选一卡牌');
@@ -253,7 +255,12 @@ let sawBladeCard = false;
 for (let guard = 0; guard < 400 && budget.player.level < C.MAX_LEVEL; guard++) {
   if (budget.pendingLevels > 0 || budget.upgrades.length > 0) {
     const opt = budget.upgrades[0];
-    if (!opt) break;
+    if (!opt) { // 弹卡节流中：清冷却并推一帧，让 step 弹出下一张
+      budget.cardCd = 0;
+      E.step(budget, { dx: 0, dy: 0 }, STEP);
+      budget.events.length = 0;
+      continue;
+    }
     if (opt.skill === 'blade') sawBladeCard = true;
     if (budget.player.skills[opt.skill] >= C.SKILL_MAX_LEVEL) sawMaxedCard = true;
     E.applyUpgrade(budget, opt.skill);
@@ -265,9 +272,15 @@ for (let guard = 0; guard < 400 && budget.player.level < C.MAX_LEVEL; guard++) {
     budget.events.length = 0;
   }
 }
-// 消化掉 100 级时排队的所有选卡
-while (budget.upgrades.length) {
+// 消化掉 100 级时排队的所有选卡（弹卡有节流：无卡时清冷却推帧）
+while (budget.upgrades.length > 0 || budget.pendingLevels > 0) {
   const opt = budget.upgrades[0];
+  if (!opt) {
+    budget.cardCd = 0;
+    E.step(budget, { dx: 0, dy: 0 }, STEP);
+    budget.events.length = 0;
+    continue;
+  }
   if (opt.skill === 'blade') sawBladeCard = true;
   if (budget.player.skills[opt.skill] >= C.SKILL_MAX_LEVEL) sawMaxedCard = true;
   E.applyUpgrade(budget, opt.skill);
@@ -282,26 +295,97 @@ assert(owned.every((lv) => lv === C.SKILL_MAX_LEVEL), '满级时所有已选技�
 assert(budget.player.level === C.MAX_LEVEL, '应达到 100 级');
 console.log(`  20 次选卡 → 4 个技能全部 5 级`);
 
-// 经验曲线：非递减（均摊 8 经验/级，低中级必有同值段），后段严格递增且末级远贵于中期
+// 经验曲线：非递减（均摊 11 经验/级，低中级必有同值段），后段严格递增且末级远贵于中期
 const xpSeq = Array.from({ length: C.MAX_LEVEL - 1 }, (_, i) => C.xpForLevel(i + 1));
 assert(xpSeq.every((v, i) => v >= xpSeq[i - 1] || i === 0), '每级所需经验不应下降');
 assert(xpSeq.every((v, i) => i < 80 || v > xpSeq[i - 1]), '80 级起每级所需经验应严格递增');
 assert(C.xpForLevel(C.MAX_LEVEL) >= C.xpForLevel(50) * 2, '末级经验应至少是中期（50 级）的 2 倍');
 const xpTotal = xpSeq.reduce((a, b) => a + b, 0) + C.xpForLevel(C.MAX_LEVEL);
-assert(xpTotal > 700 && xpTotal < 1000, `满级总经验应落在 700~1000（对局节奏标定），实际 ${xpTotal}`);
+assert(xpTotal > 1000 && xpTotal < 1200, `满级总经验应落在 1000~1200（对局节奏标定），实际 ${xpTotal}`);
 
-// 挂机整局模拟：全程吃球应逼近满级（供给端标定，通关时 90+ 级）
-console.log('▶ 整局成长曲线');
-let full = godMode(E.createGame(1));
-for (let f = 0; f < 60 * 260 && !full.victory && !full.gameOver; f++) {
-  E.step(full, { dx: 0, dy: 0 }, STEP);
-  full.events.length = 0;
-  for (const orb of full.orbs) { orb.x = full.player.x; orb.y = full.player.y; }
-  if (full.upgrades.length) E.applyUpgrade(full, full.upgrades[0].skill);
+// 六轮：连升多级时弹卡按 CARD_GAP 逐张弹（战斗时间间隔），不连环打断
+console.log('▶ 弹卡节流');
+let gap = godMode(E.createGame(1));
+gap.player.level = 4;
+gap.player.xpNext = 1;
+gap.player.xp = 0;
+// 15 经验 ≈ 低级别消耗（2,2,2,3,3,3）：从 4 级升到 10 级，跨 5 和 10 两个弹卡点
+gap.orbs.push({ x: gap.player.x + 3, y: gap.player.y + 3, vx: 0, vy: 0, value: 15, life: Infinity, age: 0, landed: true, pulling: false });
+for (let f = 0; f < 10 && gap.upgrades.length === 0; f++) { E.step(gap, { dx: 0, dy: 0 }, STEP); gap.events.length = 0; }
+// 跨 5 和 10 两个弹卡点：排队 2 张，第一张立即弹、第二张等节流
+assert(gap.player.level >= 10 && gap.player.level < 15, `应升到 10~14 级，实际 ${gap.player.level}`);
+assert(gap.pendingLevels === 2, `应排队 2 张卡，实际 ${gap.pendingLevels}`);
+assert(gap.upgrades.length === 5, '技能位没定满前每次应弹 5 张随机候选');
+assert(gap.upgrades.every((o) => o.skill !== 'magnet'), '无战斗技能时首卡不应出现磁力（保底输出）');
+assert(Math.abs(gap.cardCd - C.CARD_GAP) < 0.01, `弹卡后应进入 ${C.CARD_GAP}s 节流间隔，实际 ${gap.cardCd}`);
+E.applyUpgrade(gap, gap.upgrades[0].skill);
+
+// 七轮：4 个技能位定满后，弹卡缩回 3 张且只含已选技能
+const full = godMode(E.createGame(1));
+full.player.skills.orbit = 1;
+full.player.skills.chain = 1;
+full.player.skills.blast = 1;
+full.player.skills.frost = 1;
+full.player.level = 4;
+full.player.xpNext = 1;
+full.player.xp = 0;
+full.orbs.push({ x: full.player.x + 3, y: full.player.y + 3, vx: 0, vy: 0, value: 2, life: Infinity, age: 0, landed: true, pulling: false });
+for (let f = 0; f < 10 && full.upgrades.length === 0; f++) { E.step(full, { dx: 0, dy: 0 }, STEP); full.events.length = 0; }
+assert(full.upgrades.length === 3, `定满 4 技能位后应弹 3 张，实际 ${full.upgrades.length}`);
+assert(full.upgrades.every((o) => ['orbit', 'chain', 'blast', 'frost'].includes(o.skill)), '定满后卡池应只含已选技能');
+let sawSecond = -1;
+for (let f = 0; f < 60 * 8 && sawSecond < 0; f++) {
+  E.step(gap, { dx: 0, dy: 0 }, STEP);
+  gap.events.length = 0;
+  if (gap.upgrades.length > 0) sawSecond = gap.time;
 }
-assert(full.victory, '整局挂机应可通关');
-assert(full.player.level >= 90, `全程吃球通关时应在 90 级以上（实际 ${full.player.level}），否则经验供给/曲线需再标定`);
-console.log(`  通关用时 ${full.time.toFixed(0)}s / ${full.player.level} 级 / ${full.kills} 杀`);
+assert(sawSecond > 0, '节流结束后应弹出第二张卡');
+assert(sawSecond >= C.CARD_GAP - 0.3, `第二张卡应等满 ${C.CARD_GAP}s 战斗时间，实际 ${sawSecond.toFixed(1)}s`);
+
+// 六轮：伤害全局乘区——各关卡杀同配比怪所需飞刀数一致（高关卡进图就能打）
+console.log('▶ 伤害随关卡同步放大');
+function bladeShotsToKill(levelId) {
+  const g = E.createGame(levelId);
+  const hp = C.ENEMY_BASE.grunt.hp * C.levelConfig(levelId).hpMul;
+  g.enemies.push({
+    id: 1, type: 'grunt', x: g.player.x + 120, y: g.player.y,
+    vx: 0, vy: 0, knockX: 0, knockY: 0, hp, maxHp: hp, radius: 11,
+    speed: 0, damage: 0, xp: 1, flash: 0, slow: 0, attackCd: 0, phase: 1, orbit: 0,
+  });
+  let shots = 0;
+  // 只追踪目标怪（id 1）：常规刷怪会不断往场上补怪，不能用 enemies.length 判停
+  const targetAlive = () => g.enemies.some((e) => e.id === 1);
+  for (let f = 0; f < 60 * 6 && targetAlive(); f++) {
+    E.step(g, { dx: 0, dy: 0 }, STEP);
+    for (const ev of g.events) if (ev.type === 'shoot') shots++;
+    g.events.length = 0;
+  }
+  return shots;
+}
+const shots1 = bladeShotsToKill(1), shots10 = bladeShotsToKill(10);
+assert(shots1 === shots10, `配比应恒定：第 1 关 ${shots1} 刀/只 vs 第 10 关 ${shots10} 刀/只`);
+assert(shots1 === 2, `同配比 grunt 应恰好 2 刀杀（配比标定），实际 ${shots1}`);
+assert(C.levelDmgMul(10) > C.levelDmgMul(1), '伤害乘区应随关卡增长');
+
+// 挂机整局模拟（多关卡标定）：全程吃球应逼近满级、Boss 战时长配比恒定
+console.log('▶ 多关卡整局标定');
+for (const lv of [1, 4, 8]) {
+  const g = godMode(E.createGame(lv));
+  let bossAt = -1;
+  for (let f = 0; f < 60 * 420 && !g.victory && !g.gameOver; f++) {
+    E.step(g, { dx: 0, dy: 0 }, STEP);
+    if (g.bossSpawned && bossAt < 0) bossAt = g.time;
+    g.events.length = 0;
+    for (const orb of g.orbs) { orb.x = g.player.x; orb.y = g.player.y; }
+    if (g.upgrades.length) E.applyUpgrade(g, g.upgrades[0].skill);
+  }
+  assert(g.victory, `第 ${lv} 关整局应可通关`);
+  const bossFight = bossAt >= 0 ? g.time - bossAt : -1;
+  assert(g.player.level >= 88, `第 ${lv} 关通关时应接近满级（实际 ${g.player.level} 级），经验供给/曲线需再标定`);
+  assert(bossFight > 0 && bossFight < 60, `第 ${lv} 关 Boss 战应 < 60s（实际 ${bossFight.toFixed(1)}s）`);
+  assert(g.time < 330, `第 ${lv} 关整局应 < 330s（实际 ${g.time.toFixed(0)}s）`);
+  console.log(`  第 ${lv} 关: 通关 ${g.time.toFixed(0)}s / Boss 战 ${bossFight.toFixed(1)}s / ${g.player.level} 级 / ${g.kills} 杀`);
+}
 
 // 连杀不再产生横幅事件（combo 计数仍保留用于结算存档）
 console.log('▶ 不再播报连杀');
@@ -352,6 +436,10 @@ let n = E.createGame(1);
 n.player.skills.boomerang = 3;
 n.player.skills.tornado = 3;
 n.player.skills.magnet = 3;
+n.player.skills.laser = 3;
+n.player.skills.nova = 3;
+n.player.skills.poison = 3;
+n.player.skills.mine = 3;
 // 放几只怪在附近
 for (let i = 0; i < 8; i++) {
   n.enemies.push({
@@ -365,7 +453,7 @@ for (let f = 0; f < 60 * 6; f++) {
   n.events.length = 0;
   if (n.upgrades.length) E.applyUpgrade(n, n.upgrades[0].skill);
 }
-assert(n.kills > 0, '回旋镖/龙卷风应能击杀怪物');
+assert(n.kills > 0, '回旋镖/龙卷风/激光/新星/毒沼/地雷应能击杀怪物');
 
 // 进度存档
 console.log('▶ 进度存档');

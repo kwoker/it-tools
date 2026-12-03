@@ -29,7 +29,7 @@ export function emptyFx(): VisualFx {
 export function consumeEvents(fx: VisualFx, events: GameEvent[]): void {
   for (const ev of events) {
     if (ev.type === 'chain') fx.bolts.push({ ...ev, life: 0.26 });
-    else if (ev.type === 'blast') fx.blasts.push({ x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, maxLife: 0.5, color: '#ff8a5c' });
+    else if (ev.type === 'blast') fx.blasts.push({ x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, maxLife: 0.5, color: ev.color ?? '#ff8a5c' });
     else if (ev.type === 'tornado') fx.blasts.push({ x: ev.x, y: ev.y, radius: 130, life: 0.7, maxLife: 0.7, color: '#9fe8ff' });
     else if (ev.type === 'bossHit') fx.blasts.push({ x: ev.x, y: ev.y, radius: 180, life: 0.7, maxLife: 0.7, color: '#ff4d6d' });
     else if (ev.type === 'levelup' || ev.type === 'evolve') {
@@ -141,14 +141,22 @@ export function render(
   }
   ctx.restore();
 
-  // 龙卷风：旋转漩涡 + 多层弧线
+  // 龙卷风：旋转漩涡 + 多层弧线；毒沼：绿色毒泡池
   for (const t of s.tornadoes) {
+    const poison = t.kind === 'poison';
+    const tint = poison ? '#a4f25c' : '#9fe8ff';
     ctx.save();
     ctx.translate(t.x, t.y);
+    if (poison) {
+      // 毒池底色 + 缓慢旋转的毒纹
+      ctx.globalAlpha = Math.min(1, t.life / 0.6);
+      ctx.fillStyle = 'rgba(164,242,92,.14)';
+      ctx.beginPath(); ctx.arc(0, 0, t.radius, 0, TAU); ctx.fill();
+    }
     ctx.rotate(t.angle);
-    ctx.shadowBlur = 24; ctx.shadowColor = '#9fe8ff';
+    ctx.shadowBlur = 24; ctx.shadowColor = tint;
     for (let k = 0; k < 4; k++) {
-      ctx.strokeStyle = `rgba(159,232,255,${0.18 + k * 0.14})`;
+      ctx.strokeStyle = hexA(tint, 0.18 + k * 0.14);
       ctx.lineWidth = 3 - k * 0.5;
       ctx.beginPath();
       const r = t.radius * (0.25 + k * 0.2);
@@ -260,6 +268,15 @@ export function render(
       ctx.shadowBlur = 18; ctx.shadowColor = '#ff4d6d';
       ctx.fillStyle = '#ff8fa8';
       ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, TAU); ctx.fill();
+    } else if (b.skill === 'mine') {
+      // 地雷：暗红雷体 + 呼吸引信光环
+      const pulse = 0.5 + 0.5 * Math.sin(time * 6 + b.id);
+      ctx.shadowBlur = 14; ctx.shadowColor = SKILLS.mine.color;
+      ctx.fillStyle = '#5a2a1e';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, TAU); ctx.fill();
+      ctx.strokeStyle = hexA(SKILLS.mine.color, 0.35 + pulse * 0.5);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.radius + 3 + pulse * 2, 0, TAU); ctx.stroke();
     } else if (b.skill === 'boomerang') {
       ctx.shadowBlur = 20; ctx.shadowColor = SKILLS.boomerang.color;
       ctx.strokeStyle = '#ffd9a0'; ctx.lineWidth = 5;
@@ -272,8 +289,10 @@ export function render(
       ctx.rotate(-time * (b.returning ? -22 : 22));
       ctx.translate(-b.x, -b.y);
     } else {
-      ctx.shadowBlur = 16; ctx.shadowColor = SKILLS.blade.color;
-      ctx.fillStyle = '#dff6ff';
+      // 飞刀/激光束/圣光弹：旋转菱形，颜色随技能
+      const tint = SKILLS[b.skill]?.color ?? SKILLS.blade.color;
+      ctx.shadowBlur = 16; ctx.shadowColor = tint;
+      ctx.fillStyle = '#f4faff';
       ctx.translate(b.x, b.y);
       ctx.rotate(time * 20);
       ctx.beginPath();

@@ -5,13 +5,15 @@
 //       数值配比重标定、前期刷怪放缓、关卡词条乘区、主题化障碍生成
 
 import {
-  WORLD_W, WORLD_H, MAX_LEVEL, MAX_ENEMIES, MAX_ORBS, UPGRADE_EVERY, SKILLS, POOL_SKILL_IDS, ENEMY_BASE,
-  levelConfig, xpForLevel, pickupRadius, WAVE_MARKS, waveSize, spawnBatchSize, maxMasteredSkills,
+  WORLD_W, WORLD_H, MAX_LEVEL, MAX_ENEMIES, MAX_ORBS, UPGRADE_EVERY, CARD_GAP, SKILLS, POOL_SKILL_IDS, ENEMY_BASE,
+  levelConfig, levelDmgMul, xpForLevel, pickupRadius, WAVE_MARKS, waveSize, spawnBatchSize, maxMasteredSkills,
   bladeCd, bladeCount, bladeDmg, bladePierce, orbitCount, orbitRadius, orbitDmg,
   chainCd, chainJumps, chainDmg, blastCd, blastRadius, blastDmg,
   frostRadius, frostSlow, vampHeal, vampRegen,
   boomerangCd, boomerangCount, boomerangRange, boomerangDmg, boomerangPierce,
   tornadoCd, tornadoRadius, tornadoDmg, tornadoLife,
+  laserCd, laserDmg, laserPierce, novaCd, novaCount, novaDmg,
+  poisonCd, poisonRadius, poisonDmg, poisonLife, mineCd, mineCount, mineDmg, mineRadius,
   type SkillDef, type Obstacle,
 } from './config';
 import { Rng } from './rng';
@@ -85,7 +87,7 @@ export function createGame(levelId: number, seed = levelId * 7919 + 104729): Gam
     radius: 13, speed: 168 * cfg.moveMul,
     invuln: 0,
     // 飞刀是基础武器（按人物等级取数），skills.blade 恒 0 不进卡池/徽章
-    skills: { blade: 0, orbit: 0, chain: 0, blast: 0, frost: 0, vamp: 0, boomerang: 0, tornado: 0, magnet: 0 },
+    skills: { blade: 0, orbit: 0, chain: 0, blast: 0, frost: 0, vamp: 0, boomerang: 0, tornado: 0, magnet: 0, laser: 0, nova: 0, poison: 0, mine: 0 },
     orbitAngle: 0,
     cooldowns: {},
   };
@@ -99,7 +101,7 @@ export function createGame(levelId: number, seed = levelId * 7919 + 104729): Gam
     duration: cfg.duration, progress: 0, waveIndex: 0,
     combo: 0, comboTimer: 0, maxCombo: 0,
     bossSpawned: false, bossDead: false, victory: false, gameOver: false,
-    upgrades: [], pendingLevels: 0,
+    upgrades: [], pendingLevels: 0, cardCd: 0,
     nextId: 1, shake: 0,
     worldW: WORLD_W, worldH: WORLD_H,
   };
@@ -112,6 +114,13 @@ export function step(s: GameState, input: Input, dt: number): void {
   s.time += dt;
   const p = s.player;
   const cfg = levelConfig(s.levelId);
+
+  // ---- 升级弹卡节流（六轮）：排队中有卡且过了弹卡间隔才弹，连升多级逐张弹、不连环打断 ----
+  s.cardCd = Math.max(0, s.cardCd - dt);
+  if (s.pendingLevels > 0 && s.cardCd <= 0 && s.upgrades.length === 0) {
+    s.upgrades = rollUpgrades(s);
+    s.cardCd = CARD_GAP;
+  }
 
   // ---- 玩家移动：输入归一化 + 速度平滑 + 障碍推出 + 大地图边界夹紧 ----
   let ix = input.dx, iy = input.dy;
@@ -158,6 +167,22 @@ export function step(s: GameState, input: Input, dt: number): void {
   if (p.skills.tornado > 0 && ready(p, 'tornado', tornadoCd(p.skills.tornado))) {
     spawnTornado(s, p.skills.tornado);
     p.cooldowns.tornado = tornadoCd(p.skills.tornado) * cfg.cdMul;
+  }
+  if (p.skills.laser > 0 && ready(p, 'laser', laserCd(p.skills.laser))) {
+    fireLaser(s, p.skills.laser, boss, autoTargetRange);
+    p.cooldowns.laser = laserCd(p.skills.laser) * cfg.cdMul;
+  }
+  if (p.skills.nova > 0 && ready(p, 'nova', novaCd(p.skills.nova))) {
+    fireNova(s, p.skills.nova);
+    p.cooldowns.nova = novaCd(p.skills.nova) * cfg.cdMul;
+  }
+  if (p.skills.poison > 0 && ready(p, 'poison', poisonCd(p.skills.poison))) {
+    spawnPoison(s, p.skills.poison);
+    p.cooldowns.poison = poisonCd(p.skills.poison) * cfg.cdMul;
+  }
+  if (p.skills.mine > 0 && ready(p, 'mine', mineCd(p.skills.mine))) {
+    fireMines(s, p.skills.mine);
+    p.cooldowns.mine = mineCd(p.skills.mine) * cfg.cdMul;
   }
 
   // ---- 关卡进度条：时间推进，走满出 Boss ----
@@ -366,6 +391,83 @@ function spawnTornado(s: GameState, lv: number): void {
   s.events.push({ type: 'shoot', skill: 'tornado' });
 }
 
+/** 七轮：贯穿激光——单发高伤直射弹，靠穿透打一条线 */
+function fireLaser(s: GameState, lv: number, boss?: Enemy | null, range = 700): void {
+  const p = s.player;
+  const target = boss && dist2(p.x, p.y, boss.x, boss.y) < range * range ? boss : nearestEnemy(s, p.x, p.y, range);
+  const a = target ? Math.atan2(target.y - p.y, target.x - p.x) : -Math.PI / 2;
+  const speed = 760;
+  s.bullets.push({
+    id: s.nextId++, x: p.x, y: p.y,
+    vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+    radius: 5, damage: laserDmg(lv), life: 0.8,
+    pierce: laserPierce(lv), skill: 'laser', hitIds: [],
+  });
+  s.events.push({ type: 'shoot', skill: 'laser' });
+}
+
+/** 七轮：圣光新星——以自身为圆心向四周迸发一圈圣光弹 */
+function fireNova(s: GameState, lv: number): void {
+  const p = s.player;
+  const count = novaCount(lv);
+  const offset = s.rng.range(0, Math.PI * 2);
+  for (let i = 0; i < count; i++) {
+    const a = offset + (i / count) * Math.PI * 2;
+    const speed = 420;
+    s.bullets.push({
+      id: s.nextId++, x: p.x, y: p.y,
+      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+      radius: 6, damage: novaDmg(lv), life: 0.85,
+      pierce: 1, skill: 'nova', hitIds: [],
+    });
+  }
+  s.events.push({ type: 'shoot', skill: 'nova' });
+}
+
+/** 七轮：剧毒沼泽——在怪群密集处定点留毒（复用龙卷风实体，不吸附不跟随） */
+function spawnPoison(s: GameState, lv: number): void {
+  const p = s.player;
+  const target = nearestEnemy(s, p.x, p.y, 520);
+  if (!target) return;
+  const life = poisonLife(lv);
+  const t: Tornado = {
+    x: target.x, y: target.y, life, maxLife: life,
+    radius: poisonRadius(lv), damage: poisonDmg(lv),
+    tick: 0, angle: 0, targetId: 0, kind: 'poison',
+  };
+  s.tornadoes.push(t);
+  s.events.push({ type: 'blast', x: t.x, y: t.y, radius: t.radius, color: SKILLS.poison.color });
+  s.events.push({ type: 'shoot', skill: 'poison' });
+}
+
+/** 七轮：地雷阵——在脚下布静态雷，敌人踩中引爆范围伤害 */
+function fireMines(s: GameState, lv: number): void {
+  const p = s.player;
+  const count = mineCount(lv);
+  for (let i = 0; i < count; i++) {
+    const ox = s.rng.range(-26, 26), oy = s.rng.range(-26, 26);
+    s.bullets.push({
+      id: s.nextId++, x: p.x + ox, y: p.y + oy,
+      vx: 0, vy: 0,
+      radius: 7, damage: mineDmg(lv), life: 14,
+      pierce: 0, skill: 'mine', hitIds: [],
+      blastRadius: mineRadius(lv),
+    });
+  }
+  s.events.push({ type: 'shoot', skill: 'mine' });
+}
+
+/** 地雷引爆：范围伤害 + 冲击波特效 */
+function explodeMine(s: GameState, x: number, y: number, dmg: number, radius: number): void {
+  const r2 = radius * radius;
+  for (const e of s.enemies) {
+    if (e.hp <= 0) continue;
+    if (dist2(x, y, e.x, e.y) < r2) damageEnemy(s, e, dmg, SKILLS.mine.color);
+  }
+  s.events.push({ type: 'blast', x, y, radius, color: SKILLS.mine.color });
+  s.shake = Math.max(s.shake, 6);
+}
+
 function nearestEnemy(
   s: GameState, x: number, y: number, maxDist: number, exclude?: Set<number>,
 ): Enemy | null {
@@ -462,49 +564,54 @@ function updateEnemies(s: GameState, dt: number, cfg: ReturnType<typeof levelCon
 function updateTornadoes(s: GameState, dt: number): void {
   for (let i = s.tornadoes.length - 1; i >= 0; i--) {
     const t = s.tornadoes[i]!;
+    const poison = t.kind === 'poison';
+    const tintColor = poison ? '#a4f25c' : '#9fe8ff';
     t.life -= dt;
     if (t.life <= 0) { s.tornadoes.splice(i, 1); continue; }
-    t.angle += dt * 6;
-    // 跟随目标怪；目标死了就找最近怪
-    let target = s.enemies.find((e) => e.id === t.targetId && e.hp > 0);
-    if (!target) {
-      target = nearestEnemy(s, t.x, t.y, 600) ?? undefined;
-      if (target) t.targetId = target.id;
-    }
-    if (target) {
-      const dx = target.x - t.x, dy = target.y - t.y;
-      const d = Math.hypot(dx, dy) || 1;
-      t.x += (dx / d) * 90 * dt;
-      t.y += (dy / d) * 90 * dt;
-    }
-    // 吸附周围怪物
-    const r2 = t.radius * t.radius;
-    for (const e of s.enemies) {
-      if (e.hp <= 0 || e.type === 'boss') continue;
-      const d2 = dist2(t.x, t.y, e.x, e.y);
-      if (d2 > r2) continue;
-      const d = Math.sqrt(d2) || 1;
-      const pull = (1 - d / t.radius) * 140;
-      e.knockX -= ((e.x - t.x) / d) * pull * dt * 8;
-      e.knockY -= ((e.y - t.y) / d) * pull * dt * 8;
+    t.angle += dt * (poison ? 2.2 : 6);
+    // 龙卷风跟随目标怪（目标死了就近补）；毒沼定点不动
+    if (!poison) {
+      let target = s.enemies.find((e) => e.id === t.targetId && e.hp > 0);
+      if (!target) {
+        target = nearestEnemy(s, t.x, t.y, 600) ?? undefined;
+        if (target) t.targetId = target.id;
+      }
+      if (target) {
+        const dx = target.x - t.x, dy = target.y - t.y;
+        const d = Math.hypot(dx, dy) || 1;
+        t.x += (dx / d) * 90 * dt;
+        t.y += (dy / d) * 90 * dt;
+      }
+      // 吸附周围怪物（毒沼不吸，靠怪自己走进来）
+      const r2 = t.radius * t.radius;
+      for (const e of s.enemies) {
+        if (e.hp <= 0 || e.type === 'boss') continue;
+        const d2 = dist2(t.x, t.y, e.x, e.y);
+        if (d2 > r2) continue;
+        const d = Math.sqrt(d2) || 1;
+        const pull = (1 - d / t.radius) * 140;
+        e.knockX -= ((e.x - t.x) / d) * pull * dt * 8;
+        e.knockY -= ((e.y - t.y) / d) * pull * dt * 8;
+      }
     }
     // 周期伤害
+    const r2 = t.radius * t.radius;
     t.tick -= dt;
     if (t.tick <= 0) {
       t.tick = 0.35;
       for (const e of s.enemies) {
         if (e.hp <= 0) continue;
-        if (dist2(t.x, t.y, e.x, e.y) < r2) damageEnemy(s, e, t.damage, '#9fe8ff');
+        if (dist2(t.x, t.y, e.x, e.y) < r2) damageEnemy(s, e, t.damage, tintColor);
       }
     }
-    // 漩涡粒子
+    // 漩涡/毒泡粒子
     if (s.particles.length < MAX_PARTICLES - 8) {
       const a = t.angle;
       const r = t.radius * (0.35 + 0.6 * Math.abs(Math.sin(t.angle * 0.7)));
       s.particles.push({
         x: t.x + Math.cos(a) * r, y: t.y + Math.sin(a) * r,
-        vx: -Math.sin(a) * 130, vy: Math.cos(a) * 130,
-        life: 0.45, maxLife: 0.45, size: 4, color: '#9fe8ff', trail: true,
+        vx: poison ? 0 : -Math.sin(a) * 130, vy: poison ? 26 : Math.cos(a) * 130,
+        life: 0.45, maxLife: 0.45, size: 4, color: tintColor, trail: true,
       });
     }
   }
@@ -512,7 +619,9 @@ function updateTornadoes(s: GameState, dt: number): void {
 
 function damageEnemy(s: GameState, e: Enemy, dmg: number, color: string): void {
   if (e.hp <= 0) return;
-  e.hp -= dmg;
+  // 六轮：伤害全局乘区——玩家输出随关卡与怪血同步放大，游戏内配比与第 1 关恒定
+  const scaled = dmg * levelDmgMul(s.levelId);
+  e.hp -= scaled;
   e.flash = Math.max(e.flash, 0.09);
   if (e.type !== 'boss') {
     const dx = e.x - s.player.x, dy = e.y - s.player.y;
@@ -522,8 +631,8 @@ function damageEnemy(s: GameState, e: Enemy, dmg: number, color: string): void {
     e.knockY += (dy / d) * force;
   }
   s.shake = Math.max(s.shake, e.type === 'boss' ? 3 : 1.4);
-  s.events.push({ type: 'hit', x: e.x, y: e.y, damage: Math.round(dmg), color });
-  addText(s, e.x, e.y - e.radius, String(Math.round(dmg)), color, 15);
+  s.events.push({ type: 'hit', x: e.x, y: e.y, damage: Math.round(scaled), color });
+  addText(s, e.x, e.y - e.radius, String(Math.round(scaled)), color, 15);
   if (e.hp <= 0) killEnemy(s, e);
 }
 
@@ -624,8 +733,8 @@ function updateBullets(s: GameState, dt: number): void {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
-    // 飞刀/回旋镖撞障碍：飞刀消失，回旋镖反弹
-    if (b.skill !== 'boss' && hitsObstacle(b.x, b.y, b.radius, s.obstacles)) {
+    // 飞刀/回旋镖撞障碍：飞刀消失，回旋镖反弹；地雷落点允许贴近障碍不销毁
+    if (b.skill !== 'boss' && b.skill !== 'mine' && hitsObstacle(b.x, b.y, b.radius, s.obstacles)) {
       if (b.skill === 'boomerang' && !b.returning) {
         b.returning = true;
         b.hitIds.length = 0;
@@ -646,13 +755,26 @@ function updateBullets(s: GameState, dt: number): void {
       continue;
     }
     let removed = false;
-    for (const e of s.enemies) {
-      if (e.hp <= 0 || b.hitIds.includes(e.id)) continue;
-      if (dist2(b.x, b.y, e.x, e.y) < (b.radius + e.radius) ** 2) {
-        damageEnemy(s, e, b.damage, SKILLS[b.skill].color);
-        b.hitIds.push(e.id);
-        if (b.pierce <= 0 && b.skill !== 'boomerang') { s.bullets.splice(i, 1); removed = true; break; }
-        b.pierce--;
+    if (b.skill === 'mine') {
+      // 地雷：静止等待，敌人踩中即引爆（范围伤害），不参与穿透
+      for (const e of s.enemies) {
+        if (e.hp <= 0) continue;
+        if (dist2(b.x, b.y, e.x, e.y) < (b.radius + e.radius) ** 2) {
+          explodeMine(s, b.x, b.y, b.damage, b.blastRadius ?? 80);
+          s.bullets.splice(i, 1);
+          removed = true;
+          break;
+        }
+      }
+    } else {
+      for (const e of s.enemies) {
+        if (e.hp <= 0 || b.hitIds.includes(e.id)) continue;
+        if (dist2(b.x, b.y, e.x, e.y) < (b.radius + e.radius) ** 2) {
+          damageEnemy(s, e, b.damage, SKILLS[b.skill].color);
+          b.hitIds.push(e.id);
+          if (b.pierce <= 0 && b.skill !== 'boomerang') { s.bullets.splice(i, 1); removed = true; break; }
+          b.pierce--;
+        }
       }
     }
     void removed;
@@ -707,13 +829,10 @@ function gainXp(s: GameState, amount: number): void {
     p.maxHp += 5;
     p.hp = Math.min(p.maxHp, p.hp + 10);
     p.xpNext = xpForLevel(p.level);
-    // 五轮：每 5 级弹一次选卡（levelup 事件只在弹卡时发，避免 100 次特效刷屏）
+    // 每 5 级排一次待选卡（levelup 事件只在此时发）；实际弹卡由 step 按 CARD_GAP 节流
     if (p.level % UPGRADE_EVERY === 0) {
       s.pendingLevels++;
       s.events.push({ type: 'levelup', level: p.level });
-      if (s.pendingLevels === 1 && s.upgrades.length === 0) {
-        s.upgrades = rollUpgrades(s);
-      }
     }
   }
   if (p.level >= MAX_LEVEL) { p.xp = 0; p.xpNext = 0; }
@@ -731,12 +850,17 @@ function rollUpgrades(s: GameState): UpgradeOption[] {
   const p = s.player;
   const owned = POOL_SKILL_IDS.filter((id) => p.skills[id] > 0);
   const open = owned.filter((id) => p.skills[id] < SKILLS[id].maxLevel);
-  const fresh = owned.length < maxMasteredSkills()
-    ? POOL_SKILL_IDS.filter((id) => p.skills[id] === 0)
+  // 七轮：4 个技能位没全部定满前，每次弹 5 张（卡池大、组合更随机）；定满后弹 3 张只升已选
+  const slotsOpen = owned.length < maxMasteredSkills();
+  // 保底：手上还没有战斗技能时首卡不出现磁力（纯功能卡），避免开局抽到它导致没输出被打死
+  const hasCombat = POOL_SKILL_IDS.some((id) => id !== 'magnet' && p.skills[id] > 0);
+  const fresh = slotsOpen
+    ? POOL_SKILL_IDS.filter((id) => p.skills[id] === 0 && (hasCombat || id !== 'magnet'))
     : [];
+  // 候选 = 可升级的已选技能 + 可新学的技能，整体洗牌后取前 N 张——每次弹出的组合都随机
   const pool: SkillId[] = [...open, ...fresh];
   s.rng.shuffle(pool);
-  const picked = pool.slice(0, 3);
+  const picked = pool.slice(0, slotsOpen ? 5 : 3);
   return picked.map((id) => {
     const def: SkillDef = SKILLS[id];
     const lv = p.skills[id] + 1;
@@ -747,7 +871,7 @@ function rollUpgrades(s: GameState): UpgradeOption[] {
   });
 }
 
-/** 选卡：应用升级并弹出下一次（连升多级时） */
+/** 选卡：应用升级；下一张卡由 step 按 CARD_GAP 节流后再弹（连升不连环打断） */
 export function applyUpgrade(s: GameState, skill: SkillId): void {
   if (s.upgrades.length === 0) return;
   s.player.skills[skill] = Math.min(SKILLS[skill].maxLevel, s.player.skills[skill] + 1);
@@ -756,8 +880,6 @@ export function applyUpgrade(s: GameState, skill: SkillId): void {
   // 满级只放进化特效：按预算守恒此时已选技能恰好全满，不再额外 +1
   if (s.player.level >= MAX_LEVEL && s.pendingLevels === 0) {
     s.events.push({ type: 'evolve', skill });
-  } else if (s.pendingLevels > 0) {
-    s.upgrades = rollUpgrades(s);
   }
 }
 

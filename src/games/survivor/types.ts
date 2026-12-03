@@ -9,8 +9,8 @@ export interface KeyValueStore {
   set(key: string, value: string): void;
 }
 
-/** 技能标识（二轮扩到 8 个：新增回旋镖、龙卷风、磁力） */
-export type SkillId = 'blade' | 'orbit' | 'chain' | 'blast' | 'frost' | 'vamp' | 'boomerang' | 'tornado' | 'magnet';
+/** 技能标识（七轮扩到 12 个：新增激光束、圣光新星、剧毒沼泽、地雷阵） */
+export type SkillId = 'blade' | 'orbit' | 'chain' | 'blast' | 'frost' | 'vamp' | 'boomerang' | 'tornado' | 'magnet' | 'laser' | 'nova' | 'poison' | 'mine';
 
 /** 怪物类型 */
 export type EnemyType = 'grunt' | 'runner' | 'tank' | 'boss';
@@ -73,9 +73,10 @@ export interface Bullet {
   age?: number;
   maxAge?: number;
   angle?: number;
+  blastRadius?: number; // 地雷专用：踩中引爆的伤害半径
 }
 
-/** 龙卷风：持续吸附并伤害范围内怪群 */
+/** 龙卷风：持续吸附并伤害范围内怪群；毒沼（poison）复用同一实体，区别是定点不吸附 */
 export interface Tornado {
   x: number; y: number;
   life: number; maxLife: number;
@@ -83,7 +84,8 @@ export interface Tornado {
   damage: number;
   tick: number; // 伤害计时
   angle: number; // 旋转相位（渲染用）
-  targetId: number; // 跟随的目标怪 id
+  targetId: number; // 跟随的目标怪 id（0 表示定点不动，毒沼用）
+  kind?: 'poison'; // 七轮：毒沼与龙卷风共用实体，渲染/逻辑按此分支
 }
 
 /** 经验球：落地永久保留（有全局上限），进入拾取圈后飞向玩家 */
@@ -133,7 +135,7 @@ export type GameEvent =
   | { type: 'pickup'; x: number; y: number; value: number }
   | { type: 'levelup'; level: number }
   | { type: 'shoot'; skill: SkillId }
-  | { type: 'blast'; x: number; y: number; radius: number }
+  | { type: 'blast'; x: number; y: number; radius: number; color?: string } // color：毒沼/地雷爆炸自定义圈色，缺省橙
   | { type: 'chain'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'hurt'; x: number; y: number; damage: number }
   | { type: 'bossSpawn'; x: number; y: number }
@@ -179,6 +181,7 @@ export interface GameState {
   gameOver: boolean;
   upgrades: UpgradeOption[]; // 非空时游戏暂停，等待玩家选卡
   pendingLevels: number; // 连升多级时排队等待的升级次数
+  cardCd: number; // 六轮：弹卡冷却（战斗时间），连升多级时逐张弹、不连环打断
   nextId: number;
   shake: number; // 屏幕震动强度
   worldW: number;

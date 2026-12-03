@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { SITE } from '../../data/site';
 
 const title = `割草幸存者 · 无限闯关 | ${SITE.name}玩具箱`;
-const description = '小人进图，怪从四面八方来，技能自动打怪，捡经验升级，满级 100 三选一，主题地图轮换、词条千变，打爆 Boss 过关。纯浏览器本地运行。';
+const description = '小人进图，怪从四面八方来，技能自动打怪，捡经验升级，满级 100 配出你的流派，主题地图轮换、词条千变，打爆 Boss 过关。纯浏览器本地运行。';
 ---
 
 <Base title={title} description={description} nav="toys">
@@ -37,8 +37,10 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
           <span>LV <b id="sv-lv">1</b>/100 · 强化 <b id="sv-next-up">LV.5</b></span>
           <div class="sv-xp-track"><div class="sv-xp-fill" id="sv-xp-fill"></div></div>
         </div>
-        <div class="sv-skills" id="sv-skills"></div>
       </div>
+
+      <!-- 已选技能徽章：右下角悬浮层 -->
+      <div class="sv-skills" id="sv-skills"></div>
 
       <div class="sv-bossbar" id="sv-bossbar" hidden>
         <span class="sv-boss-name">👹 BOSS</span>
@@ -48,7 +50,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <div class="sv-levelup" id="sv-cards" hidden>
         <div class="sv-cards-title">⬆️ 升级！选择一项强化</div>
         <div class="sv-cards-row" id="sv-cards-row"></div>
-        <div class="sv-cards-tip">每 5 级强化一次 · 选重复技能可以叠加强化</div>
+        <div class="sv-cards-tip">每 5 级强化一次 · 4 个技能位没定满前弹 5 张可选，定满后 3 张 · 选重复技能可以叠加强化</div>
       </div>
       <div class="sv-overlay" id="sv-overlay" hidden>
         <h2 id="sv-over-title">通关！</h2>
@@ -91,11 +93,12 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
           <h2>第 <span id="sv-home-level">1</span> 关 · <span id="sv-home-theme">星夜草原</span> · 准备开割</h2>
           <p>段位 <b id="sv-home-rank">初出茅庐</b> · 已通关 <b id="sv-home-max">0</b> 关 · 累计击杀 <b id="sv-home-kills">0</b></p>
           <p class="sv-home-mut">本关词条：<b id="sv-home-mut">无 · 教学关</b></p>
-          <p class="sv-home-tips">进图自动横屏：WASD / 方向键走位，手机按住画面任意位置拖动。开局一把飞刀随等级自动变强；技能自动打怪，小人脚下绿色圈就是<b>经验拾取范围</b>，随升级变大；<b>走过去捡</b>绿色经验球升级，<b>每 5 级</b>三选一强化，满级 100 正好练满 4 个技能。6 大主题地图轮换、词条千变，每一关都不一样。顶部进度条走满出 Boss，刻度点突然刷一大波怪。点右上角 ⚙️ 设置可暂停查看本局信息、开关音乐或退出。地图里有石堆和水晶做参照，右上角小地图看怪群位置。</p>
+          <p class="sv-home-tips">进图自动横屏：WASD / 方向键走位，手机按住画面任意位置拖动。开局一把飞刀随等级自动变强，<b>所有伤害随关卡同步放大</b>，越往后飘字越大；技能自动打怪，小人脚下绿色圈就是<b>经验拾取范围</b>，随升级变大；<b>走过去捡</b>绿色经验球升级，<b>每 5 级</b>弹卡强化（4 个技能位没定满前每次弹 5 张随机可选，定满后 3 张；连升多级也会一张一张慢慢弹），满级 100 正好练满 4 个技能，12 种技能随你配流派。6 大主题地图轮换、词条千变，每一关都不一样。顶部进度条走满出 Boss，刻度点突然刷一大波怪。点右上角 ⚙️ 设置可暂停查看本局信息、开关音乐或退出。地图里有石堆和水晶做参照，右上角小地图看怪群位置。</p>
         </div>
         <div class="sv-home-actions">
           <button class="sv-btn big" id="sv-start" type="button">▶ 开始闯关</button>
-          <label class="sv-level-input">关卡 <input type="number" id="sv-level-input" min="1" max="9999" value="1" /></label>
+          <!-- 关卡列表：已过关/当前关可点，未解锁置灰不可点（不让用户手输关卡） -->
+          <div class="sv-level-list" id="sv-level-list"></div>
         </div>
       </div>
 
@@ -103,8 +106,8 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <ul>
         <li><b>走位</b>：大地图遛怪，怪从四面八方涌入；石堆和水晶既是掩体也是方位参照，右上角小地图能看怪群位置。</li>
         <li><b>捡经验</b>：小人脚下的绿色圈就是拾取范围，随等级变大；经验球落地后不会消失，走进圈里就会拖着光尾飞过来。选「磁力核心」还能再把圈扩大，满屏经验很壮观。</li>
-        <li><b>升级</b>：越往后升级需要的经验越多。开局只有一把飞刀，它随你的等级自动变强、不占技能位；<b>每 5 级</b>弹一次三选一，满级 100 时正好把 4 个技能全部练满，再放进化爆发。</li>
-        <li><b>技能</b>：环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环、回旋镖、龙卷风、磁力核心。已满级技能不会再出现在升级卡里。</li>
+        <li><b>升级</b>：越往后升级需要的经验越多。开局只有一把飞刀，它随你的等级自动变强、不占技能位；<b>每 5 级</b>弹一次卡（技能位没定满时 5 张、定满后 3 张），满级 100 时正好把 4 个技能全部练满，再放进化爆发。</li>
+        <li><b>技能</b>：环绕光球、闪电链、爆炸光圈、冰冻领域、吸血光环、回旋镖、龙卷风、磁力核心。已满级技能不会再出现在升级卡里；<b>所有伤害随关卡同步放大</b>，越往后数字越好看。</li>
         <li><b>主题与词条</b>：星夜草原 / 熔岩裂谷 / 极寒冰原 / 幽暗森林 / 遗迹沙漠 / 虚空秘境 6 大主题轮换，画面与障碍物完全不同；第 2 关起每关随机一条词条（怪更强 / 经验更多 / 冷却更快……），打法要跟着变。</li>
         <li><b>进度条与 Boss</b>：顶部进度条走满出大 Boss，刻度点会突然涌入一大波怪；关卡越往后怪越多、越硬、越痛、Boss 血越厚。</li>
         <li><b>设置 / ESC</b>：点 ⚙️ 或按 ESC 暂停并打开设置弹窗，可查看本局信息、开关音乐、退出本局；老板键 <b>B</b> 全站通用。</li>
@@ -228,7 +231,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   .sv-hp-track { width: 150px; } .sv-xp-track { width: 180px; }
   .sv-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ff5d7a,#ff9e7a); transition: width .15s; box-shadow: 0 0 10px rgba(255,93,122,.5); }
   .sv-xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#4fd18b,#aaffcc); transition: width .15s; box-shadow: 0 0 10px rgba(126,226,168,.5); }
-  .sv-skills { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  .sv-skills { position: absolute; bottom: 10px; right: 12px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 46%; pointer-events: none; z-index: 2; }
   :global(.sv-skill-badge) { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px; font-size: 12px; background: rgba(6,12,20,.6); border: 1px solid rgba(255,255,255,.12); text-shadow: 0 1px 3px #000; }
   :global(.sv-skill-badge b) { color: #ffe066; }
   /* 设置弹窗：暂停时覆盖画面，含本局信息 / 继续 / 音乐 / 退出 */
@@ -267,8 +270,13 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   .sv-home-tag { font-size: 11px; padding: 4px 10px; border-radius: 20px; background: rgba(126,226,168,.15); color: #7ee2a8; }
   .sv-home-tips { max-width: 560px; line-height: 1.7; }
   .sv-home-actions { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
-  .sv-level-input { font-size: 12px; color: #9fb2ca; display: flex; align-items: center; gap: 8px; }
-  .sv-level-input input { width: 84px; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: #fff; font-family: inherit; }
+  /* 关卡列表：网格换行，进度多了在固定高度内滚动 */
+  .sv-level-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; max-height: 148px; overflow-y: auto; padding: 2px; }
+  :global(.sv-chip) { padding: 8px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.25); color: #cfe0f5; font-size: 12px; text-align: center; cursor: pointer; font-family: inherit; }
+  :global(.sv-chip small) { display: block; font-size: 10px; color: #9fb2ca; margin-top: 2px; }
+  :global(.sv-chip.done:hover) { border-color: #6fd3ff; color: #fff; }
+  :global(.sv-chip.cur) { border-color: #6fd3ff; background: rgba(111,211,255,.12); color: #fff; }
+  :global(.sv-chip.locked) { opacity: .38; cursor: not-allowed; border-style: dashed; }
   /* 手机竖屏：不要求用户手动转屏，直接把整个舞台旋转 90° 铺满，等效强制横屏
      逻辑宽 = 屏幕高、逻辑高 = 屏幕宽；系统方向锁成功时视口会变成真横屏，本规则自动失效 */
   @media (orientation: portrait) and (max-width: 900px) {
@@ -281,6 +289,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   }
   /* 旋转后逻辑高度只剩屏宽（约 390px），悬浮 HUD 与卡牌要紧凑，别挤掉画面 */
   #sv-stage[data-rotated="true"] .sv-float-hud { gap: 8px; top: 5px; }
+  #sv-stage[data-rotated="true"] .sv-skills { bottom: 6px; right: 10px; max-width: 50%; }
   #sv-stage[data-rotated="true"] :global(.sv-card) { width: 160px; min-height: 170px; padding: 12px 10px; }
   #sv-stage[data-rotated="true"] :global(.sv-card-icon) { font-size: 38px; }
   #sv-stage[data-rotated="true"] .sv-cards-title { font-size: 18px; }
@@ -347,7 +356,18 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     $('sv-home-rank').textContent = rankOf(progress.maxLevel);
     $('sv-home-max').textContent = String(progress.maxLevel);
     $('sv-home-kills').textContent = String(progress.totalKills);
-    ($('sv-level-input') as HTMLInputElement).value = String(next);
+    renderLevelList(next);
+  }
+
+  /** 关卡列表：已过关可复打、当前关可进，未解锁置灰不可点；最多多展示 2 个未解锁关 */
+  function renderLevelList(next: number) {
+    const chips: string[] = [];
+    for (let i = 1; i <= next + 2; i++) {
+      const cls = i < next ? 'done' : i === next ? 'cur' : 'locked';
+      const state = i < next ? '已过' : i === next ? '当前' : '未解锁';
+      chips.push(`<button class="sv-chip ${cls}" data-level="${i}" ${cls === 'locked' ? 'disabled' : ''}>第 ${i} 关<small>${state}</small></button>`);
+    }
+    $('sv-level-list').innerHTML = chips.join('');
   }
 
   /** 进入游戏先尽力锁系统横屏；多数浏览器会拒绝，CSS 旋转兜底保证一定能横着玩 */
@@ -473,6 +493,9 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   }
 
   function showCards() {
+    // 六轮：弹卡由 step 节流（与 levelup 事件解耦），这里由 loop 按状态驱动；
+    // 已在展示时直接返回，避免冻结选卡期间每帧重建 DOM
+    if (!$('sv-cards').hidden) return;
     if (!state || state.upgrades.length === 0) return;
     $('sv-cards').hidden = false;
     $('sv-cards-row').innerHTML = state.upgrades.map((o, i) =>
@@ -490,7 +513,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       if (ev.type === 'hit') audio.sfx('hit');
       else if (ev.type === 'kill') audio.sfx('kill');
       else if (ev.type === 'pickup') audio.sfx('pickup');
-      else if (ev.type === 'levelup') { audio.sfx('levelup'); showCards(); }
+      else if (ev.type === 'levelup') audio.sfx('levelup');
       else if (ev.type === 'hurt') audio.sfx('hurt');
       else if (ev.type === 'shoot') audio.sfx('shoot');
       else if (ev.type === 'wave') { audio.sfx('wave'); showBanner(`⚠️ 怪潮来袭 · 一大波！`, 1400); }
@@ -542,6 +565,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
         step(state, { dx: dx + dragX, dy: dy + dragY }, dt);
         consumeEvents(fx, state.events);
         onEvents(state);
+        showCards();
       }
       updateFx(fx, dt);
       updateHud();
@@ -624,7 +648,12 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-boss'] });
 
   // 按钮
-  $('sv-start').addEventListener('click', () => start(Number(($('sv-level-input') as HTMLInputElement).value) || 1));
+  $('sv-start').addEventListener('click', () => start(Math.max(1, progress.maxLevel + 1)));
+  $('sv-level-list').addEventListener('click', (e) => {
+    const chip = (e.target as HTMLElement).closest('.sv-chip') as HTMLElement | null;
+    if (!chip || chip.classList.contains('locked')) return;
+    start(Number(chip.dataset.level) || 1);
+  });
   $('sv-next').addEventListener('click', () => { if (state) start(state.levelId + 1); });
   $('sv-retry').addEventListener('click', () => { if (state) start(state.levelId); });
   $('sv-home').addEventListener('click', goHome);
@@ -638,9 +667,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     if (!opt) return;
     audio.sfx('select');
     applyUpgrade(state, opt.skill);
-    $('sv-cards').hidden = true;
-    // 连升多级时继续弹下一张卡
-    if (state.upgrades.length) showCards();
+    $('sv-cards').hidden = true; // 队列里的下一张由 loop 按 CARD_GAP 节流后再弹
   });
 
   refreshHome();
