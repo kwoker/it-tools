@@ -52,9 +52,16 @@ export interface Enemy {
   xp: number;
   flash: number; // 受击闪白剩余时间，兼作光球命中的独立冷却
   slow: number; // 冰冻减速剩余时间
-  attackCd: number; // Boss 弹幕冷却
+  attackCd: number; // Boss 环形弹幕冷却
   phase: number; // Boss 阶段（1 / 2）
   orbit: number; // 绕障碍/玩家时的摆动相位（让怪群不重叠成一条线）
+  // 八轮：关卡技能分化的行动计时（可选字段，普通怪/手搓实体可缺省）
+  dashT?: number; // 冲刺剩余时间（runner 突进特性 / Boss 冲撞共用）
+  dashCd?: number; // 下次冲刺倒计时
+  chargeT?: number; // Boss 冲撞剩余时间：前段蓄力停顿、后段冲刺
+  chargeCd?: number; // Boss 下次冲撞倒计时
+  aimCd?: number; // Boss 瞄准弹幕冷却
+  summonCd?: number; // Boss 召唤冷却
 }
 
 /** 子弹：飞刀/回旋镖/Boss 弹幕共用 */
@@ -137,9 +144,11 @@ export type GameEvent =
   | { type: 'shoot'; skill: SkillId }
   | { type: 'blast'; x: number; y: number; radius: number; color?: string } // color：毒沼/地雷爆炸自定义圈色，缺省橙
   | { type: 'chain'; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'laserBeam'; x1: number; y1: number; x2: number; y2: number; color: string } // 八轮：激光改瞬发光束
   | { type: 'hurt'; x: number; y: number; damage: number }
   | { type: 'bossSpawn'; x: number; y: number }
   | { type: 'bossHit'; x: number; y: number }
+  | { type: 'bossSummon'; x: number; y: number; count: number } // 八轮：Boss 召唤（测试断言用，渲染可不消费）
   | { type: 'victory' }
   | { type: 'gameOver' }
   | { type: 'evolve'; skill: SkillId }

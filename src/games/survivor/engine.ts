@@ -14,6 +14,7 @@ import {
   tornadoCd, tornadoRadius, tornadoDmg, tornadoLife,
   laserCd, laserDmg, laserPierce, novaCd, novaCount, novaDmg,
   poisonCd, poisonRadius, poisonDmg, poisonLife, mineCd, mineCount, mineDmg, mineRadius,
+  bossRingShots, bossBulletSpeed, bossAimShots,
   type SkillDef, type Obstacle,
 } from './config';
 import { Rng } from './rng';
@@ -247,11 +248,13 @@ function spawnEnemy(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
   if (s.time > cfg.unlockTank && roll < 0.14) type = 'tank';
   else if (s.time > cfg.unlockRunner && roll < 0.46) type = 'runner';
   const base = ENEMY_BASE[type];
+  // 八轮：小兵特性「疾行」——本关小怪移速整体 +25%
+  const hasteMul = cfg.enemyTrait?.id === 'haste' && type !== 'tank' ? 1.25 : 1;
   s.enemies.push({
     id: s.nextId++, type,
     x, y, vx: 0, vy: 0, knockX: 0, knockY: 0,
     hp: base.hp * cfg.hpMul, maxHp: base.hp * cfg.hpMul,
-    radius: base.radius, speed: base.speed * cfg.speedMul,
+    radius: base.radius, speed: base.speed * cfg.speedMul * hasteMul,
     damage: base.damage * cfg.damageMul, xp: base.xp,
     flash: 0, slow: 0, attackCd: 0, phase: 1,
     orbit: s.rng.range(0, Math.PI * 2),
@@ -273,6 +276,8 @@ function spawnBoss(s: GameState, cfg: ReturnType<typeof levelConfig>): void {
     damage: base.damage * cfg.damageMul, xp: base.xp,
     flash: 0, slow: 0, attackCd: 1.6, phase: 1,
     orbit: 0,
+    // 八轮：Boss 技能包各技能错开首冷却，登场先环形弹幕，其他手段稍后逐一亮相
+    aimCd: 2.2, chargeCd: 3.5, summonCd: 5,
   });
   s.shake = 14;
   s.events.push({ type: 'bossSpawn', x, y });
@@ -391,19 +396,32 @@ function spawnTornado(s: GameState, lv: number): void {
   s.events.push({ type: 'shoot', skill: 'tornado' });
 }
 
-/** 七轮：贯穿激光——单发高伤直射弹，靠穿透打一条线 */
+/** 八轮：贯穿激光——瞬发光束而非飞行弹：发射瞬间沿方向命中一条线上的敌人 */
 function fireLaser(s: GameState, lv: number, boss?: Enemy | null, range = 700): void {
   const p = s.player;
   const target = boss && dist2(p.x, p.y, boss.x, boss.y) < range * range ? boss : nearestEnemy(s, p.x, p.y, range);
   const a = target ? Math.atan2(target.y - p.y, target.x - p.x) : -Math.PI / 2;
-  const speed = 760;
-  s.bullets.push({
-    id: s.nextId++, x: p.x, y: p.y,
-    vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-    radius: 5, damage: laserDmg(lv), life: 0.8,
-    pierce: laserPierce(lv), skill: 'laser', hitIds: [],
-  });
+  const len = 720;
+  const x2 = p.x + Math.cos(a) * len, y2 = p.y + Math.sin(a) * len;
+  // 光束路径上的敌人：圆心到线段距离小于半径+光束半宽即命中，按距玩家排序取前 N 个
+  const hits: Enemy[] = [];
+  for (const e of s.enemies) {
+    if (e.hp <= 0) continue;
+    if (pointSegDist2(e.x, e.y, p.x, p.y, x2, y2) < (e.radius + 14) ** 2) hits.push(e);
+  }
+  hits.sort((e1, e2) => dist2(p.x, p.y, e1.x, e1.y) - dist2(p.x, p.y, e2.x, e2.y));
+  for (const e of hits.slice(0, laserPierce(lv))) damageEnemy(s, e, laserDmg(lv), SKILLS.laser.color);
+  s.events.push({ type: 'laserBeam', x1: p.x, y1: p.y, x2, y2, color: SKILLS.laser.color });
   s.events.push({ type: 'shoot', skill: 'laser' });
+}
+
+/** 点 (px,py) 到线段 (x1,y1)-(x2,y2) 的距离平方 */
+function pointSegDist2(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : clamp(((px - x1) * dx + (py - y1) * dy) / len2, 0, 1);
+  const cx = x1 + t * dx - px, cy = y1 + t * dy - py;
+  return cx * cx + cy * cy;
 }
 
 /** 七轮：圣光新星——以自身为圆心向四周迸发一圈圣光弹 */
@@ -496,6 +514,10 @@ function updateEnemies(s: GameState, dt: number, cfg: ReturnType<typeof levelCon
     if (e.hp <= 0) { s.enemies.splice(i, 1); continue; }
     e.flash = Math.max(0, e.flash - dt);
     e.slow = Math.max(0, e.slow - dt);
+    // 八轮：小兵特性「再生」——本关肉盾缓慢回血，磨死它得持续输出
+    if (cfg.enemyTrait?.id === 'regen' && e.type === 'tank' && e.hp < e.maxHp) {
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.008 * dt);
+    }
 
     // 冰冻领域：进入范围持续刷新减速
     if (fRadius > 0 && dist2(p.x, p.y, e.x, e.y) < fRadius * fRadius) e.slow = 0.15;
@@ -507,8 +529,35 @@ function updateEnemies(s: GameState, dt: number, cfg: ReturnType<typeof levelCon
     e.orbit += dt * 1.6;
     const wobble = Math.sin(e.orbit) * 0.12;
     const ux = dx / d, uy = dy / d;
-    e.vx = (ux - uy * wobble) * e.speed * slowFactor;
-    e.vy = (uy + ux * wobble) * e.speed * slowFactor;
+    // 八轮：小兵特性「突进」——快怪周期性冲刺；Boss 蓄力冲撞——蓄力段停顿蓄势、冲刺段高速直冲
+    let moveFactor = slowFactor;
+    if (cfg.enemyTrait?.id === 'dash' && e.type === 'runner') {
+      e.dashCd = (e.dashCd ?? 0) - dt;
+      if ((e.dashCd ?? 0) <= 0) { e.dashCd = 2.6; e.dashT = 0.45; }
+      if ((e.dashT ?? 0) > 0) { e.dashT = (e.dashT ?? 0) - dt; moveFactor *= 3; }
+    }
+    if (e.type === 'boss' && (e.chargeT ?? 0) > 0) {
+      e.chargeT = (e.chargeT ?? 0) - dt;
+      if ((e.chargeT ?? 0) > 0.55) {
+        moveFactor = 0; // 蓄力段：原地停顿蓄势
+        if (s.particles.length < MAX_PARTICLES - 2) {
+          s.particles.push({
+            x: e.x + s.rng.range(-34, 34), y: e.y + s.rng.range(-34, 34),
+            vx: 0, vy: 0, life: 0.25, maxLife: 0.25, size: 5, color: '#ff4d6d', trail: true,
+          });
+        }
+      } else {
+        moveFactor = 6; // 冲刺段：朝玩家方向高速冲撞
+        if (s.particles.length < MAX_PARTICLES - 2) {
+          s.particles.push({
+            x: e.x, y: e.y, vx: 0, vy: 0,
+            life: 0.3, maxLife: 0.3, size: 6, color: '#ff8a5c', trail: true,
+          });
+        }
+      }
+    }
+    e.vx = (ux - uy * wobble) * e.speed * moveFactor;
+    e.vy = (uy + ux * wobble) * e.speed * moveFactor;
     const moved = pushOutObstacles(
       e.x + (e.vx + e.knockX) * dt, e.y + (e.vy + e.knockY) * dt, e.radius, s.obstacles,
     );
@@ -535,26 +584,82 @@ function updateEnemies(s: GameState, dt: number, cfg: ReturnType<typeof levelCon
       hurtPlayer(s, e.damage);
     }
 
-    // Boss 弹幕：两阶段，血少时更快更密
+    // Boss：两阶段 + 技能包（八轮：攻击手段随关卡递进解锁，参数随关卡增强）
     if (e.type === 'boss') {
       if (e.hp <= e.maxHp * 0.5 && e.phase === 1) {
         e.phase = 2;
         s.shake = Math.max(s.shake, 10);
         s.events.push({ type: 'bossHit', x: e.x, y: e.y });
       }
+      const kit = cfg.bossKit;
+      const bn = Math.max(0, s.levelId - 1);
+      const bDmg = Math.round(10 * cfg.damageMul); // 弹幕伤害随关卡伤害系数放大（原写死不涨，一并修掉）
+      // 环形弹幕（基础技能）：弹数/弹速随关卡增长，血少时更快更密
       e.attackCd -= dt;
       if (e.attackCd <= 0) {
         e.attackCd = e.phase === 2 ? 0.72 : 1.35;
-        const shots = e.phase === 2 ? 12 : 7;
+        const shots = bossRingShots(s.levelId, e.phase);
+        const spd = bossBulletSpeed(s.levelId);
         const offset = s.rng.range(0, Math.PI * 2);
         for (let k = 0; k < shots; k++) {
           const a = offset + (k / shots) * Math.PI * 2;
-          const spd = 180;
           s.bullets.push({
             id: s.nextId++, x: e.x, y: e.y,
             vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-            radius: 8, damage: 10, life: 5, pierce: 0, skill: 'boss', hitIds: [],
+            radius: 8, damage: bDmg, life: 5, pierce: 0, skill: 'boss', hitIds: [],
           });
+        }
+      }
+      // 瞄准弹幕（第 2 关起）：朝玩家扇形高速弹，躲弹幕得真走位
+      if (kit.aim) {
+        e.aimCd = (e.aimCd ?? 2.2) - dt;
+        if (e.aimCd <= 0) {
+          e.aimCd = Math.max(1.5, 2.8 - bn * 0.08);
+          const shots = bossAimShots(s.levelId);
+          const base = Math.atan2(p.y - e.y, p.x - e.x);
+          const spd = 300 + bn * 8;
+          for (let k = 0; k < shots; k++) {
+            const a = base + (k - (shots - 1) / 2) * 0.14;
+            s.bullets.push({
+              id: s.nextId++, x: e.x, y: e.y,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              radius: 7, damage: bDmg, life: 4, pierce: 0, skill: 'boss', hitIds: [],
+            });
+          }
+        }
+      }
+      // 蓄力冲撞（第 3 关起）：冷却到了进入蓄力段（移动段处理停顿与冲刺）
+      if (kit.charge) {
+        e.chargeCd = (e.chargeCd ?? 3.5) - dt;
+        if (e.chargeCd <= 0) {
+          e.chargeCd = Math.max(4.5, 7.5 - bn * 0.3);
+          e.chargeT = 0.9;
+        }
+      }
+      // 召唤小怪（第 4 关起）：在 Boss 周围一圈补兵，逼玩家边清边躲
+      if (kit.summon) {
+        e.summonCd = (e.summonCd ?? 5) - dt;
+        if (e.summonCd <= 0) {
+          e.summonCd = Math.max(5, 8 - bn * 0.25);
+          const count = Math.min(10, 3 + Math.ceil(bn / 2));
+          const gBase = ENEMY_BASE.grunt;
+          let spawned = 0;
+          for (let k = 0; k < count && s.enemies.length < MAX_ENEMIES; k++) {
+            const a = (k / count) * Math.PI * 2 + s.rng.range(0, Math.PI);
+            const x = clamp(e.x + Math.cos(a) * 72, 16, s.worldW - 16);
+            const y = clamp(e.y + Math.sin(a) * 72, 16, s.worldH - 16);
+            s.enemies.push({
+              id: s.nextId++, type: 'grunt',
+              x, y, vx: 0, vy: 0, knockX: 0, knockY: 0,
+              hp: gBase.hp * cfg.hpMul, maxHp: gBase.hp * cfg.hpMul,
+              radius: gBase.radius, speed: gBase.speed * cfg.speedMul,
+              damage: gBase.damage * cfg.damageMul, xp: gBase.xp,
+              flash: 0, slow: 0, attackCd: 0, phase: 1,
+              orbit: s.rng.range(0, Math.PI * 2),
+            });
+            spawned++;
+          }
+          s.events.push({ type: 'bossSummon', x: e.x, y: e.y, count: spawned });
         }
       }
     }
@@ -658,6 +763,26 @@ function killEnemy(s: GameState, e: Enemy): void {
 
   const vampLv = s.player.skills.vamp;
   if (vampLv > 0) s.player.hp = Math.min(s.player.maxHp, s.player.hp + vampHeal(vampLv));
+
+  // 八轮：小兵特性「裂殖」——肉盾死亡分裂两只小怪（尸体原地裂出，逼玩家补刀）
+  if (e.type === 'tank' && levelConfig(s.levelId).enemyTrait?.id === 'split') {
+    const cfg = levelConfig(s.levelId);
+    const gBase = ENEMY_BASE.grunt;
+    for (let k = 0; k < 2 && s.enemies.length < MAX_ENEMIES; k++) {
+      const a = s.rng.range(0, Math.PI * 2);
+      const x = clamp(e.x + Math.cos(a) * 24, e.radius, s.worldW - e.radius);
+      const y = clamp(e.y + Math.sin(a) * 24, e.radius, s.worldH - e.radius);
+      s.enemies.push({
+        id: s.nextId++, type: 'grunt',
+        x, y, vx: 0, vy: 0, knockX: 0, knockY: 0,
+        hp: gBase.hp * cfg.hpMul, maxHp: gBase.hp * cfg.hpMul,
+        radius: gBase.radius, speed: gBase.speed * cfg.speedMul,
+        damage: gBase.damage * cfg.damageMul, xp: gBase.xp,
+        flash: 0, slow: 0, attackCd: 0, phase: 1,
+        orbit: s.rng.range(0, Math.PI * 2),
+      });
+    }
+  }
 
   if (e.type === 'boss') {
     s.bossDead = true;
@@ -782,9 +907,9 @@ function updateBullets(s: GameState, dt: number): void {
 }
 
 function updateOrbs(s: GameState, dt: number, p: Player): void {
-  // 拾取圈：默认可见，随等级/磁力技能变大，词条「磁感」再乘算；与渲染层画圈共用同一函数
+  // 拾取圈：基础恒定，只有磁力核心会扩大，词条「磁感」再乘算；与渲染层画圈共用同一函数
   const { pickupMul } = levelConfig(s.levelId);
-  const pickupR = pickupRadius(p.level, p.skills.magnet, pickupMul);
+  const pickupR = pickupRadius(p.skills.magnet, pickupMul);
   const pickup2 = pickupR * pickupR;
   const eat2 = (p.radius + 6) ** 2;
   for (let i = s.orbs.length - 1; i >= 0; i--) {
@@ -850,7 +975,7 @@ function rollUpgrades(s: GameState): UpgradeOption[] {
   const p = s.player;
   const owned = POOL_SKILL_IDS.filter((id) => p.skills[id] > 0);
   const open = owned.filter((id) => p.skills[id] < SKILLS[id].maxLevel);
-  // 七轮：4 个技能位没全部定满前，每次弹 5 张（卡池大、组合更随机）；定满后弹 3 张只升已选
+  // 八轮：4 个技能位没全部定满前，每次弹 4 张（5 张手机上挤出屏幕）；定满后弹 3 张只升已选
   const slotsOpen = owned.length < maxMasteredSkills();
   // 保底：手上还没有战斗技能时首卡不出现磁力（纯功能卡），避免开局抽到它导致没输出被打死
   const hasCombat = POOL_SKILL_IDS.some((id) => id !== 'magnet' && p.skills[id] > 0);
@@ -860,7 +985,7 @@ function rollUpgrades(s: GameState): UpgradeOption[] {
   // 候选 = 可升级的已选技能 + 可新学的技能，整体洗牌后取前 N 张——每次弹出的组合都随机
   const pool: SkillId[] = [...open, ...fresh];
   s.rng.shuffle(pool);
-  const picked = pool.slice(0, slotsOpen ? 5 : 3);
+  const picked = pool.slice(0, slotsOpen ? 4 : 3);
   return picked.map((id) => {
     const def: SkillDef = SKILLS[id];
     const lv = p.skills[id] + 1;

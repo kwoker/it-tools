@@ -15,20 +15,24 @@ export interface Bolt { x1: number; y1: number; x2: number; y2: number; life: nu
 /** 冲击波：maxLife 记录初始时长，绘制按各自时长算进度，避免 t 为负导致整图发亮 */
 export interface Blast { x: number; y: number; radius: number; life: number; maxLife: number; color: string; }
 export interface Burst { x: number; y: number; life: number; color: string; }
+/** 八轮：激光光束——外辉光粗线 + 白芯细线，渐隐 */
+export interface Beam { x1: number; y1: number; x2: number; y2: number; life: number; maxLife: number; color: string; }
 export interface VisualFx {
   bolts: Bolt[];
   blasts: Blast[];
   bursts: Burst[];
+  beams: Beam[];
 }
 
 export function emptyFx(): VisualFx {
-  return { bolts: [], blasts: [], bursts: [] };
+  return { bolts: [], blasts: [], bursts: [], beams: [] };
 }
 
 /** 从帧事件生成瞬时视觉特效（音效由调用方另行处理） */
 export function consumeEvents(fx: VisualFx, events: GameEvent[]): void {
   for (const ev of events) {
     if (ev.type === 'chain') fx.bolts.push({ ...ev, life: 0.26 });
+    else if (ev.type === 'laserBeam') fx.beams.push({ x1: ev.x1, y1: ev.y1, x2: ev.x2, y2: ev.y2, color: ev.color, life: 0.22, maxLife: 0.22 });
     else if (ev.type === 'blast') fx.blasts.push({ x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, maxLife: 0.5, color: ev.color ?? '#ff8a5c' });
     else if (ev.type === 'tornado') fx.blasts.push({ x: ev.x, y: ev.y, radius: 130, life: 0.7, maxLife: 0.7, color: '#9fe8ff' });
     else if (ev.type === 'bossHit') fx.blasts.push({ x: ev.x, y: ev.y, radius: 180, life: 0.7, maxLife: 0.7, color: '#ff4d6d' });
@@ -51,6 +55,10 @@ export function updateFx(fx: VisualFx, dt: number): void {
   for (let i = fx.bursts.length - 1; i >= 0; i--) {
     fx.bursts[i]!.life -= dt;
     if (fx.bursts[i]!.life <= 0) fx.bursts.splice(i, 1);
+  }
+  for (let i = fx.beams.length - 1; i >= 0; i--) {
+    fx.beams[i]!.life -= dt;
+    if (fx.beams[i]!.life <= 0) fx.beams.splice(i, 1);
   }
 }
 
@@ -99,9 +107,9 @@ export function render(
     ctx.restore();
   }
 
-  // 经验拾取圈：默认就有，随等级/磁力核心变大；圈内经验会自动飞向小人
+  // 经验拾取圈：基础恒定，选磁力核心才会扩大；圈内经验会自动飞向小人
   {
-    const r = pickupRadius(p.level, p.skills.magnet);
+    const r = pickupRadius(p.skills.magnet);
     const pulse = 0.5 + Math.sin(time * 2.4) * 0.5;
     ctx.save();
     ctx.fillStyle = `rgba(192,255,138,${0.025 + pulse * 0.02})`;
@@ -289,7 +297,7 @@ export function render(
       ctx.rotate(-time * (b.returning ? -22 : 22));
       ctx.translate(-b.x, -b.y);
     } else {
-      // 飞刀/激光束/圣光弹：旋转菱形，颜色随技能
+      // 飞刀/圣光弹：旋转菱形，颜色随技能（激光已改瞬发光束，不再走这里）
       const tint = SKILLS[b.skill]?.color ?? SKILLS.blade.color;
       ctx.shadowBlur = 16; ctx.shadowColor = tint;
       ctx.fillStyle = '#f4faff';
@@ -337,6 +345,22 @@ export function render(
     ctx.lineTo(bo.x2, bo.y2); ctx.stroke();
     ctx.strokeStyle = `rgba(255,255,235,${a})`;
     ctx.lineWidth = 1.5; ctx.shadowBlur = 0; ctx.stroke();
+    ctx.restore();
+  }
+
+  // 激光光束：外辉光粗线 + 白芯细线，快速渐隐（八轮：激光从飞行弹改瞬发光束）
+  for (const be of fx.beams) {
+    const a = be.life / be.maxLife;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = hexA(be.color, a * 0.85);
+    ctx.lineWidth = 16 * a + 2;
+    ctx.shadowBlur = 26; ctx.shadowColor = be.color;
+    ctx.beginPath(); ctx.moveTo(be.x1, be.y1); ctx.lineTo(be.x2, be.y2); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${a})`;
+    ctx.lineWidth = 4 * a + 1;
+    ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(be.x1, be.y1); ctx.lineTo(be.x2, be.y2); ctx.stroke();
     ctx.restore();
   }
 

@@ -1,6 +1,7 @@
 // 技能表 / 怪物表 / 关卡曲线 / 主题与词条：数据驱动，调数值只改这里
 // 五轮：飞刀转基础武器（随人物等级成长、不进卡池）、100 级长线成长（每 5 级一次选卡）、
 //       技能伤害/怪血配比重标定（lv1 重伤不秒）、前期刷怪放缓、6 主题地图 + 关卡词条
+// 八轮：拾取圈只随磁力核心变大、Boss 技能包与小兵特性随关卡分化
 
 import type { EnemyType, SkillId, Obstacle } from './types';
 
@@ -83,10 +84,11 @@ export const mineCount = (lv: number) => 1 + Math.floor(lv / 3);
 export const mineDmg = (lv: number) => 34 + lv * 14; // 踩中引爆的范围伤害
 export const mineRadius = (lv: number) => 78 + lv * 8;
 
-// 拾取圈：默认就有可见范围，随玩家等级线性变大，磁力核心大幅加成，词条可再乘算
+// 拾取圈：默认恒定不变，只有磁力核心（和磁感词条）会扩大它——八轮拍板：
+// 圈不该随人物等级自涨，否则「没选磁力圈也在变大」看起来像 bug
 // 逻辑层判定与渲染层画圈共用此函数，保证圈内必被吸、圈外不吸
-export function pickupRadius(level: number, magnetLv: number, mul = 1): number {
-  const base = 42 + level * 3.2;
+export function pickupRadius(magnetLv: number, mul = 1): number {
+  const base = 46;
   const bonus = magnetLv > 0 ? 30 + magnetLv * 34 : 0;
   return (base + bonus) * mul;
 }
@@ -139,7 +141,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   },
   laser: {
     id: 'laser', name: '激光束', icon: '🔆', color: '#ff7ee2', maxLevel: SKILL_MAX_LEVEL,
-    desc: (lv) => `每 ${laserCd(lv).toFixed(1)}s 射出贯穿光束，穿透 ${laserPierce(lv)} 名敌人，每名 ${laserDmg(lv)} 伤害`,
+    desc: (lv) => `每 ${laserCd(lv).toFixed(1)}s 发射贯穿光束，命中至多 ${laserPierce(lv)} 名敌人，每名 ${laserDmg(lv)} 伤害`,
   },
   nova: {
     id: 'nova', name: '圣光新星', icon: '🌟', color: '#f2b36d', maxLevel: SKILL_MAX_LEVEL,
@@ -281,6 +283,58 @@ export function mutationsOf(levelId: number): Mutation[] {
   return [MUTATION_POOL[Math.floor(h) % MUTATION_POOL.length]!];
 }
 
+// ---------- 八轮：Boss 技能包与小兵特性——攻击方式随关卡递进分化，同关恒定 ----------
+
+/** Boss 技能包：逐关解锁新攻击手段，越往后越难缠（同关恒定） */
+export interface BossKit {
+  ring: boolean;   // 环形弹幕（基础，第 1 关就有）
+  aim: boolean;    // 瞄准玩家的扇形高速弹
+  charge: boolean; // 蓄力冲撞
+  summon: boolean; // 召唤小怪
+}
+
+export function bossKitOf(levelId: number): BossKit {
+  const n = Math.max(1, levelId);
+  return {
+    ring: true,
+    aim: n >= 2,
+    charge: n >= 3,
+    summon: n >= 4,
+  };
+}
+
+/** Boss 弹幕参数随关卡增强（ring/aim 共用伤害，已乘关卡伤害系数） */
+export function bossRingShots(levelId: number, phase: number): number {
+  const base = Math.min(16, 7 + Math.floor(Math.max(0, levelId - 1) * 0.8));
+  return phase === 2 ? base + 4 : base;
+}
+export function bossBulletSpeed(levelId: number): number {
+  return Math.min(260, 180 + Math.max(0, levelId - 1) * 6);
+}
+export function bossAimShots(levelId: number): number {
+  return Math.min(8, 4 + Math.floor(Math.max(0, levelId - 1) / 2));
+}
+
+/** 小兵特性：第 2 关起每关固定 1 条（确定性散列同关恒定），整场小兵行为因此关关不同 */
+export interface EnemyTrait {
+  id: 'haste' | 'dash' | 'regen' | 'split';
+  name: string;
+  desc: string;
+}
+
+export const ENEMY_TRAIT_POOL: EnemyTrait[] = [
+  { id: 'haste', name: '疾行', desc: '小怪移速 +25%' },
+  { id: 'dash', name: '突进', desc: '快怪会周期性冲刺' },
+  { id: 'regen', name: '再生', desc: '肉盾缓慢回血' },
+  { id: 'split', name: '裂殖', desc: '肉盾死亡分裂出两只小怪' },
+];
+
+/** 关卡号 → 小兵特性：从第 2 关起按池轮换——相邻关必不同、同关恒定，教学关无特性 */
+export function enemyTraitOf(levelId: number): EnemyTrait | null {
+  if (levelId < 2) return null;
+  return ENEMY_TRAIT_POOL[(levelId - 2) % ENEMY_TRAIT_POOL.length]!;
+}
+
 // ---------- 关卡配置：基础数值 + 词条乘区一次性算好，引擎直接用 ----------
 
 export interface LevelConfig {
@@ -303,6 +357,9 @@ export interface LevelConfig {
   // 展示与渲染
   theme: Theme;
   mutations: Mutation[];
+  // 八轮：关卡技能分化
+  bossKit: BossKit;
+  enemyTrait: EnemyTrait | null;
 }
 
 export function levelConfig(id: number): LevelConfig {
@@ -330,6 +387,8 @@ export function levelConfig(id: number): LevelConfig {
     cdMul: m.cdMul ?? 1,
     theme: themeOf(id),
     mutations,
+    bossKit: bossKitOf(id),
+    enemyTrait: enemyTraitOf(id),
   };
 }
 

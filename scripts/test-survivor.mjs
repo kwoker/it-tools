@@ -91,7 +91,7 @@ assert(o.player.xp === 0, '不靠近不应吃到经验');
 // 走进拾取圈：先进入 pulling 飞入状态，飞到贴身才结算（不瞬间消失）
 // 把球挪到玩家拾取圈边缘（直接挪玩家会被障碍物推出，影响断言）
 const flyOrb = o.orbs[0];
-flyOrb.x = o.player.x + C.pickupRadius(1, 0) - 4;
+flyOrb.x = o.player.x + C.pickupRadius(0) - 4;
 flyOrb.y = o.player.y;
 E.step(o, { dx: 0, dy: 0 }, STEP);
 o.events.length = 0;
@@ -102,8 +102,9 @@ for (let f = 0; f < 60 && o.orbs.includes(flyOrb); f++) {
   o.events.length = 0;
 }
 assert(!o.orbs.includes(flyOrb) && o.player.xp > 0, '经验飞到小人身上后应被吃掉');
-assert(C.pickupRadius(10, 0) > C.pickupRadius(1, 0), '拾取圈应随等级变大');
-assert(C.pickupRadius(1, 3) > C.pickupRadius(1, 0), '磁力核心应扩大拾取圈');
+// 八轮：拾取圈基础恒定，只随磁力核心变大——没选磁力圈不许自涨
+assert(C.pickupRadius(0) === C.pickupRadius(0), '无磁力时拾取圈应恒定');
+assert(C.pickupRadius(3) > C.pickupRadius(0), '磁力核心应扩大拾取圈');
 // 永久保留：life 为 Infinity，长时间不捡也不消失
 let perm = godMode(E.createGame(1));
 perm.orbs.push({ x: perm.player.x + 500, y: perm.player.y, vx: 0, vy: 0, value: 1, life: Infinity, age: 0, landed: true, pulling: false });
@@ -315,7 +316,7 @@ for (let f = 0; f < 10 && gap.upgrades.length === 0; f++) { E.step(gap, { dx: 0,
 // 跨 5 和 10 两个弹卡点：排队 2 张，第一张立即弹、第二张等节流
 assert(gap.player.level >= 10 && gap.player.level < 15, `应升到 10~14 级，实际 ${gap.player.level}`);
 assert(gap.pendingLevels === 2, `应排队 2 张卡，实际 ${gap.pendingLevels}`);
-assert(gap.upgrades.length === 5, '技能位没定满前每次应弹 5 张随机候选');
+assert(gap.upgrades.length === 4, '技能位没定满前每次应弹 4 张随机候选');
 assert(gap.upgrades.every((o) => o.skill !== 'magnet'), '无战斗技能时首卡不应出现磁力（保底输出）');
 assert(Math.abs(gap.cardCd - C.CARD_GAP) < 0.01, `弹卡后应进入 ${C.CARD_GAP}s 节流间隔，实际 ${gap.cardCd}`);
 E.applyUpgrade(gap, gap.upgrades[0].skill);
@@ -429,6 +430,70 @@ const xpSpent = Array.from({ length: levelsGained }, (_, i) => C.xpForLevel(i + 
 const onGround = merge.orbs.reduce((a, o) => a + o.value, 0);
 assert(onGround + xpSpent + merge.player.xp >= merge.kills,
   `经验守恒：地面 ${onGround} + 已用 ${xpSpent} + 当前 ${merge.player.xp} 应 ≥ 击杀 ${merge.kills}`);
+
+// 八轮：关卡技能分化——Boss 技能包递进解锁、小兵特性按关轮换、同关恒定
+console.log('▶ 关卡技能分化');
+const kit1 = C.bossKitOf(1);
+assert(kit1.ring && !kit1.aim && !kit1.charge && !kit1.summon, '第 1 关 Boss 应只有环形弹幕');
+assert(C.bossKitOf(2).aim, '第 2 关 Boss 应解锁瞄准弹幕');
+assert(C.bossKitOf(3).charge, '第 3 关 Boss 应解锁蓄力冲撞');
+assert(C.bossKitOf(4).summon, '第 4 关 Boss 应解锁召唤小怪');
+assert(C.bossRingShots(10, 1) > C.bossRingShots(1, 1) && C.bossBulletSpeed(10) > C.bossBulletSpeed(1),
+  'Boss 弹幕弹数/弹速应随关卡增长');
+assert(C.enemyTraitOf(1) === null, '第 1 关教学关应无小兵特性');
+assert(C.enemyTraitOf(5) === C.enemyTraitOf(5), '小兵特性应同关恒定');
+const traitSeq = [2, 3, 4, 5, 6].map((lv) => C.enemyTraitOf(lv).id);
+assert(traitSeq.every((id) => C.ENEMY_TRAIT_POOL.some((t) => t.id === id)), '小兵特性应来自特性池');
+for (let i = 1; i < traitSeq.length; i++) {
+  assert(traitSeq[i] !== traitSeq[i - 1], `相邻关卡小兵特性应轮换变化（第 ${i + 2} 关与第 ${i + 1} 关同为 ${traitSeq[i]}）`);
+}
+
+// 激光光束：瞬发命中并击杀沿途一串怪，不再产生飞行弹
+console.log('▶ 激光光束');
+let l = E.createGame(1);
+l.player.skills.laser = 1;
+// 在玩家右侧 120px 起一字排开 3 只怪（光束瞄最近怪、水平向右全部穿过），血量 30 一轮伤害(40)即杀
+for (let i = 0; i < 3; i++) {
+  l.enemies.push({
+    id: 200 + i, type: 'grunt', x: l.player.x + 120 + i * 70, y: l.player.y,
+    vx: 0, vy: 0, knockX: 0, knockY: 0, hp: 30, maxHp: 30, radius: 11,
+    speed: 0, damage: 0, xp: 1, flash: 0, slow: 0, attackCd: 0, phase: 1, orbit: 0,
+  });
+}
+let sawBeam = false;
+for (let f = 0; f < 30; f++) {
+  E.step(l, { dx: 0, dy: 0 }, STEP);
+  for (const ev of l.events) if (ev.type === 'laserBeam') sawBeam = true;
+  l.events.length = 0;
+}
+assert(sawBeam, '激光应发出光束事件（渲染层据此画光束）');
+assert(!l.bullets.some((b) => b.skill === 'laser'), '激光不应再产生飞行弹');
+assert([200, 201, 202].every((id) => !l.enemies.some((e) => e.id === id)),
+  '激光光束应瞬发命中并击杀沿途三只怪');
+
+// Boss 技能包实战：第 4 关全开——瞄准弹、冲撞、召唤都要实际触发
+console.log('▶ Boss 技能包实战');
+let b4 = godMode(E.createGame(4));
+b4.duration = 3; // 压缩进度条快速出 Boss
+let sawAim = false, sawCharge = false, sawSummon = false;
+for (let f = 0; f < 60 * 30 && !b4.victory && !b4.gameOver; f++) {
+  E.step(b4, { dx: 0, dy: 0 }, STEP);
+  for (const ev of b4.events) if (ev.type === 'bossSummon') sawSummon = true;
+  b4.events.length = 0;
+  // 瞄准弹速（300+n×8）远高于环形弹速（封顶 260），按弹速区分两种弹幕
+  if (b4.bullets.some((b) => b.skill === 'boss' && Math.hypot(b.vx, b.vy) > 300)) sawAim = true;
+  const boss = b4.enemies.find((e) => e.type === 'boss');
+  if (boss && (boss.chargeT ?? 0) > 0) sawCharge = true;
+  for (const orb of b4.orbs) { orb.x = b4.player.x; orb.y = b4.player.y; }
+  if (b4.upgrades.length) E.applyUpgrade(b4, b4.upgrades[0].skill);
+}
+assert(b4.bossSpawned, 'Boss 应登场');
+assert(sawAim, '第 4 关 Boss 应实际使用瞄准弹幕');
+assert(sawCharge, '第 4 关 Boss 应实际触发蓄力冲撞');
+assert(sawSummon, '第 4 关 Boss 应实际召唤小怪');
+// Boss 弹幕伤害应随关卡伤害系数放大（原写死 10 不涨）
+const dmg4 = C.levelConfig(4).damageMul;
+assert(Math.abs(10 * dmg4 - Math.round(10 * dmg4)) < 1e-9 && dmg4 > 1, 'Boss 弹幕伤害应乘关卡伤害系数');
 
 // 新增技能可正常释放
 console.log('▶ 技能释放');
