@@ -41,6 +41,7 @@ export interface Player {
   radius: number;
   speed: number;
   invuln: number; // 受伤后的无敌时间（秒）
+  slowT: number; // 被减速剩余时间（冰缓特性）
   skills: Record<SkillId, number>; // 各技能/被动等级，0 表示未拥有
   orbitAngle: number; // 环绕光球的角度
   cooldowns: Record<string, number>; // 技能冷却计时
@@ -84,6 +85,18 @@ export interface Enemy {
   // 飘字合并：0.12s 内同一目标伤害并成一个数字
   textAcc?: number;
   textT?: number;
+  textCrit?: boolean; // 合并窗口内出现过暴击
+  textColor?: string; // 合并飘字颜色（取最后一击）
+}
+
+/** 延迟爆炸队列：爆炸光圈 L2/L3 的多圈依次炸（间隔 0.25s） */
+export interface DelayedBlast {
+  x: number; y: number;
+  radius: number;
+  dmg: number;
+  delay: number;
+  knockMul: number; // 击退倍率（L3 翻倍）
+  color: string;
 }
 
 /** 子弹：飞刀/回旋镖/Boss 弹幕共用 */
@@ -185,7 +198,7 @@ export type GameEvent =
   | { type: 'bossHit'; x: number; y: number }
   | { type: 'bossSummon'; x: number; y: number; count: number }
   | { type: 'ultWarn'; x: number; y: number; radius: number; kind: 'bomb' | 'bolt' | 'sweep'; delay: number }
-  | { type: 'ultFire'; x: number; y: number; radius: number; kind: 'bomb' | 'bolt' | 'sweep' }
+  | { type: 'ultFire'; x: number; y: number; radius: number; kind: 'bomb' | 'bolt' | 'sweep'; damage: number }
   | { type: 'pickupProp'; kind: 'heal' | 'magnet' | 'bomb' }
   | { type: 'soulWave' } // 魂晶冲击波（满构筑后每拾取 60 个魂晶释放一次）
   | { type: 'victory' }
@@ -217,6 +230,7 @@ export interface GameState {
   tornadoes: Tornado[];
   obstacles: Obstacle[];
   events: GameEvent[];
+  blastQueue: DelayedBlast[]; // 依次引爆的延迟爆炸（爆炸光圈 L2/L3）
   rng: Rng;
   spawnTimer: number; // 动态补怪计时（每 0.25s 检查一次目标在场数）
   kills: number;

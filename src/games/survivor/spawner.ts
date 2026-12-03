@@ -3,7 +3,7 @@
 // 纯逻辑，零 DOM/BOM 依赖
 
 import {
-  WORLD_W, WORLD_H, ENEMY_BASE, SPAWN_RING, BOSS_SPAWN_RING, ELITE_MARKS,
+  WORLD_W, WORLD_H, MAX_ENEMIES, ENEMY_BASE, SPAWN_RING, BOSS_SPAWN_RING, ELITE_MARKS,
   OPENING_SWARM_PER_SIDE, SWARM_ONLY_TIME, WAVE_RUSH_TIME, REPLENISH_CAP,
   targetEnemyCount, BOSS_SPAWN_TARGET_MUL, ELITE_SCALE, ELITE_KILL_TIME,
   levelDmgMul, type ObstacleKind, type LevelConfig,
@@ -242,9 +242,12 @@ export function updateSpawning(s: GameState, cfg: LevelConfig, dt: number): void
     for (const dir of ['left', 'right'] as const) {
       const sign = dir === 'left' ? -1 : 1;
       for (let i = 0; i < OPENING_SWARM_PER_SIDE; i++) {
-        const x = clamp(s.player.x + sign * (SPAWN_RING[0] + s.rng.range(0, 60)), 16, s.worldW - 16);
-        const y = s.player.y + (i - (OPENING_SWARM_PER_SIDE - 1) / 2) * 34;
-        spawnEnemy(s, cfg, 'swarm', { x, y: clamp(y, 16, s.worldH - 16) });
+        const d = SPAWN_RING[0] + s.rng.range(0, 60);
+        let x = s.player.x + sign * d;
+        // 贴边站位该侧在地图外：镜像到另一侧同距离处，保证屏幕外刷出
+        if (x < 16 || x > s.worldW - 16) x = s.player.x - sign * d;
+        const y = clamp(s.player.y + (i - (OPENING_SWARM_PER_SIDE - 1) / 2) * 34, 16, s.worldH - 16);
+        spawnEnemy(s, cfg, 'swarm', { x, y });
       }
     }
   }
@@ -253,7 +256,7 @@ export function updateSpawning(s: GameState, cfg: LevelConfig, dt: number): void
   if (s.waveQueue > 0) {
     let n = s.waveRate * dt;
     s.waveQueue -= n;
-    while (n > 0 && s.enemies.length < 700) {
+    while (n > 0 && s.enemies.length < MAX_ENEMIES) {
       spawnWaveOne(s, cfg);
       n -= 1;
     }
@@ -308,14 +311,21 @@ export function triggerWave(s: GameState, cfg: LevelConfig, index: number, size:
 /** 刷一只怪潮成员：沿来向的楔形（扇形展开 ±40°）落在环带附近 */
 function spawnWaveOne(s: GameState, cfg: LevelConfig): void {
   const baseA = WAVE_DIR_ANGLE[s.waveDir];
-  // 楔形：越靠前越窄，扇形展开制造「一浪压过来」的队形
-  const spread = (s.rng.next() - 0.5) * (Math.PI / 2.2);
-  const a = baseA + spread;
-  const d = SPAWN_RING[0] + s.rng.range(0, SPAWN_RING[1] - SPAWN_RING[0]);
   const p = s.player;
-  const x = clamp(p.x + Math.cos(a) * d, 16, s.worldW - 16);
-  const y = clamp(p.y + Math.sin(a) * d, 16, s.worldH - 16);
-  // 怪潮阵容：虫群为主，混 grunt 增加压迫感
   const type: EnemyType = s.rng.next() < 0.72 ? 'swarm' : 'grunt';
-  spawnEnemy(s, cfg, type, { x, y });
+  // 楔形：越靠前越窄，扇形展开制造「一浪压过来」的队形；
+  // 落点越界（贴角站位时大部分角度出图）就重抽，兜底朝地图中心方向——任何站位下都屏幕外
+  for (let i = 0; i < 8; i++) {
+    const spread = (s.rng.next() - 0.5) * (Math.PI / 2.2);
+    const a = baseA + spread;
+    const d = SPAWN_RING[0] + s.rng.range(0, SPAWN_RING[1] - SPAWN_RING[0]);
+    const x = p.x + Math.cos(a) * d;
+    const y = p.y + Math.sin(a) * d;
+    if (x < 16 || y < 16 || x > s.worldW - 16 || y > s.worldH - 16) continue;
+    spawnEnemy(s, cfg, type, { x, y });
+    return;
+  }
+  const a = Math.atan2(s.worldH / 2 - p.y, s.worldW / 2 - p.x) + (s.rng.next() - 0.5) * (Math.PI / 2.2);
+  const d = SPAWN_RING[0] + s.rng.range(0, 60);
+  spawnEnemy(s, cfg, type, { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d });
 }
