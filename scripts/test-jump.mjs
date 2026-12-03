@@ -90,16 +90,17 @@ for (let seed = 1; seed <= 50; seed++) {
   }
 }
 
-// ---------- 3. 计分规则：普通 +1 清连击；中心连击 2/4/8/16/32 封顶 ----------
+// ---------- 3. 计分规则：普通 +1 清连击；中心连击 2/4/8/16/32 封顶；彩蛋柱中心追加固定加分 ----------
 console.log('▶ 计分与连击');
 {
   const s = logic.createState(42);
   let expected = 0;
   for (let step = 0; step < 40; step++) {
     const comboBefore = s.combo;
+    const tgt = s.tiles[s.idx + 1];
     if (step % 2 === 0) {
       playOneJump(s, aimCenter(s));
-      expected += 2 ** Math.min(comboBefore + 1, 5);
+      expected += 2 ** Math.min(comboBefore + 1, 5) + logic.tileBonus(tgt.kind);
     } else {
       // 瞄"块边缘内侧 0.4 单位"：落得上但不进中心容差
       const tgt = s.tiles[s.idx + 1];
@@ -149,23 +150,55 @@ for (let seed = 1; seed <= 50; seed++) {
   assert(s.py === 0, `小黑人应定格在地面 y=0，实得 ${s.py}`);
   assert(s.pendingCause === null, '死亡后 pendingCause 应清空');
 }
-// 坠落碰撞：摔停位置身体不得压进沿途块体（水平距离 ≥ 块半径 + 碰撞半径，或摔在块顶上）
+// 坠落碰撞：摔停位置身体不得压进沿途块体（与建模脚印一致：圆柱圆、方块方）
 {
-  const BODY_R = 0.71; // 引擎 fallBodyR + 推出余量
+  const BODY_R = 0.95; // 引擎 fallBodyR（渲染胶囊世界半径 0.93 + 微余量）
   let checked = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const s = logic.createState(seed);
     const ev = playOneJump(s, 0.05); // 极短蓄力必过短坠落
     if (!ev.includes('fall')) continue;
     checked++;
-    for (const t of [s.tiles[s.idx], s.tiles[s.idx + 1]]) {
-      const d = Math.hypot(s.px - t.cx, s.pz - t.cz);
-      const onTop = s.py >= t.h - 1e-9 && d <= t.r; // 摔在块顶：顶面承接
-      const outside = d >= t.r + BODY_R - 0.02; // 摔在地面：身体整体在块缘外
-      assert(onTop || outside, `seed ${seed} 摔停距块心 ${d.toFixed(2)}（r=${t.r}, py=${s.py}）既不在块顶也未避开块体`);
+    for (const t of [s.tiles[s.idx - 1], s.tiles[s.idx], s.tiles[s.idx + 1]]) {
+      if (!t) continue;
+      const dx = s.px - t.cx;
+      const dz = s.pz - t.cz;
+      const inFoot = t.shape === 'cyl'
+        ? Math.hypot(dx, dz) <= t.r
+        : Math.abs(dx) <= t.r && Math.abs(dz) <= t.r;
+      const onTop = s.py >= t.h - 1e-9 && inFoot; // 摔在块顶：顶面承接
+      // 摔在地面：身体整体在脚印外（方块按最近点距离算，对角也要避开）
+      let clear;
+      if (t.shape === 'cyl') {
+        clear = Math.hypot(dx, dz) >= t.r + BODY_R - 0.02;
+      } else {
+        const nx = Math.max(-t.r, Math.min(t.r, dx));
+        const nz = Math.max(-t.r, Math.min(t.r, dz));
+        clear = Math.hypot(dx - nx, dz - nz) >= BODY_R - 0.02;
+      }
+      assert(onTop || clear, `seed ${seed} 摔停距块（${t.shape}）心 (${dx.toFixed(2)},${dz.toFixed(2)}) r=${t.r} py=${s.py} 既不在块顶也未避开块体`);
     }
   }
   assert(checked >= 50, `坠落碰撞取样不足（${checked}）`);
+}
+
+// ---------- 4.5 彩蛋柱：中心落地在连击分之外追加固定加分 ----------
+console.log('▶ 彩蛋柱计分');
+{
+  let checked = 0;
+  for (let seed = 1; seed <= 200 && checked < 12; seed++) {
+    const s = logic.createState(seed);
+    const tgt = s.tiles[s.idx + 1];
+    if (tgt.kind === 'normal') continue;
+    checked++;
+    assert(logic.tileBonus(tgt.kind) > 0, `seed ${seed} 彩蛋柱 ${tgt.kind} 加分为 0`);
+    const before = s.score;
+    const ev = playOneJump(s, aimCenter(s));
+    // 首跳中心落地连击 1 → 2 分 + 彩蛋固定加分
+    assert(s.score - before === 2 + logic.tileBonus(tgt.kind), `seed ${seed} 彩蛋柱得分 ${s.score - before} ≠ ${2 + logic.tileBonus(tgt.kind)}`);
+    assert(ev.includes('center') && ev.includes('bonus'), `seed ${seed} 彩蛋柱未同时发 center+bonus`);
+  }
+  assert(checked >= 5, `彩蛋柱取样不足（${checked}）`);
 }
 
 // ---------- 5. 随机猴测：乱按蓄力时长，引擎不崩、不变量成立 ----------

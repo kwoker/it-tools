@@ -2,6 +2,9 @@
 // 3D 版：块中心在 XZ 平面（cx, cz），Y 轴向上，块从地面 y=0 垫到 y=h，顶面即落点平面
 // 判定口径与微信跳一跳一致：落点到块中心的水平距离 ≤ 块半径才算落地
 
+/** 柱子种类：normal 普通；gift 礼盒 / cake 蛋糕 / vinyl 唱片机为彩蛋柱（中心落地有额外加分） */
+export type TileKind = 'normal' | 'gift' | 'cake' | 'vinyl';
+
 /** 一块格子：中心 (cx, cz)，顶面半径 r（圆判定），块高 h（顶面高度），hue 供渲染层取色 */
 export interface Tile {
   cx: number;
@@ -14,6 +17,8 @@ export interface Tile {
   hue: number;
   /** 块形状：box 方块 / cyl 圆柱 */
   shape: 'box' | 'cyl';
+  /** 柱子种类（彩蛋柱抽签结果） */
+  kind: TileKind;
 }
 
 /** 游戏阶段状态机：待蓄力 → 蓄力中 → 飞行中 → 坠落中（脱靶后播坠落演出）→ 死亡终态 */
@@ -27,6 +32,7 @@ export type GameEvent =
   | 'jump' // 起跳
   | 'land' // 普通落地（连击清零）
   | 'center' // 中心落地（连击+1）
+  | 'bonus' // 彩蛋柱中心落地（center 之外追加的固定加分事件）
   | 'turn' // 落地后路径转向 90°（渲染层转相机）
   | 'fall' // 脱靶进入坠落（渲染层跟拍 + 摔落音效）
   | 'death' // 坠落出界，死亡（渲染层延迟弹结算）

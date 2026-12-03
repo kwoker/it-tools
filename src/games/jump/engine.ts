@@ -24,6 +24,9 @@ export const jumpLength = (p: number): number => C.minJump + p * (C.maxJump - C.
 export const chargeForDistance = (d: number): number =>
   clamp((d - C.minJump) / (C.maxJump - C.minJump), 0, 1) * C.maxCharge;
 
+/** 彩蛋柱中心落地的固定加分（普通柱为 0） */
+export const tileBonus = (kind: Tile['kind']): number => C.bonusScore[kind];
+
 // ---------- 无尽块生成 ----------
 
 /** 推进一步伪随机流并返回 [0,1)，不依赖外部对象（存档只存 rngState 一个数） */
@@ -43,6 +46,16 @@ function nextTile(prev: Tile, score: number, dirX: number, dirZ: number, rand: (
   const gap = lerp(C.gap0, C.gap1, t) * (0.85 + rand() * 0.3);
   const h = clamp(prev.h + (rand() * 2 - 1) * C.hStep, C.hMin, C.hMax);
   const d = prev.r + gap + r; // 中心距 = 半径 + 空隙 + 半径
+  // 彩蛋柱抽签：礼盒 / 蛋糕 / 唱片机，其余普通（概率在 config.bonusOdds）
+  const roll = rand();
+  const odds = C.bonusOdds;
+  const kind = roll < odds.gift
+    ? 'gift'
+    : roll < odds.gift + odds.cake
+      ? 'cake'
+      : roll < odds.gift + odds.cake + odds.vinyl
+        ? 'vinyl'
+        : 'normal';
   return {
     cx: prev.cx + dirX * d,
     cz: prev.cz + dirZ * d,
@@ -50,6 +63,7 @@ function nextTile(prev: Tile, score: number, dirX: number, dirZ: number, rand: (
     h,
     hue: rand(),
     shape: rand() < 0.5 ? 'box' : 'cyl',
+    kind,
   };
 }
 
@@ -74,7 +88,7 @@ function pruneBehind(s: GameState): void {
 export function createState(seed: number): GameState {
   const s: GameState = {
     rngState: (seed >>> 0) || 0x9e3779b9,
-    tiles: [{ cx: 0, cz: 0, r: C.startR, h: C.startH, hue: 0.55, shape: 'cyl' }],
+    tiles: [{ cx: 0, cz: 0, r: C.startR, h: C.startH, hue: 0.55, shape: 'cyl', kind: 'normal' }],
     idx: 0,
     phase: 'ready',
     chargeTime: 0,
@@ -126,6 +140,58 @@ export function release(s: GameState): GameEvent[] {
   return ['jump'];
 }
 
+// ---------- 坠落碰撞：胶囊身体 vs 块脚印（与建模一致：圆柱圆、方块方） ----------
+
+/** 身体（半径 bodyR）与块脚印是否水平重叠：圆柱圆对圆；方块圆对方（最近点法） */
+function bodyHitsTile(t: Tile, px: number, pz: number, bodyR: number): boolean {
+  const dx = px - t.cx;
+  const dz = pz - t.cz;
+  if (t.shape === 'cyl') return Math.hypot(dx, dz) < t.r + bodyR;
+  const nx = clamp(dx, -t.r, t.r);
+  const nz = clamp(dz, -t.r, t.r);
+  return Math.hypot(dx - nx, dz - nz) < bodyR;
+}
+
+/** 把身体重心推出块脚印（原地改 s.px/s.pz）：方块内沿穿透最浅的轴出，块缘外沿最近点法线出 */
+function pushOut(s: GameState, t: Tile, bodyR: number): void {
+  const dx = s.px - t.cx;
+  const dz = s.pz - t.cz;
+  if (t.shape === 'cyl') {
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.001) {
+      s.px = t.cx + (dx / dist) * (t.r + bodyR);
+      s.pz = t.cz + (dz / dist) * (t.r + bodyR);
+    } else {
+      s.px = t.cx + t.r + bodyR; // 正中心极罕见，任意方向推出
+    }
+    return;
+  }
+  if (Math.abs(dx) < t.r && Math.abs(dz) < t.r) {
+    // 身心在方块脚印内：沿穿透最浅的轴推到界外
+    if (t.r - Math.abs(dx) <= t.r - Math.abs(dz)) s.px = t.cx + Math.sign(dx || 1) * (t.r + bodyR);
+    else s.pz = t.cz + Math.sign(dz || 1) * (t.r + bodyR);
+    return;
+  }
+  // 身心在方块外但身体圆扫到方缘：沿最近点法线推到贴壁（对角也能正确避开）
+  const nx = clamp(dx, -t.r, t.r);
+  const nz = clamp(dz, -t.r, t.r);
+  const ox = dx - nx;
+  const oz = dz - nz;
+  const d = Math.hypot(ox, oz);
+  if (d > 0.001) {
+    s.px = t.cx + nx + (ox / d) * bodyR;
+    s.pz = t.cz + nz + (oz / d) * bodyR;
+  }
+}
+
+/** 坠落死亡终态：死因转正，定格 */
+function dieOn(s: GameState): GameEvent[] {
+  s.phase = 'dead';
+  s.deathCause = s.pendingCause;
+  s.pendingCause = null;
+  return ['death'];
+}
+
 /**
  * 推进一帧（秒）。返回本帧产生的事件；死亡为终态，不再推进。
  * 飞行中脱靶不立即判死：先转 falling 播坠落演出（物理继续），摔到地面定格才终态。
@@ -137,49 +203,44 @@ export function tick(s: GameState, dt: number): GameEvent[] {
   }
   if (s.phase === 'falling') {
     // 坠落演出：惯性水平漂移 + 重力加速下掉，与沿途块体做碰撞（顶面可摔上、侧壁贴壁滑落），
-    // 摔到地面（y=0）定格判死。碰撞口径 = 胶囊身体（半径 fallBodyR）与块缘圆的水平重叠
+    // 摔到地面（y=0）定格判死。碰撞口径 = 胶囊身体（fallBodyR）与块脚印（圆柱圆/方块方）
     s.vy -= C.gravity * dt;
     s.px += s.vx * dt;
     const prevY = s.py;
     s.py += s.vy * dt;
     s.pz += s.vz * dt;
 
-    const near = [s.tiles[s.idx], s.tiles[s.idx + 1], s.tiles[s.idx + 2]];
+    const near = [s.tiles[s.idx - 1], s.tiles[s.idx], s.tiles[s.idx + 1], s.tiles[s.idx + 2]];
     for (const t of near) {
-      if (!t) continue;
-      // 只碰脚底低于块顶的块体（人还在块体上方时无侧壁可言）
-      if (s.py >= t.h) continue;
+      if (!t || s.py >= t.h) continue; // 脚底不低于块顶：还谈不上撞这个块体
       const dx = s.px - t.cx;
       const dz = s.pz - t.cz;
-      const dist = Math.hypot(dx, dz);
-      const overlap = t.r + C.fallBodyR - dist; // >0 = 身体与块缘水平重叠
-      if (overlap <= 0) continue;
-      if (dist < t.r && prevY >= t.h && s.py <= t.h && s.vy < 0) {
-        // 中心在块缘内且本帧下坠穿顶：摔在块顶定格
+      // 本帧下坠穿顶且身心已进入脚印：摔在块顶定格
+      const inFoot = t.shape === 'cyl'
+        ? Math.hypot(dx, dz) < t.r
+        : Math.abs(dx) < t.r && Math.abs(dz) < t.r;
+      if (inFoot && prevY >= t.h && s.py <= t.h && s.vy < 0) {
         s.py = t.h;
         s.vx = 0;
         s.vz = 0;
-        s.phase = 'dead';
-        s.deathCause = s.pendingCause;
-        s.pendingCause = null;
-        return ['death'];
+        return dieOn(s);
       }
-      // 侧壁碰撞：身体推到贴壁位置（中心距块心 r + fallBodyR），撞壁失速贴壁直落
-      if (dist > 0.001) {
-        s.px = t.cx + (dx / dist) * (t.r + C.fallBodyR);
-        s.pz = t.cz + (dz / dist) * (t.r + C.fallBodyR);
-      } else {
-        s.px = t.cx + t.r + C.fallBodyR; // 正中心极罕见，任意方向推出
+      // 侧壁碰撞：推出贴壁并失速，直落到地面
+      if (bodyHitsTile(t, s.px, s.pz, C.fallBodyR)) {
+        pushOut(s, t, C.fallBodyR);
+        s.vx = 0;
+        s.vz = 0;
       }
-      s.vx = 0;
-      s.vz = 0;
     }
     if (s.py <= 0) {
       s.py = 0; // 落地定格：小黑人摔在地上，不再掉穿消失
-      s.phase = 'dead';
-      s.deathCause = s.pendingCause;
-      s.pendingCause = null;
-      return ['death'];
+      // 摔地一瞬用「死亡摊开半径」再推一轮：压扁摊开的身体也不嵌进块体
+      for (const t of near) {
+        if (t && bodyHitsTile(t, s.px, s.pz, C.fallDeathR)) pushOut(s, t, C.fallDeathR);
+      }
+      s.vx = 0;
+      s.vz = 0;
+      return dieOn(s);
     }
     return [];
   }
@@ -201,10 +262,12 @@ export function tick(s: GameState, dt: number): GameEvent[] {
     const frac = (prevY - tgt.h) / (prevY - s.py);
     const lx = prevX + (s.px - prevX) * frac;
     const lz = prevZ + (s.pz - prevZ) * frac;
-    // 圆形判定：距块中心水平距离
-    const off = Math.hypot(lx - tgt.cx, lz - tgt.cz);
-    if (off <= tgt.r) {
-      return landOn(s, lx, lz, off);
+    // 落点判定与建模脚印一致：圆柱用圆、方块用方（对角也算块面，不再看着踩角却判死）
+    const hit = tgt.shape === 'cyl'
+      ? Math.hypot(lx - tgt.cx, lz - tgt.cz) <= tgt.r
+      : Math.abs(lx - tgt.cx) <= tgt.r && Math.abs(lz - tgt.cz) <= tgt.r;
+    if (hit) {
+      return landOn(s, lx, lz, Math.hypot(lx - tgt.cx, lz - tgt.cz));
     }
     // 脱靶：不立即判死，先进入坠落（死因暂存，掉穿死亡线再终态）
     const along = (lx - tgt.cx) * s.vx + (lz - tgt.cz) * s.vz;
@@ -245,6 +308,12 @@ function landOn(s: GameState, x: number, z: number, off: number): GameEvent[] {
     s.maxCombo = Math.max(s.maxCombo, s.combo);
     s.score += 2 ** Math.min(s.combo, C.centerCap);
     events.push('center');
+    // 彩蛋柱：中心落地在连击分之外追加固定加分
+    const bonus = tileBonus(tgt.kind);
+    if (bonus > 0) {
+      s.score += bonus;
+      events.push('bonus');
+    }
   } else {
     s.combo = 0;
     s.score += 1;
