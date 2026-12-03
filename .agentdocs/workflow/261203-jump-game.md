@@ -1,42 +1,44 @@
-# 261203 跳格子蓄力跳游戏（网页试水 + 后续小程序复刻）
+# 261203 跳格子无尽蓄力跳游戏（网页试水 + 后续小程序复刻）
 
 ## 定位与玩法
 
-- 玩具箱新游戏：**跳格子**，跳一跳血缘的蓄力跳距离玩法 + 码得清程序员人格换皮
+- 玩具箱新游戏：**跳格子**，对标微信《跳一跳》的等轴测 3D 蓄力跳（用户拍板 2026-12-03 二轮：必须与跳一跳一致，3D 建模，2D 侧视版被否）
 - **无尽模式**：没有关卡概念，一直跳下去直到死亡（用户拍板 2026-12-03）
-- 核心循环：小人站在格子上 → 按住蓄力、松手起跳 → 落点必须在下一块格子内；跳中格子中心给连击翻倍（2/4/8/16/32），普通落点连击清零；落空即死
-- 差异化：格子做成代码块样式、毒舌死亡文案、连击是「连续 perfect commit」
+- 核心循环：小黑人在块上 → 按住蓄力（块和角色一起被压缩）→ 松手起跳 → 落点距下一块中心 ≤ 块半径即成功；≤ perfectR 判 PERFECT 连击翻倍（2/4/8/16/32），普通落点连击清零；落空即死
+- 判定口径与原版一致：**圆形判定**、起跳方向 = 玩家落点指向下一块中心、路径偶发 90° 转向
 
 ## 架构（照接水管/割草固定管线）
 
 - 逻辑层 `src/games/jump/`：纯 TS 零 DOM/BOM，整目录可拷贝复刻小程序
-  - `types.ts` 类型 + KeyValueStore 注入式存储接口
-  - `rng.ts` xorshift32（从 connect 复制保持自包含）
-  - `config.ts` 全部手感参数集中（蓄力曲线/重力/格子宽窄/中心容差/得分），调手感只动这里
-  - `engine.ts` 状态机（ready/charging/flying/dead）+ 物理推进 + 无尽格子生成 + 判定，`tick()` 返回事件给渲染层
-  - `progress.ts` 最高分/局数/跳数统计（KeyValueStore）
-  - `storage.ts` 网页端 localStorage 适配器
-- 渲染层 `src/pages/toys/jump.astro`：全屏舞台 Canvas（fixed z-9999、ESC 收工），动态 DOM 样式一律 `:global()`
-- 自测 `scripts/test-jump.mjs`：esbuild 打包逻辑层 + 随机模拟 + 不变量断言，不引入测试框架
+  - `types.ts` Tile 3D 化（cx/cz 中心、r 顶面判定半径、h 块高、hue/shape 供渲染取色）+ GameState 三维坐标 + dirX/dirZ 路径方向
+  - `rng.ts` xorshift32（目录自包含；引擎用内联 randOf 推流，存档只存 rngState 一个数）
+  - `config.ts` 手感/生成参数集中（重力/蓄力曲线/块半径收窄/间距拉大/转向概率/perfectR），调平衡只动这里
+  - `engine.ts` 状态机（ready/charging/flying/dead）+ 3D 配平抛物线 + 圆形落点判定 + 无尽生成 + 90° 转向，`tick()` 返回事件（jump/land/center/turn/death）
+  - `progress.ts` + `storage.ts` 最高分/局数/跳数统计（KeyValueStore 注入）
+- 渲染层 `src/pages/toys/jump.astro`：**three.js 0.187**（npm 依赖，Vite 自动 chunk，只在此页加载 ~520KB/gzip~150KB）
+- 自测 `scripts/test-jump.mjs`：esbuild 打包逻辑层 + 五组断言（可达性/完美不死/计分规则/死亡分支/猴测）
 
-## 物理与判定设计
+## 3D 设计要点（二轮重做）
 
-- y 轴向上：格子顶面 top ∈ [0..8]，重力 g=100 单位/s²
-- 蓄力 p ∈ [0,1]（按住时长 / MAX_CHARGE），跳距 L = MIN + p*(MAX-MIN)（MIN=8, MAX=110）
-- 飞行时间 T = 0.5 + 0.25p，起跳 vy0 = g·T/2 + Δh/T（Δh 为目标格顶相对高差）——抛物线保证精确落到目标高度平面
-- 判定只看**下一块格子**（经典跳一跳规则，跳过头越过不算落点）：下降穿过目标格顶平面时，横向落点在格内 → 落地；不在 → 死亡（short/overshoot）；y < -6 兜底死
-- 无尽生成：gap 随分数 18→46 递增、宽 30→14 递减、高度 ±3 随机步进；构造上保证任意分数段「中心点距离 ∈ (MIN_JUMP, MAX_JUMP)」恒可达
-- 得分：普通落 +1 连击清零；中心落连击+1 得 2^combo（封顶 32）
+- **正交相机等轴测**（跳一跳同款"假 3D 看真 3D"）：CAM_PITCH 35°，方位角 = atan2(dir) + π + π/4（相机站路径侧后方，前进方向画面朝右上）
+- **不引物理引擎**：飞行是一条参数化抛物线（T 由蓄力定，vy0 = Δh/T + gT/2 配平到目标块顶），保住确定性种子生成、可序列化存档、自测不变量
+- **手感动画**：蓄力时当前块 scaleY 1−0.22p + 角色 1−0.35p 压缩（体积感横向外扩）；落地冲击弹簧回弹（K=130/C=13）；尘土粒子池 26 个
+- **相机跟随**：中心 = 玩家 + dir×LOOKAHEAD(12)，yaw 走最短角平滑、指数插值跟随；死亡时中心跟到玩家脚下
+- **块生成**（难度前 60 分拉满）：r 9→4.5、中心距 = r+gap(14→34×[0.85,1.15])+r、高 [2,8] 步进 ±2.5、转向概率 0.18；构造上保证任意分数段中心距 ∈ (minJump, maxJump) = (10, 75) 恒可达且双向必可失误
+- 视口：正交半宽 30 起（竖屏保下方块可见）、平行光阴影相机 ±60 跟相机中心走
 
 ## TODO
 
-- [x] 逻辑层五件套（types/rng/config/engine/progress/storage）
-- [x] 网页渲染层 jump.astro（Canvas + 全屏舞台 + 死亡结算层）
-- [x] 自测 scripts/test-jump.mjs（完美玩法不死不变量 + 随机模拟不变量断言）
-- [x] 玩具箱列表入口 + `.agentdocs/index.md` 登记
-- [x] `npm run build` 通过
-- [ ] 小程序复刻（阶段三，网页试水后再启动，届时补 `frontend/jump-miniapp-contract.md`）
+- [x] 2D 侧视版（一轮，已被用户否掉方向，仅作历史参考）
+- [x] 引擎 3D 化 + 五组断言升级全过
+- [x] three.js 等轴测渲染层（压缩/粒子/阴影/相机跟随/转向）
+- [x] 构建通过 + 线上发版（f5c2e35）
+- [ ] 手感调优（蓄力时长/抛物线/压缩量/相机阻尼，等玩家实际上手反馈）
+- [ ] 阶段二：空翻动画、连击音效（WebAudio 合成）、死亡镜头下沉
+- [ ] 阶段三：小程序复刻（threejs-miniprogram 适配，补 `frontend/jump-miniapp-contract.md`）
 
 ## 踩坑记录
 
-- **`display:flex` 会盖掉 `[hidden]` 属性的 UA `display:none`**：结算层 `.jp-over` 带了 `hidden` 属性却始终显示，进页面直接弹「再来一局」，原因是作者样式 `.jp-over{display:flex}` 优先级高于 UA 的 `[hidden]{display:none}`。修法：显式写 `.jp-over[hidden]{display:none}`。站内其它用 `hidden` + 自定义 display 的元素同理
+- **`display:flex` 会盖掉 `[hidden]` 属性的 UA `display:none`**：结算层 `.jp-over` 带 `hidden` 属性却始终显示，进页面直接弹「再来一局」。修法：显式写 `.jp-over[hidden]{display:none}`（2D 版踩的坑，3D 版直接带上了修复）
+- **引擎数组裁剪与渲染映射解耦**：引擎 `pruneBehind` 会 splice tiles 数组，下标不稳定；渲染层用 **Tile 对象引用做 Map 键**，每帧 `syncBlocks()` 对账（新增建 mesh、消失移除），不依赖下标
+- **three.js 构建偶发解析报错**：`npm i three` 后立刻 build 可能撞上 Vite 依赖缓存抖动，重跑一次即过，不是代码问题
