@@ -348,7 +348,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   const blockMap = new Map<Tile, BlockVis>();
   const roundedBoxGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.16);
   roundedBoxGeo.translate(0, 0.5, 0); // 原点挪到底面，压缩时向地面沉
-  const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 48);
+  const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 48); // 半径 0.5：与 1×1 方块同口径，scale ×2r 后半径恰为 r
   cylGeo.translate(0, 0.5, 0);
 
   /** 马卡龙配色：随机色相、低饱和高亮度；圆柱顶面再亮一档 */
