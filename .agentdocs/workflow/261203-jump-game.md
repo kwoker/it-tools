@@ -159,6 +159,17 @@
 5. **距离不要随分数变远** → 删 difficulty 难度曲线，r/gap 全程 [1.6,2.5]/[2.5,8] 均匀随机（rJitter/gapJitter 删除——区间本身即随机不留混淆项）；gapMax=8 使中心距天然 ≤13 < maxJump−3.5
 6. **全面自查** → 修两处：visibilitychange 强制 onUp（切后台 keyup 丢失蓄力挂死）；onUp 里 clearEnergy（不满格松手时 fullPulse=0 清空分支不触发，能量粒子残留吸向旧位置）
 
+### 十轮（261204）：真机卡闪终修——移动端渲染成本
+
+用户实测仍卡闪（桌面 GPU 太强掩盖了瓶颈）。加了 `__jpDebug` 钩子（暴露 s/enterGame/chargeForDistance）精确驱动 PERFECT 落地 + 帧时间监测：**桌面零尖峰**（连跳 12 次连击 35、p50 16.7ms、无 >30ms 帧）→ 反证瓶颈在移动端渲染。逐项修三处移动端公认掉帧元凶 + 一个真根因：
+
+1. **PCFSoftShadowMap → PCFShadowMap**：软阴影在手机 GPU 开销是基础 PCF 的数倍
+2. **阴影贴图 2048 → 1024**：每帧阴影重算成本降 4 倍，正交俯视角卡通风格几乎无视觉差异
+3. **chargeEnergy 每帧 clone Color → 复用 scratch 对象**：蓄力期持续 GC 抖动
+4. **真根因（本轮最有价值）：背景 blur 色块 JS 每帧改 transform** —— `#jp-bg` 三个 `blur(64px)` 的 52~72vmax 大色块正被主循环每帧 `style.transform` 漂移；带 filter 的元素每次 transform 变化都强制**重光栅化巨大模糊层**（blur 是手机最贵 CSS filter 之一）→ 持续闪屏。改为 `@keyframes jp-drift` 纯 CSS 合成器动画：blur 层只光栅化一次，之后仅合成器平移纹理零重算；三块 `animation-delay` 错相位保持层次。随之清掉 bgA/bgB/bgC/bgPhase 死代码
+
+**教训**：移动端丝滑不能靠桌面帧率推断——桌面零尖峰不代表手机不卡。**带 filter（blur/backdrop-filter）的元素绝不能用 JS 每帧改 transform**，必须走 CSS 合成器动画。发版时 survivor 有并行 WIP，用干净 worktree（HEAD + 仅 jump 改动）构建部署，未卷入他人半成品。
+
 ### TODO（九轮）
 
 - [x] 朝向改读目标方向（提前转身根因修复）
