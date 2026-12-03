@@ -46,7 +46,8 @@ function withShadows(g: THREE.Object3D): THREE.Group {
 
 // ---------- 块体 ----------
 
-/** 普通柱：六面/三段材质（顶亮、侧中、底深），hue 走固定调色板 */
+/** 普通柱：六面/三段材质（顶亮、侧中、底深），hue 走固定调色板
+ *  饱和度刻意压过 ACES 的去饱和：地面保持素色，柱体必须靠色相跳出来 */
 export function makeBlockMesh(t: Tile): THREE.Object3D {
   if (t.kind === 'gift') return withShadows(makeGift());
   if (t.kind === 'cake') return withShadows(makeCake());
@@ -54,18 +55,18 @@ export function makeBlockMesh(t: Tile): THREE.Object3D {
   const h = pickHue(t.hue);
   if (t.shape === 'cyl') {
     return withShadows(new THREE.Mesh(cylGeo, [
-      stdMat(h, 0.3, 0.7), // 侧面
-      stdMat(h, 0.26, 0.82), // 顶面
-      stdMat(h, 0.32, 0.6), // 底面
+      stdMat(h, 0.46, 0.6), // 侧面
+      stdMat(h, 0.42, 0.73), // 顶面（同色相提亮，与地面拉开）
+      stdMat(h, 0.48, 0.48), // 底面
     ]));
   }
   return withShadows(new THREE.Mesh(roundedBoxGeo, [
-    stdMat(h, 0.3, 0.68),
-    stdMat(h, 0.3, 0.68),
-    stdMat(h, 0.26, 0.81), // +y 顶面
-    stdMat(h, 0.32, 0.58), // -y 底面
-    stdMat(h, 0.3, 0.68),
-    stdMat(h, 0.3, 0.68),
+    stdMat(h, 0.46, 0.58),
+    stdMat(h, 0.46, 0.58),
+    stdMat(h, 0.42, 0.72), // +y 顶面
+    stdMat(h, 0.48, 0.46), // -y 底面
+    stdMat(h, 0.46, 0.58),
+    stdMat(h, 0.46, 0.58),
   ]));
 }
 
@@ -143,12 +144,12 @@ function makeVinyl(): THREE.Group {
 // ---------- 路旁装饰（确定性：块坐标哈希做种子，独立于引擎随机流） ----------
 
 const trunkMat = stdMat(0.07, 0.35, 0.5);
-const leafMats = [stdMat(0.36, 0.4, 0.62), stdMat(0.29, 0.42, 0.55), stdMat(0.44, 0.4, 0.66)];
-const rockMat = stdMat(0.1, 0.08, 0.72);
-const petalPink = stdMat(0.93, 0.55, 0.75);
-const petalYellow = stdMat(0.12, 0.7, 0.68);
-const moundMats = [stdMat(0.36, 0.32, 0.74), stdMat(0.44, 0.28, 0.78)];
-const patchMat = new THREE.MeshLambertMaterial({ color: 0xe0d8c8 });
+const leafMats = [stdMat(0.36, 0.45, 0.58), stdMat(0.29, 0.46, 0.52), stdMat(0.44, 0.44, 0.62)];
+const rockMat = stdMat(0.1, 0.08, 0.68);
+const petalPink = stdMat(0.93, 0.6, 0.72);
+const petalYellow = stdMat(0.12, 0.75, 0.64);
+const moundMats = [stdMat(0.36, 0.35, 0.68), stdMat(0.44, 0.32, 0.72)];
+const patchMat = new THREE.MeshLambertMaterial({ color: 0xdad2c1 });
 
 /** mulberry32：以块坐标为种子，同一块每次生成的装饰完全一致 */
 function tileRng(cx: number, cz: number): () => number {

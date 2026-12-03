@@ -60,7 +60,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: linear-gradient(180deg, #d6e9f5 0%, #dde9f0 45%, #eae4da 100%);
+    background: linear-gradient(180deg, #d6e9f5 0%, #dde9f0 45%, #e4ded4 100%);
     display: flex;
     flex-direction: column;
     user-select: none;
@@ -270,6 +270,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   let fallSpin = 0; // 坠落翻滚累计角度（驱动摔倒姿态）
   const fallAxis = new THREE.Vector3(0, 0, 1); // 坠落翻滚轴（每次 fall 事件按运动方向刷新）
   let chargeP = 0; // 当前蓄力比例（渲染层缓存）
+  let fullPulsed = false; // 蓄力满格提示只发一次
 
   // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
   let AC: AudioContext | null = null;
@@ -324,6 +325,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     if (muted) chargeSoundStop();
   });
 
+  // 触感反馈：Android 走 navigator.vibrate 真震动；iOS 网页无震动 API，靠按压压缩与音效补足手感
+  const vibrate = (pattern: number | number[]) => {
+    try { navigator.vibrate?.(pattern); } catch { /* 忽略 */ }
+  };
+
   // ---------- three.js 场景 ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -353,10 +359,10 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   sun.shadow.bias = -0.0004;
   scene.add(sun, sun.target);
 
-  // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线
+  // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线（比柱体素、略暗，衬托彩色柱体）
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshStandardMaterial({ color: 0xeae4da, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0xe4ded4, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
@@ -581,6 +587,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     if (hintShown) { elHint.classList.add('off'); hintShown = false; }
     if (s.phase !== 'ready' || charging) return;
     charging = true;
+    fullPulsed = false;
+    vibrate(14); // 按下触感：轻震一下确认"压住了"
     chargeSoundStart();
     startCharge(s);
   }
@@ -591,6 +599,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     if (release(s).includes('jump')) {
       flightT = 0;
       burstDust(s.px, s.py, s.pz, 5);
+      vibrate(10); // 起跳：短促释放感
     }
   }
 
@@ -643,6 +652,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
           computeFraming(); // 镜头一格一格走：落地才更新构图目标
           if (ev === 'center') {
             const kind = s.tiles[s.idx]!.kind;
+            vibrate(s.combo >= 3 ? [14, 40, 14, 40, 20] : [12, 40, 20]); // 连击越高震得越欢
             if (kind !== 'normal') {
               // 彩蛋柱：连击之外追加加分，换一套更欢的三连音
               const pts = tileBonus(kind);
@@ -658,6 +668,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
             ringT = 0; // 光环从落点扩散
           } else {
             beep('triangle', 150, 90, 0.1, 0.14);
+            vibrate(16); // 普通落地：一次扎实的墩感
           }
           syncHud();
         }
@@ -669,6 +680,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         }
         if (ev === 'death') {
           syncHud();
+          vibrate(70); // 摔落：长震一记
           // 摔到地面的定格反馈：落点扬尘 + 小黑人压扁一截趴在地上
           burstDust(s.px, s.py, s.pz, 16);
           playerVel = -9;
@@ -684,13 +696,18 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     elPower.classList.toggle('on', s.phase === 'charging');
     elPowerI.style.width = `${chargeP * 100}%`;
     if (chargeOsc) chargeOsc.frequency.value = 180 + chargeP * 400;
+    if (s.phase === 'charging' && chargeP >= 1 && !fullPulsed) {
+      fullPulsed = true;
+      vibrate(8); // 满格提示：蓄力到顶轻点一下
+      beep('sine', 1568, 1568, 0.06, 0.05);
+    }
 
     syncBlocks();
 
     // 块：新生成时弹跳出场（0.28s），蓄力时当前块下沉，落地冲击回弹
     const nowMs = now;
     for (const [t, vis] of blockMap) {
-      const target = t === s.tiles[s.idx] && s.phase === 'charging' ? 1 - chargeP * 0.16 : 1;
+      const target = t === s.tiles[s.idx] && s.phase === 'charging' ? 1 - chargeP * 0.22 : 1;
       vis.vel += ((target - vis.squash) * SPRING_K - vis.vel * SPRING_C) * dt;
       vis.squash += vis.vel * dt;
       const born = Math.min(1, (nowMs - vis.born) / 280);
@@ -700,7 +717,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
 
     // 角色：蓄力下蹲 → 起跳伸展 → 空中前空翻（一圈恰好在落地时转完）
     // 死亡摔扁定格：压到 0.18 瘫在地上不回弹，活着才回弹到 1
-    const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.32 : s.phase === 'dead' ? 0.18 : 1;
+    const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.38 : s.phase === 'dead' ? 0.18 : 1;
     playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
     playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
     const xz = 1.5 * (1 + (1 - playerSquash) * 0.26); // 压扁时横向外扩（收敛到 1.213 倍，摊开也不嵌进块体）
