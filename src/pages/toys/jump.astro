@@ -60,7 +60,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: linear-gradient(180deg, #d6e9f5 0%, #dde9f0 45%, #e4ded4 100%);
+    background: linear-gradient(180deg, #d6e9f5 0%, #dde9f0 45%, #d8d2c7 100%);
     display: flex;
     flex-direction: column;
     user-select: none;
@@ -359,10 +359,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   sun.shadow.bias = -0.0004;
   scene.add(sun, sun.target);
 
-  // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线（比柱体素、略暗，衬托彩色柱体）
+  // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线
+  // 刻意压暗：素色但不够亮，柱顶的本色才能在它上面跳出来
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshStandardMaterial({ color: 0xe4ded4, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0xd8d2c7, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;

@@ -46,27 +46,25 @@ function withShadows(g: THREE.Object3D): THREE.Group {
 
 // ---------- 块体 ----------
 
-/** 普通柱：六面/三段材质（顶亮、侧中、底深），hue 走固定调色板
- *  饱和度刻意压过 ACES 的去饱和：地面保持素色，柱体必须靠色相跳出来 */
+/** 普通柱：六面/三段材质——顶面与侧面同一材质（颜色就是柱子本色，明暗交给光照），
+ *  只有底面压深；hue 走固定调色板，饱和度压过 ACES 与素色地面拉开 */
 export function makeBlockMesh(t: Tile): THREE.Object3D {
   if (t.kind === 'gift') return withShadows(makeGift());
   if (t.kind === 'cake') return withShadows(makeCake());
   if (t.kind === 'vinyl') return withShadows(makeVinyl());
   const h = pickHue(t.hue);
   if (t.shape === 'cyl') {
-    return withShadows(new THREE.Mesh(cylGeo, [
-      stdMat(h, 0.46, 0.6), // 侧面
-      stdMat(h, 0.42, 0.73), // 顶面（同色相提亮，与地面拉开）
-      stdMat(h, 0.48, 0.48), // 底面
-    ]));
+    const side = stdMat(h, 0.46, 0.6);
+    return withShadows(new THREE.Mesh(cylGeo, [side, side, stdMat(h, 0.5, 0.44)]));
   }
+  const side = stdMat(h, 0.46, 0.58);
   return withShadows(new THREE.Mesh(roundedBoxGeo, [
-    stdMat(h, 0.46, 0.58),
-    stdMat(h, 0.46, 0.58),
-    stdMat(h, 0.42, 0.72), // +y 顶面
-    stdMat(h, 0.48, 0.46), // -y 底面
-    stdMat(h, 0.46, 0.58),
-    stdMat(h, 0.46, 0.58),
+    side,
+    side,
+    side, // +y 顶面：柱子本色，不另打"提亮层"
+    stdMat(h, 0.5, 0.44), // -y 底面
+    side,
+    side,
   ]));
 }
 
@@ -77,7 +75,7 @@ function makeGift(): THREE.Group {
   const g = new THREE.Group();
   const side = stdMat(0.985, 0.52, 0.7);
   const body = new THREE.Mesh(roundedBoxGeo, [
-    side, side, stdMat(0.985, 0.48, 0.8), side, side, side,
+    side, side, side, stdMat(0.985, 0.52, 0.5), side, side,
   ]);
   const rib = stdMat(0.1, 0.3, 0.94, 0.6);
   const ribA = new THREE.Mesh(boxGeo, rib);
@@ -149,7 +147,7 @@ const rockMat = stdMat(0.1, 0.08, 0.68);
 const petalPink = stdMat(0.93, 0.6, 0.72);
 const petalYellow = stdMat(0.12, 0.75, 0.64);
 const moundMats = [stdMat(0.36, 0.35, 0.68), stdMat(0.44, 0.32, 0.72)];
-const patchMat = new THREE.MeshLambertMaterial({ color: 0xdad2c1 });
+const patchMat = new THREE.MeshLambertMaterial({ color: 0xcdc5b4 });
 
 /** mulberry32：以块坐标为种子，同一块每次生成的装饰完全一致 */
 function tileRng(cx: number, cz: number): () => number {
