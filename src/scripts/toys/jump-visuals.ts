@@ -20,6 +20,17 @@ function stdMat(h: number, s: number, l: number, roughness = 0.85): THREE.MeshSt
   return new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(h, s, l), roughness });
 }
 
+/** 柱子本色（头顶飘分取色用）：普通柱走调色板，彩蛋柱取造型主色，与柱体同色系 */
+export function tileColor(t: Tile): number {
+  switch (t.kind) {
+    case 'gift': return new THREE.Color().setHSL(0.985, 0.52, 0.7).getHex(); // 礼盒粉
+    case 'cake': return new THREE.Color().setHSL(0.08, 0.45, 0.9).getHex(); // 蛋糕橙
+    case 'honey': return new THREE.Color().setHSL(0.11, 0.72, 0.52).getHex(); // 蜜罐琥珀
+    case 'vinyl': return new THREE.Color().setHSL(0.11, 0.72, 0.62).getHex(); // 唱片彩标紫
+    default: return new THREE.Color().setHSL(pickHue(t.hue), 0.46, 0.6).getHex();
+  }
+}
+
 // ---------- 共享几何 ----------
 const roundedBoxGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.18);
 roundedBoxGeo.translate(0, 0.5, 0); // 原点挪到底面：压缩时向地面沉
@@ -51,6 +62,7 @@ export function withShadows(g: THREE.Object3D): THREE.Group {
 export function makeBlockMesh(t: Tile): THREE.Object3D {
   if (t.kind === 'gift') return withShadows(makeGift());
   if (t.kind === 'cake') return withShadows(makeCake());
+  if (t.kind === 'honey') return withShadows(makeHoney());
   if (t.kind === 'vinyl') return withShadows(makeVinyl());
   const h = pickHue(t.hue);
   if (t.shape === 'cyl') {
@@ -114,6 +126,30 @@ function makeCake(): THREE.Group {
   cherry.scale.setScalar(0.13);
   cherry.position.y = 1.13;
   g.add(body, frost, stem, cherry);
+  return g;
+}
+
+/** 🍯 蜂蜜罐柱：琥珀罐体 + 金盖 + 沿口溢出的蜜滴 + 顶上蜜珠（蜜珠就是中心点提示） */
+function makeHoney(): THREE.Group {
+  const g = new THREE.Group();
+  const glass = stdMat(0.11, 0.72, 0.52, 0.35); // 琥珀蜂蜜色，低粗糙度像糖浆
+  const body = new THREE.Mesh(cylGeo, glass);
+  // 金属盖
+  const lid = new THREE.Mesh(cylGeo, stdMat(0.12, 0.55, 0.58, 0.3));
+  lid.scale.set(1.02, 0.12, 1.02);
+  lid.position.y = 1.0;
+  // 沿口溢出的蜜滴：三颗垂挂的小圆球
+  for (const i of [-1, 0, 1]) {
+    const drip = new THREE.Mesh(sphereGeo, stdMat(0.11, 0.85, 0.5, 0.3));
+    drip.scale.set(0.1, 0.16 + Math.abs(i) * 0.04, 0.1);
+    drip.position.set(i * 0.26, 0.92 - Math.abs(i) * 0.03, 0.48);
+    g.add(drip);
+  }
+  // 顶上蜜珠（中心点提示）
+  const bead = new THREE.Mesh(sphereGeo, stdMat(0.1, 0.9, 0.56, 0.25));
+  bead.scale.setScalar(0.14);
+  bead.position.y = 1.12;
+  g.add(body, lid, bead);
   return g;
 }
 

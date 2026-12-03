@@ -5,7 +5,7 @@
   import { webStore } from '../../games/jump/storage';
   import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
   import type { GameState, Tile } from '../../games/jump/types';
-  import { makeBlockMesh, makeDecor } from '../../scripts/toys/jump-visuals';
+  import { makeBlockMesh, makeDecor, tileColor } from '../../scripts/toys/jump-visuals';
   import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
   import { createFx } from '../../scripts/toys/jump-fx';
   import { createFloaters } from '../../scripts/toys/jump-floaters';
@@ -340,7 +340,10 @@
   function syncHud() {
     elScore.textContent = String(s.score); // 大分数数字（左上角果冻块内的 <b id=jp-score>）
     elCombo.textContent = s.combo > 0 ? `×${2 ** Math.min(s.combo, C.centerCap)}` : '0';
-    // 加分瞬间大分数 Q 弹一下（果冻感）
+  }
+
+  /** 加分瞬间的 Q 弹动画。与 syncHud 分离：死亡/重开只刷数字不弹，避免「加 0 分」的错觉 */
+  function scoreBump() {
     elBigScore.classList.remove('bump');
     void elBigScore.offsetWidth; // 强制 reflow 让动画可重复触发
     elBigScore.classList.add('bump');
@@ -348,6 +351,8 @@
 
   function toast(text: string) {
     elToast.textContent = text;
+    elToast.classList.remove('on');
+    void elToast.offsetWidth; // 强制 reflow：连续 toast 时 Q 弹动画也能重播
     elToast.classList.add('on');
     toastTimer = 0.9;
   }
@@ -534,10 +539,9 @@
           computeFraming(); // 镜头一格一格走：落地才更新构图目标
           if (ev.type === 'center') {
             vibrate(s.combo >= 3 ? [14, 40, 14, 40, 20] : [12, 40, 20]); // 连击越高震得越欢
-            // 彩蛋柱：连击之外追加加分，换一套更欢的三连音
+            // 彩蛋柱：连击之外追加加分，换一套更欢的三连音（加分只加分，不带表情）
             if (ev.kind !== 'normal') {
-              const EMOJI: Record<string, string> = { gift: '🎁', cake: '🍰', honey: '🍯', vinyl: '🎵' };
-              toast(`${EMOJI[ev.kind] ?? '✨'} 彩蛋柱 +${ev.bonusGain}`);
+              toast(`彩蛋柱 +${ev.bonusGain}`);
               beep('square', 660, 660, 0.1, 0.1);
               beep('square', 880, 880, 0.12, 0.1, 0.07);
               beep('square', 1174, 1174, 0.16, 0.1, 0.14);
@@ -552,11 +556,12 @@
             vibrate(16); // 普通落地：一次扎实的墩感
           }
           syncHud();
+          scoreBump(); // 真正落地计分才 Q 弹大分数
         }
-        // center / bonus 事件都在主角头顶飘出加分（颜色 = 皮肤主色，连击分与彩蛋分分开飘）
+        // center / bonus 事件都在主角头顶飘出加分（颜色 = 柱子本色加深一档，连击分与彩蛋分分开飘）
         if (ev.type === 'center' || ev.type === 'bonus') {
           const gain = ev.type === 'bonus' ? ev.bonusGain : ev.comboGain;
-          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain, ev.kind, skinColor(progress.skin));
+          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain, tileColor(s.tiles[s.idx]!));
           if (ev.type === 'bonus') fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
         }
         if (ev === 'fall') {

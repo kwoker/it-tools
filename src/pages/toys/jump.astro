@@ -27,8 +27,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
 
     <div class="jp-view">
       <canvas id="jp-canvas" aria-label="跳格子游戏画面"></canvas>
-      <!-- 左上角大分数：果冻质感清新粉渐变（分数单拿出来放大） -->
-      <div id="jp-big-score" aria-live="polite"><b id="jp-score">0</b><span>分</span></div>
+      <!-- 左上角大分数：果冻质感清新粉渐变（圆形，只展示数字） -->
+      <div id="jp-big-score" aria-live="polite"><b id="jp-score">0</b></div>
       <!-- 蓄力条：只做精确参考，主反馈是块与角色的压缩 -->
       <div id="jp-power" class="jp-power"><i id="jp-power-i"></i></div>
       <div id="jp-hint" class="jp-hint">👇 按住蓄力，松手起跳</div>
@@ -227,33 +227,33 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   .jp-view { position: relative; flex: 1; min-height: 0; z-index: 1; }
   #jp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
 
-  /* 左上角大分数：果冻质感清新粉渐变——半透粉底 + 内高光 + 软阴影，bump 动画在加分瞬间 Q 弹一下 */
+  /* 左上角大分数：果冻质感清新粉渐变圆形——半透粉底 + 内高光 + 软阴影，bump 动画在加分瞬间 Q 弹一下 */
   #jp-big-score {
     position: absolute;
     left: 16px;
     top: 14px;
     display: flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 10px 22px;
-    border-radius: 999px;
+    align-items: center;
+    justify-content: center;
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
     background: linear-gradient(145deg, #ffd3e8 0%, #ff9ec7 55%, #f472b6 100%);
     box-shadow:
-      inset 0 3px 6px rgba(255, 255, 255, 0.75),
-      inset 0 -4px 8px rgba(244, 114, 182, 0.35),
+      inset 0 4px 7px rgba(255, 255, 255, 0.75),
+      inset 0 -5px 9px rgba(244, 114, 182, 0.35),
       0 6px 18px rgba(244, 114, 182, 0.4);
     pointer-events: none;
     z-index: 2;
   }
   #jp-big-score b {
-    font-size: 40px;
+    font-size: 34px;
     line-height: 1;
     font-weight: 900;
     color: #fff;
     font-variant-numeric: tabular-nums;
     text-shadow: 0 2px 4px rgba(214, 51, 132, 0.35);
   }
-  #jp-big-score span { font-size: 14px; font-weight: 700; color: rgba(255, 255, 255, 0.9); }
   #jp-big-score.bump b { animation: jp-jelly 0.4s cubic-bezier(0.22, 1.6, 0.36, 1); }
   @keyframes jp-jelly {
     0% { transform: scale(1); }
@@ -304,22 +304,34 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   @keyframes jp-float { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -8px); } }
   .jp-hint.off { display: none; }
 
+  /* PERFECT/彩蛋提示条：果冻质感蓝色煎饼——蓝渐变 + 内高光 + 软阴影，出现时 Q 弹 */
   .jp-toast {
     position: absolute;
     left: 50%;
     top: 15%;
-    transform: translate(-50%, 0);
-    padding: 6px 16px;
+    transform: translate(-50%, 0) scale(0.6);
+    padding: 12px 26px;
     border-radius: 999px;
-    background: rgba(3, 105, 161, 0.85);
+    background: linear-gradient(145deg, #bae6fd 0%, #60a5fa 55%, #3b82f6 100%);
+    box-shadow:
+      inset 0 3px 6px rgba(255, 255, 255, 0.7),
+      inset 0 -4px 8px rgba(59, 130, 246, 0.4),
+      0 6px 18px rgba(59, 130, 246, 0.4);
     color: #fff;
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.15s;
+    transition: opacity 0.12s;
   }
-  .jp-toast.on { opacity: 1; }
+  .jp-toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); animation: jp-toast-jelly 0.45s cubic-bezier(0.22, 1.6, 0.36, 1); }
+  @keyframes jp-toast-jelly {
+    0% { transform: translate(-50%, 0) scale(0.6); }
+    40% { transform: translate(-50%, 0) scale(1.18); }
+    70% { transform: translate(-50%, 0) scale(0.94); }
+    100% { transform: translate(-50%, 0) scale(1); }
+  }
 
   /* 结算横幅：贴顶半透明，不遮场景——用户能一直看到小黑人摔在哪 */
   .jp-over {

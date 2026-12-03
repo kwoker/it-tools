@@ -1,20 +1,17 @@
 // 跳格子 · 主角头顶飘分模块：中心落地 / 彩蛋柱加分在人物头顶升起淡出
-// 用 Canvas 画文字 → Sprite（始终面向相机）；对象池复用零 GC 抖动
-// 颜色约定：飘字颜色 = 小人皮肤主色（提亮一档保证在浅色天空下可读），无底框，
-// 由 jump.astro 渲染层调用：落地时 spawn 记录出生点（主角头顶世界坐标），
+// 用 Canvas 画文字 → Sprite（始终面向相机）；对象池复用，纹理按「文本+颜色」缓存
+// （落地瞬间不再逐次创建纹理上传 GPU——这是之前跳中中心时画面卡一下的元凶）
+// 颜色约定：飘字颜色 = 柱子本色加深一档（同色相但更明显），无底框无投影，
+// 由 jump.astro 渲染层调用：落地时 spawn 记录出生点（主角头顶上方世界坐标），
 // 之后每帧 update 让飘字原地上升淡出（不跟随主角，跳一跳同款定格在落点上空）
 
 import * as THREE from 'three';
-import type { TileKind } from '../../games/jump/types';
 
-/** 彩蛋柱飘字带 emoji（颜色仍跟皮肤主色），普通分纯数字 */
-const KIND_EMOJI: Record<TileKind, string> = {
-  normal: '',
-  gift: '🎁',
-  cake: '🍰',
-  honey: '🍯',
-  vinyl: '🎵',
-};
+const POOL = 12;
+const DURATION = 1.1; // 单个飘字从升起到消失的秒数
+const RISE = 3.2; // 总上升高度（世界单位）
+/** 出生高度（柱顶上方）：小人世界身高最高约 3.6（建模 2.4×缩放 1.5），加 sprite 半高 0.8 取 4.4 才不擦头 */
+const SPAWN_UP = 4.4;
 
 interface Floater {
   sprite: THREE.Sprite;
@@ -23,54 +20,52 @@ interface Floater {
   rise: number; // 总上升高度
 }
 
-/** 画一张加分文字纹理：无底框，皮肤主色加粗文字 + 同色系细描边保证可读（2x 画布保清晰） */
+/** 纹理缓存：飘分文本集合有限（+1/+2/+4…×12 调色板色），命中直接复用零上传 */
+const texCache = new Map<string, THREE.CanvasTexture>();
+
+/** 画一张加分文字纹理：无底框无投影，加粗大数字（2x 画布保清晰） */
 function makeTexture(text: string, color: string): THREE.CanvasTexture {
   const scale = 2;
-  const font = `900 ${56 * scale}px ui-rounded, "PingFang SC", system-ui, sans-serif`;
+  const font = `900 ${60 * scale}px ui-rounded, "PingFang SC", system-ui, sans-serif`;
   const cv = document.createElement('canvas');
   const probe = cv.getContext('2d')!;
   probe.font = font;
-  probe.lineWidth = 7 * scale;
-  probe.strokeStyle = color;
-  probe.strokeText(text, 0, 0); // 只为测含描边的宽度
   const tw = Math.max(probe.measureText(text).width, 10);
-  cv.width = Math.ceil(tw + 20 * scale);
-  cv.height = 100 * scale;
+  cv.width = Math.ceil(tw + 16 * scale);
+  cv.height = 104 * scale;
   const ctx = cv.getContext('2d')!;
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  // 淡淡的同色投影托底（不是底框，只是让文字在任何背景上都不糊）
-  ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
-  ctx.shadowBlur = 6 * scale;
-  ctx.shadowOffsetY = 2 * scale;
-  ctx.lineWidth = 8 * scale;
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.35;
-  ctx.strokeText(text, cv.width / 2, cv.height / 2 + 2 * scale); // 同色细描边增厚度
-  ctx.globalAlpha = 1;
   ctx.fillStyle = color;
-  ctx.fillText(text, cv.width / 2, cv.height / 2 + 2 * scale);
+  ctx.fillText(text, cv.width / 2, cv.height / 2);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
 }
 
+function getTexture(text: string, color: string): THREE.CanvasTexture {
+  const key = `${text}|${color}`;
+  let tex = texCache.get(key);
+  if (!tex) {
+    tex = makeTexture(text, color);
+    texCache.set(key, tex);
+  }
+  return tex;
+}
+
 export interface Floaters {
-  /** 在 (x, y, z)（主角头顶）升起一个加分飘字；color 为皮肤主色（number 色值） */
-  spawn(x: number, y: number, z: number, gain: number, kind: TileKind, color: number): void;
+  /** 在 (x, y, z)（主角头顶上方）升起一个加分飘字；color 为柱子本色（number 色值），自动加深一档 */
+  spawn(x: number, y: number, z: number, gain: number, color: number): void;
   /** 每帧推进（秒） */
   update(dt: number): void;
 }
 
 export function createFloaters(scene: THREE.Scene): Floaters {
-  const POOL = 12;
-  const DURATION = 1.1; // 单个飘字从升起到消失的秒数
-  const RISE = 3.2; // 总上升高度（世界单位）
   const floaters: Floater[] = [];
   for (let i = 0; i < POOL; i++) {
-    // 初始给一张 1x1 空纹理占位，spawn 时替换；不 transparent 会显示黑底方块
+    // 初始给一张 1x1 空纹理占位，spawn 时指向缓存纹理；不 transparent 会显示黑底方块
     const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(document.createElement('canvas')), transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(mat);
     sprite.visible = false;
@@ -80,18 +75,17 @@ export function createFloaters(scene: THREE.Scene): Floaters {
   }
   let idx = 0;
 
-  function spawn(x: number, y: number, z: number, gain: number, kind: TileKind, color: number) {
+  function spawn(x: number, y: number, z: number, gain: number, color: number) {
     const f = floaters[idx++ % floaters.length]!;
-    const text = `${KIND_EMOJI[kind]}+${gain}`;
-    // 皮肤主色提亮一档（L 拉到 ≥0.55）：深色皮肤（小黑炭）的飘字也看得清
+    const text = `+${gain}`;
+    // 柱子本色加深一档（S 提到 0.75 / L 压到 0.42）：同色相但比柱子明显，浅色天空下也清晰
     const c = new THREE.Color(color);
     const hsl = { h: 0, s: 0, l: 0 };
     c.getHSL(hsl);
-    c.setHSL(hsl.h, Math.max(hsl.s, 0.55), Math.max(hsl.l, 0.55));
-    f.mat.map?.dispose(); // 释放上一张纹理
-    f.mat.map = makeTexture(text, `#${c.getHexString()}`);
+    c.setHSL(hsl.h, 0.75, 0.42);
+    f.mat.map = getTexture(text, `#${c.getHexString()}`);
     f.mat.opacity = 1;
-    f.sprite.position.set(x, y + 1.2, z);
+    f.sprite.position.set(x, y + SPAWN_UP, z);
     f.sprite.scale.set(3.2, 1.6, 1);
     f.life = 0;
     f.rise = RISE;
