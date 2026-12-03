@@ -47,8 +47,10 @@ export function consumeEvents(fx: VisualFx, events: GameEvent[]): void {
     else if (ev.type === 'bossHit') fx.blasts.push({ x: ev.x, y: ev.y, radius: 180, life: 0.7, maxLife: 0.7, color: '#ff4d6d' });
     else if (ev.type === 'ultWarn') fx.warns.push({ x: ev.x, y: ev.y, radius: ev.radius, life: ev.delay, maxLife: ev.delay, kind: ev.kind });
     else if (ev.type === 'ultFire') fx.blasts.push({ x: ev.x, y: ev.y, radius: ev.radius, life: 0.6, maxLife: 0.6, color: ev.kind === 'sweep' ? '#ff7ee2' : '#ff4d6d' });
-    else if (ev.type === 'levelup' || ev.type === 'evolve') {
-      fx.bursts.push({ x: 0, y: 0, life: 0.9, color: ev.type === 'evolve' ? '#ffe066' : '#7ee2ff' });
+    else if (ev.type === 'evolve') {
+      // 全屏爆发只留给满构筑进化（一局一次的仪式感）；levelup 不再触发——
+      // 捡经验球会连环升级，每次都盖一层 55% 全屏白光等于连环闪屏（用户实测反馈）
+      fx.bursts.push({ x: 0, y: 0, life: 0.9, color: '#ffe066' });
     }
   }
 }
@@ -136,7 +138,8 @@ export function render(
   const orbGlow = soul ? 'rgba(185,140,255,' : 'rgba(126,226,168,';
   for (const o of s.orbs) {
     if (!inView(o.x, o.y, 20)) continue;
-    const r = 4.5 + Math.sqrt(o.value) * 2.2 + Math.sin(time * 8 + o.x) * 0.7;
+    // 体积明显小于最小的怪（虫群半径 7）：满地经验球不该和怪物分不清
+    const r = 3 + Math.sqrt(o.value) * 1.4 + Math.sin(time * 8 + o.x) * 0.5;
     if (o.pulling) {
       ctx.strokeStyle = `${orbGlow}0.65)`;
       ctx.lineWidth = 3;
@@ -145,14 +148,20 @@ export function render(
       ctx.lineTo(o.x + (p.x - o.x) * 0.35, o.y + (p.y - o.y) * 0.35);
       ctx.stroke();
     }
-    // 发光层（低透明大圆）+ 本体
-    ctx.fillStyle = `${orbGlow}${o.pulling || o.value >= 5 ? 0.28 : 0.16})`;
-    ctx.beginPath(); ctx.arc(o.x, o.y, r * 1.9, 0, TAU); ctx.fill();
-    ctx.fillStyle = o.age < 0.25 || o.pulling ? '#ffffff' : o.value >= 5 ? '#e9dcff' : orbBase;
+    // 发光层（低透明小圆）+ 本体；不画纯白——落地/吸附中的白斑会和怪海混成一片
+    ctx.fillStyle = `${orbGlow}${o.pulling || o.value >= 5 ? 0.2 : 0.1})`;
+    ctx.beginPath(); ctx.arc(o.x, o.y, r * 1.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = o.value >= 5 ? '#e9dcff' : orbBase;
     ctx.beginPath();
     ctx.moveTo(o.x, o.y - r); ctx.lineTo(o.x + r * 0.7, o.y);
     ctx.lineTo(o.x, o.y + r); ctx.lineTo(o.x - r * 0.7, o.y);
     ctx.closePath(); ctx.fill();
+    // 吸附中的球：亮描边提示「这颗正在飞向你」，不靠变白
+    if (o.pulling) {
+      ctx.strokeStyle = orbBase;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 
   // 龙卷风 / 毒沼：旋转多层弧线（数量少，保留 shadowBlur）

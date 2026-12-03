@@ -34,9 +34,10 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
           <span id="sv-hp-text">100/100</span>
         </div>
         <div class="sv-xp-wrap">
-          <span>LV <b id="sv-lv">1</b>/100</span>
+          <span><b id="sv-lv-label">LV</b> <b id="sv-lv">1</b>/100</span>
           <div class="sv-xp-track"><div class="sv-xp-fill" id="sv-xp-fill"></div></div>
         </div>
+        <span class="sv-pending" id="sv-soul" hidden>💎 魂晶 <b id="sv-soul-n">0</b>/60</span>
         <span class="sv-pending" id="sv-pending" hidden>强化待选 ×<b id="sv-pending-n">0</b></span>
       </div>
 
@@ -44,7 +45,7 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
       <div class="sv-skills" id="sv-skills"></div>
 
       <div class="sv-bossbar" id="sv-bossbar" hidden>
-        <span class="sv-boss-name">👹 BOSS</span>
+        <span class="sv-boss-name" id="sv-boss-name">👹 BOSS</span>
         <div class="sv-boss-track"><div class="sv-boss-fill" id="sv-boss-fill"></div></div>
       </div>
       <div class="sv-banner" id="sv-banner" hidden></div>
@@ -517,6 +518,13 @@ const description = '小人进图，怪从四面八方来，技能自动打怪�
     const xpPct = p.level >= MAX_LEVEL ? 100 : Math.min(100, p.xp / p.xpNext * 100);
     ($('sv-xp-fill') as HTMLElement).style.width = `${xpPct}%`;
     $('sv-lv').textContent = String(p.level);
+    // 进化后经验球变魂晶不再升级（5.6 设计）：HUD 标注 MAX 与魂晶进度，避免玩家误以为升级卡住
+    const lvLabel = $('sv-lv-label');
+    const soulTip = $('sv-soul');
+    lvLabel.textContent = state.evolved ? 'MAX' : 'LV';
+    lvLabel.style.color = state.evolved ? '#d6c4ff' : '';
+    soulTip.hidden = !state.evolved;
+    $('sv-soul-n').textContent = String(state.soulCount);
     // 强化待选：升级了但弹卡还在节流排队，提示玩家马上要弹卡
     const pending = $('sv-pending');
     pending.hidden = !(state.pendingLevels > 0 && state.upgrades.length === 0);
