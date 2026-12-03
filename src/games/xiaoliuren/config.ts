@@ -12,6 +12,8 @@ export interface PalaceDef {
   direction: string;
   /** 基础释义 */
   meaning: string;
+  /** 大白话解释（与宫义严格对应，供页面直接展示） */
+  plain: string;
   /** 应期（通行口径） */
   timing: string;
 }
@@ -23,6 +25,7 @@ export const PALACES: PalaceDef[] = [
     element: '木',
     direction: '东方',
     meaning: '大安主静，诸事平安顺遂，贵人暗中相助。宜守不宜进，静待自然水到渠成。',
+    plain: '一句话：稳。这事儿不用慌，按部就班来就能成，越急越容易坏事。',
     timing: '应期较缓，多应在一旬之外、寅卯月日',
   },
   {
@@ -31,6 +34,7 @@ export const PALACES: PalaceDef[] = [
     element: '水',
     direction: '北方',
     meaning: '留连主纠缠，事有拖延反复，暗昧不明、牵扯不清。有暗财勿贪，暗情勿动。',
+    plain: '一句话：拖。事情会来回扯、办不利索，得有耐心耗着，还要防人拖你后腿。',
     timing: '应期拖长，多应在辰巳月日，主事不速办',
   },
   {
@@ -39,6 +43,7 @@ export const PALACES: PalaceDef[] = [
     element: '火',
     direction: '南方',
     meaning: '速喜主喜，好事将至、消息速来。谋事有成但需抓住时机，机会来得快去得也快。',
+    plain: '一句话：快。好消息马上到，抓紧机会赶紧办，拖久了这口气就散了。',
     timing: '应期最快，多应在三日之内、午日月日',
   },
   {
@@ -47,6 +52,7 @@ export const PALACES: PalaceDef[] = [
     element: '金',
     direction: '西方',
     meaning: '赤口主口舌，是非争执、官非诉讼、破财伤身。防小人是非，谋事多有阻隔。',
+    plain: '一句话：吵。容易跟人起争执、闹矛盾甚至破财，能低调就低调，少争执少签字。',
     timing: '应期较急，多应在三日内，防午未月日口舌之扰',
   },
   {
@@ -55,6 +61,7 @@ export const PALACES: PalaceDef[] = [
     element: '水',
     direction: '北方',
     meaning: '小吉主和，谋事小成、和气生财。虽非大喜，出行有利、人缘和睦，稳中有得。',
+    plain: '一句话：顺。事情能成但只是小成，踏踏实实做就有回报，别指望一步登天。',
     timing: '应期适中，多应在一月之内、亥子月日',
   },
   {
@@ -63,6 +70,7 @@ export const PALACES: PalaceDef[] = [
     element: '土',
     direction: '中央',
     meaning: '空亡主落空，谋事无果、消息杳然、白忙一场。所求之事十有八九难成，宜另图之。',
+    plain: '一句话：空。大概率白忙一场，问什么都悬，建议换个思路或者干脆缓一缓。',
     timing: '应期无定，多应在戌亥月日，事败于无形',
   },
 ];

@@ -45,6 +45,8 @@ export interface DivineResult {
   palaces: [PalaceReading, PalaceReading, PalaceReading];
   /** 综合断语列表（2~4 条） */
   summary: string[];
+  /** 大白话总结：由三宫组合推导的口语版解读（与三宫吉凶严格对应） */
+  plain: string;
   /** 总评一句话 */
   verdict: string;
 }

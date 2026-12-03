@@ -2,9 +2,9 @@
 
 import type { Ending, Origin, Stage } from './types';
 
-/** 阶段年龄边界（前闭后开） */
+/** 阶段年龄边界（前闭后开，1 岁起算） */
 export const STAGES: { stage: Stage; minAge: number; maxAge: number }[] = [
-  { stage: 'child', minAge: 0, maxAge: 7 },
+  { stage: 'child', minAge: 1, maxAge: 7 },
   { stage: 'school', minAge: 7, maxAge: 19 },
   { stage: 'young', minAge: 19, maxAge: 31 },
   { stage: 'mid', minAge: 31, maxAge: 56 },

@@ -14,6 +14,7 @@ async function bundle(entry, name, platform = 'neutral') {
 const Y = await bundle('src/games/iching/yarrow.ts', 'yarrow.mjs');
 const H = await bundle('src/games/iching/hexagrams.ts', 'hexagrams.mjs');
 const J = await bundle('src/games/iching/judge.ts', 'judge.mjs');
+const P = await bundle('src/games/iching/plain.ts', 'plain.mjs');
 
 let failed = 0;
 function assert(cond, msg) {
@@ -62,8 +63,7 @@ const coinTheory = { 6: 1 / 8, 7: 3 / 8, 8: 3 / 8, 9: 1 / 8 };
 for (const v of [6, 7, 8, 9]) close(coin[v] / N, coinTheory[v], 0.03, `金钱课爻值 ${v} 概率偏离`);
 
 // 变爻占断规则：手工构造各变爻数场景
-console.log('▶ 朱熹七条占断规则');
-function makeCast(values) {
+console.log('▶ 朱熹七条占断规则');function makeCast(values) {
   const lines = values.map((v) => ({ value: v, yao: v === 7 || v === 9 ? 'yang' : 'yin', changing: v === 6 || v === 9 }));
   const benGua = H.hexagramByBits(lines.map((l) => l.yao === 'yang'));
   const zhiBits = lines.map((l) => (l.changing ? l.yao !== 'yang' : l.yao === 'yang'));
@@ -127,6 +127,72 @@ for (let t = 0; t < 300; t++) {
   break;
 }
 
-rmSync(dir, { recursive: true, force: true });
+// 罗盘起卦（梅花报数）：先天八卦数取模 + 动爻取模，手工推演核对
+console.log('▶ 罗盘起卦');
+// 数 1/1/1 → 上乾下乾，动初爻 → 乾之姤
+let cc = Y.compassCast(1, 1, 1);
+assert(cc.benGua.name === '乾' && cc.zhiGua.name === '姤', '罗盘 1/1/1 应为乾之姤');
+assert(cc.changingIdx.length === 1 && cc.changingIdx[0] === 0, '罗盘 1/1/1 动爻应为初爻');
+assert(cc.mode === 'compass' && cc.spins[0] === 1 && cc.spins[2] === 1, '罗盘结果应带 spins');
+// 数 8/8/8 → 上坤下坤（先天 8=坤），动爻 8 mod 6 = 2 → 第二爻（bit1 阴变阳，下卦坎）→ 坤之师
+cc = Y.compassCast(8, 8, 8);
+assert(cc.benGua.name === '坤' && cc.zhiGua.name === '师', '罗盘 8/8/8 应为坤之师');
+assert(cc.changingIdx[0] === 1, '罗盘 8/8/8 动爻应为第二爻');
+// 数 3/7/6 → 上离(3)下艮(7) = 火山旅，动爻 6 → 上爻；离上爻（阳）变阴 → 上卦艮 → 艮上艮下 = 艮为山
+cc = Y.compassCast(3, 7, 6);
+assert(cc.benGua.name === '旅', '罗盘 3/7/6 本卦应为旅（离上艮下）');
+assert(cc.zhiGua.name === '艮', '罗盘 3/7/6 上爻动应之艮');
+// 超界等价：13 mod 8 = 5、27 mod 6 = 3
+cc = Y.compassCast(9, 13, 27);
+assert(cc.benGua.name === Y.compassCast(1, 5, 3).benGua.name, '罗盘数取模应等价');
+// 超大数取模正确性：乾1 + 8k
+cc = Y.compassCast(81, 64 + 2, 13);
+assert(cc.benGua.upper === '乾' && cc.benGua.lower === '兑', '罗盘 81/66 应为上乾下兑');
+assert(cc.changingIdx[0] === 0, '罗盘动爻数 13 应落初爻（13 mod 6 = 1）');
+// 非法输入必须抛错
+for (const bad of [[0, 1, 1], [1, 0, 1], [1, 1, 0], [-1, 1, 1], [1.5, 1, 1]]) {
+  let threw = false;
+  try { Y.compassCast(...bad); } catch { threw = true; }
+  assert(threw, `罗盘非法输入 ${JSON.stringify(bad)} 未抛错`);
+}
+
+// 白话数据：64 卦 × (卦辞 + 六爻) 完整，占断各规则白话与主占文本严格对应
+console.log('▶ 大白话数据');
+for (let no = 1; no <= 64; no++) {
+  const p = P.plainByNo(no);
+  assert(p.judgementPlain.length >= 8, `卦 ${no} 卦辞白话过短`);
+  assert(p.linesPlain.length === 6 && p.linesPlain.every((s) => s.length >= 4), `卦 ${no} 爻辞白话不全`);
+}
+// 各占断规则白话非空且与出处卦序一致
+function assertPlain(j, guaNo, lineIdx, msg) {
+  const p = P.plainByNo(guaNo);
+  const expect = lineIdx === -1 ? p.judgementPlain : p.linesPlain[lineIdx];
+  assert(j.mainPlain === expect, `${msg}：mainPlain 应逐句对应出处`);
+}
+assertPlain(J.judge(makeCast([7, 7, 8, 8, 7, 7])), c0.benGua.no, -1, '0 变白话');
+c = makeCast([7, 7, 7, 7, 9, 8]);
+assertPlain(J.judge(c), c.benGua.no, 4, '1 变白话');
+c = makeCast([7, 7, 7, 9, 6, 7]);
+const j2 = J.judge(c);
+assert(j2.mainPlain === P.plainByNo(c.benGua.no).linesPlain[4] && j2.auxPlain === P.plainByNo(c.benGua.no).linesPlain[3], '2 变主辅白话应各对应其爻');
+c = makeCast([9, 6, 7, 9, 7, 8]);
+const j3 = J.judge(c);
+assert(j3.mainPlain === P.plainByNo(c.benGua.no).judgementPlain && j3.auxPlain === P.plainByNo(c.zhiGua.no).judgementPlain, '3 变白话应两卦卦辞各对应');
+c = makeCast([9, 9, 7, 9, 9, 7]);
+const j4 = J.judge(c);
+assert(j4.mainPlain === P.plainByNo(c.zhiGua.no).linesPlain[2] && j4.auxPlain === P.plainByNo(c.zhiGua.no).linesPlain[5], '4 变白话应之卦不变爻对应');
+c = makeCast([9, 8, 9, 9, 9, 6]);
+assertPlain(J.judge(c), c.zhiGua.no, 1, '5 变白话');
+c = makeCast([9, 9, 9, 9, 9, 9]);
+assert(J.judge(c).mainPlain.length >= 10, '乾用九白话缺失');
+c = makeCast([6, 6, 6, 6, 6, 6]);
+assert(J.judge(c).mainPlain.length >= 10, '坤用六白话缺失');
+c = makeCast([9, 6, 9, 6, 9, 6]);
+assertPlain(J.judge(c), c.zhiGua.no, -1, '非乾坤六变白话');
+// 罗盘卦的白话与占断联通
+const jc2 = J.judge(Y.compassCast(1, 1, 1));
+assert(jc2.mainPlain.length >= 6 && jc2.mainLabel.includes('初九'), '罗盘 1/1/1 占断白话应取乾初九');
+
+
 if (failed) { console.error(`\n✗ ${failed} 项失败`); process.exit(1); }
 console.log('\n✓ 全部通过');

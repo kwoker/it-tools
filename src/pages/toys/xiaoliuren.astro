@@ -75,6 +75,7 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
 
   <div class="result" id="result" hidden>
     <div class="verdict" id="verdict"></div>
+    <div class="plain-box" id="plain-box"></div>
     <div class="palace-grid">
       <div class="palace-card" id="palace-0">
         <div class="palace-role">月宫 · 起因</div>
@@ -143,6 +144,11 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
     border-left: 4px solid var(--accent, #888); background: var(--card, rgba(127,127,127,.08));
     border-radius: 0 12px 12px 0;
   }
+  .plain-box {
+    margin-top: 10px; padding: 12px 18px; font-size: 14.5px; line-height: 1.8;
+    border: 1px dashed var(--accent, #999); border-radius: 12px;
+  }
+  .plain-box::before { content: '💬 大白话'; display: block; font-size: 12px; font-weight: 700; opacity: .65; margin-bottom: 4px; letter-spacing: 2px; }
   .palace-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
   .palace-card {
     border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 16px;
@@ -263,6 +269,7 @@ const description = '小六壬线上占卜：农历月日时掐指推演大安�
       }
 
       const result = judge(palaces, topic || undefined);
+      (document.getElementById('plain-box') as HTMLElement).textContent = result.plain;
       if (input.mode === 'lunar' && verdictEl.dataset.lunar) {
         verdictEl.textContent = `${verdictEl.dataset.lunar} · ${result.verdict}`;
       } else if (input.mode === 'numbers') {

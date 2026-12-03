@@ -37,7 +37,7 @@ export interface Hexagram {
 }
 
 /** 起卦模式 */
-export type CastMode = 'yarrow' | 'coins';
+export type CastMode = 'yarrow' | 'coins' | 'compass';
 
 /** 一次起卦结果 */
 export interface CastResult {
@@ -50,6 +50,8 @@ export interface CastResult {
   zhiGua: Hexagram;
   /** 变爻位置（0=初，自下而上） */
   changingIdx: number[];
+  /** 罗盘模式的三次落数（上卦数/下卦数/动爻数），其余模式无 */
+  spins?: [number, number, number];
 }
 
 /** 占断结果（朱熹《易学启蒙》七条规则） */
@@ -62,10 +64,14 @@ export interface Judgment {
   main: string;
   /** 主占文本出处标签，如「乾卦卦辞」「乾卦九五爻辞」 */
   mainLabel: string;
+  /** 主占文本白话（与 main 逐句对应，不瞎编） */
+  mainPlain: string;
   /** 辅占文本（如有） */
   aux?: string;
   /** 辅占出处（如有） */
   auxLabel?: string;
+  /** 辅占白话（如有） */
+  auxPlain?: string;
   /** 白话提示 */
   advice: string;
 }

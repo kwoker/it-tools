@@ -111,6 +111,18 @@ for (const t of topics) {
   assert(r.palaces[0].reading !== r.palaces[1].reading, `分类 ${t} 不同宫断语相同`);
 }
 
+// 大白话：六宫 plain 全覆盖，综合 plain 与三宫吉凶严格对应
+console.log('▶ 大白话');
+assert(logic.PALACES.every((p) => p.plain && p.plain.length > 8), '存在空大白话');
+const luckyAll = logic.judge([0, 2, 4]);
+assert(luckyAll.plain.includes('三宫全吉') && luckyAll.plain.includes('成'), '全吉大白话未对应');
+const badAll = logic.judge([1, 1, 3]);
+assert(badAll.plain.includes('三宫全凶') && (badAll.plain.includes('难成') || badAll.plain.includes('缓')), '全凶大白话未对应');
+const mixedLuckyEnd = logic.judge([1, 0, 2]); // 起头凶、过程吉、结果吉
+assert(mixedLuckyEnd.plain.includes('起头落留连') && mixedLuckyEnd.plain.includes('速喜'), '结果吉混合大白话未对应实际宫位');
+const mixedBadEnd = logic.judge([0, 2, 5]); // 起过程吉、结果空亡
+assert(mixedBadEnd.plain.includes('结果落在空亡是凶'), '结果凶混合大白话未对应实际宫位');
+
 // 完整结果结构
 console.log('▶ 结果结构');
 const full = logic.judge(logic.divineFromNumbers(3, 2, 5), 'wealth');

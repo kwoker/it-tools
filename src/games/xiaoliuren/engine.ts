@@ -4,6 +4,9 @@
 import { PALACES, TOPIC_READINGS } from './config';
 import type { DivineInput, DivineResult, PalaceIndex, PalaceReading, ThreePalaces } from './types';
 
+/** 六宫定义（供页面与测试取用） */
+export { PALACES };
+
 /**
  * 从 start 宫起（含起点）顺数 count 次所得宫位
  * 约定：正月/初一/子时数 1，落在起点宫本身（"正月上大安、初一再上大安"）
@@ -96,6 +99,29 @@ function summarize(p: ThreePalaces, topicReading: boolean): string[] {
   return out.slice(0, 4);
 }
 
+/**
+ * 大白话综合总结：直接由三宫的宫名与吉凶推导，逐句对应实际卦象，不输出模板空话
+ */
+function plainSummary(p: ThreePalaces): string {
+  const [m, d, h] = p;
+  const names = [PALACES[m].name, PALACES[d].name, PALACES[h].name];
+  const lucky = [isLucky(m), isLucky(d), isLucky(h)];
+  if (lucky[0] && lucky[1] && lucky[2]) {
+    return `起头稳（${names[0]}）、过程顺（${names[1]}）、结果吉（${names[2]}）——三宫全吉，这事整体是成的，放心做，按${PALACES[h].name === '速喜' ? '快节奏' : '平常心'}推进就好。`;
+  }
+  if (!lucky[0] && !lucky[1] && !lucky[2]) {
+    return `起头就不顺（${names[0]}），过程也多波折（${names[1]}），最后落${names[2]}——三宫全凶，这事十有八九难成，建议缓一缓或者换个方向，别硬上。`;
+  }
+  if (lucky[2]) {
+    const bad = !lucky[0] ? '起头' : '过程';
+    const badName = !lucky[0] ? names[0] : names[1];
+    return `前半程有坎（${bad}落${badName}，${PALACES[!lucky[0] ? m : d].plain.split('。')[1] ?? '多波折'}），但结果落在${names[2]}是吉的——熬过去这段就能拿到结果，别在半路放弃。`;
+  }
+  const good = lucky[0] ? '起头' : '过程';
+  const goodName = lucky[0] ? names[0] : names[1];
+  return `${good}不错（${goodName}），可惜结果落在${names[2]}是凶——${PALACES[h].plain.split('。')[1] ?? '结果不妙'}。开头的好别当定心丸，越到后面越要收着，见好就收。`;
+}
+
 /** 完整占断 */
 export function judge(palaces: ThreePalaces, topic?: import('./types').TopicKey): DivineResult {
   const readings = palaces.map((idx) => {
@@ -117,5 +143,5 @@ export function judge(palaces: ThreePalaces, topic?: import('./types').TopicKey)
   const verdict = isLucky(palaces[2])
     ? `终落${PALACES[palaces[2]].name}，所求之事有果，吉。`
     : `终落${PALACES[palaces[2]].name}，所求之事难成，宜缓图。`;
-  return { palaces: readings, summary, verdict };
+  return { palaces: readings, summary, plain: plainSummary(palaces), verdict };
 }

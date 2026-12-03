@@ -45,7 +45,7 @@ export function startLife(originId: string, seed: number = Date.now() % 2 ** 31)
     seed,
     rngPos: 0,
     originId,
-    age: 0,
+    age: 1,
     health: origin.attrs.health,
     smart: origin.attrs.smart,
     charm: origin.attrs.charm,
@@ -61,7 +61,7 @@ export function startLife(originId: string, seed: number = Date.now() % 2 ** 31)
     alive: true,
     ended: false,
   };
-  state.chronicle.push({ age: 0, text: `${origin.label}出生，${origin.talent}` });
+  state.chronicle.push({ age: 1, text: `${origin.label}出生，${origin.talent}` });
   drawEvent(state);
   return state;
 }

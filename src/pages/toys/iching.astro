@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { SITE } from '../../data/site';
 
 const title = '周易卜卦 · 大衍筮法 | 码得清玩具箱';
-const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一揲四归奇十八变成卦，金钱课三枚铜钱六掷成卦，变爻占断严格按朱熹易学启蒙七条规则，六十四卦卦爻辞全文通行本录入，概率分布经大样本验证。';
+const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一揲四归奇十八变成卦，金钱课三枚铜钱六掷成卦，罗盘转动梅花报数起卦，变爻占断严格按朱熹易学启蒙七条规则，六十四卦卦爻辞全文通行本录入并逐句配大白话解读。';
 ---
 
 <Base title={title} description={description} nav="toys">
@@ -27,11 +27,31 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
         <select id="mode">
           <option value="yarrow">大衍筮法 · 五十蓍草（正宗，略慢）</option>
           <option value="coins">金钱课 · 三枚铜钱（快捷）</option>
+          <option value="compass">罗盘转动 · 梅花报数（趣味）</option>
         </select>
       </div>
     </div>
     <div style="margin-top:16px">
       <button class="btn" id="go">☯ 起卦</button>
+    </div>
+    <div id="compass" class="compass" hidden>
+      <div class="compass-row">
+        <div class="compass-item">
+          <div class="compass-stage">
+            <div class="compass-dial" id="dial-gua"></div>
+            <div class="compass-pointer">▼</div>
+          </div>
+          <p class="compass-name">八卦盘</p>
+        </div>
+        <div class="compass-item">
+          <div class="compass-stage is-small">
+            <div class="compass-dial" id="dial-line"></div>
+            <div class="compass-pointer">▼</div>
+          </div>
+          <p class="compass-name">六爻盘</p>
+        </div>
+      </div>
+      <p class="compass-status" id="compass-status">净手诚心，转盘三匝……</p>
     </div>
     <div id="casting" class="casting" hidden>
       <p class="cast-status" id="cast-status">…</p>
@@ -60,7 +80,9 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
         <h3>占断</h3>
         <p class="judge-rule"></p>
         <div class="judge-main"></div>
+        <div class="judge-plain is-main" hidden></div>
         <div class="judge-aux" hidden></div>
+        <div class="judge-plain is-aux" hidden></div>
         <p class="judge-advice"></p>
       </div>
     </div>
@@ -75,6 +97,7 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
     <ul>
       <li><b>大衍筮法</b>：四十九策每变「分二→挂一→揲四→归奇」（余零按四计归扐），三变成一爻，十八变成一卦。理论概率老阴 1/16、老阳 3/16、少阳 5/16、少阴 7/16，自测以四万爻大样本验证。</li>
       <li><b>金钱课</b>：三枚铜钱六掷，背面记 3 字面记 2，和为 6/7/8/9 定老少，概率 1/8 : 3/8 : 3/8 : 1/8。</li>
+      <li><b>罗盘转动</b>：梅花易数报数法口径——八卦盘两转定上下卦（先天八卦数：乾1兑2离3震4巽5坎6艮7坤），六爻盘一转定动爻；动爻阴阳互变得之卦，占断走同一套七条规则。</li>
       <li><b>变爻占断</b>：按朱熹《易学启蒙》七条——无变占本卦卦辞；一变占本卦变爻；二变以上变爻为主；三变本卦之卦贞悔并占；四变占之卦二不变爻以下爻为主；五变占之卦不变爻；六变乾坤用用九用六、余卦占之卦卦辞。</li>
       <li><b>卦爻辞</b>：六十四卦卦辞、三百八十四爻辞及用九用六以通行本录入，白话为简释仅供参考。</li>
       <li>占卜仅供娱乐自省，人生决策请靠分析与行动，别把卦辞当指南针。</li>
@@ -96,11 +119,29 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
   .judge-card { background: var(--card, rgba(127,127,127,.06)); }
   .judge-rule { font-size: 13px; opacity: 0.7; margin: 0; }
   .judge-main { margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--accent, #888); font-size: 14px; line-height: 1.8; }
+  .judge-plain {
+    margin-top: 8px; padding: 8px 12px; font-size: 13.5px; line-height: 1.8;
+    border: 1px dashed var(--accent, #999); border-radius: 10px;
+  }
+  .judge-plain.is-main { color: inherit; }
+  .judge-plain::before { content: '💬 大白话'; display: block; font-size: 11px; font-weight: 700; opacity: .6; margin-bottom: 2px; letter-spacing: 2px; }
   .judge-aux { margin-top: 8px; padding: 8px 12px; border-left: 3px dashed var(--line, #bbb); font-size: 13px; line-height: 1.8; opacity: 0.85; }
   .judge-advice { font-size: 13px; margin: 10px 0 0; opacity: 0.85; }
   .changing-detail { margin-top: 18px; border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 18px; }
   .changing-detail h3 { margin: 0 0 10px; font-size: 15px; }
   .changing-detail ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.7; }
+  /* 罗盘转盘 */
+  .compass { margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .compass-row { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; }
+  .compass-item { text-align: center; }
+  .compass-stage { position: relative; width: 176px; height: 176px; margin: 14px auto 0; }
+  .compass-stage.is-small { width: 136px; height: 136px; }
+  .compass-pointer {
+    position: absolute; top: -16px; left: 50%; transform: translateX(-50%);
+    font-size: 18px; color: #cf7a3c; z-index: 1; line-height: 1;
+  }
+  .compass-name { font-size: 13px; opacity: 0.7; margin: 8px 0 0; }
+  .compass-status { font-size: 14px; opacity: 0.8; margin: 0; min-height: 1.6em; }
   @media (max-width: 860px) { .gua-grid { grid-template-columns: 1fr; } }
 </style>
 
@@ -118,10 +159,26 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
   :global(.gua-symbol.is-zhi .yao-bar.is-flipped) { background: #cf7a3c; }
   :global(.gua-symbol .yao-mark) { display: none; }
   :global(.gua-symbol.is-ben .yao-mark) { display: inline; }
+  /* 罗盘刻度由 JS 动态插入，必须 :global() */
+  :global(.compass-dial) {
+    position: absolute; inset: 0; border: 2px solid var(--line, #ccc); border-radius: 50%;
+    transition: transform 1.5s cubic-bezier(.2, .7, .2, 1);
+  }
+  :global(.compass-dial::after) {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+    transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent, #888);
+  }
+  :global(.dial-label) {
+    position: absolute; left: 50%; top: 50%;
+    font-size: 13px; font-weight: 700; white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.compass-dial) { transition: none; }
+  }
 </style>
 
 <script>
-  import { cast } from '../../games/iching/yarrow';
+  import { cast, compassCast } from '../../games/iching/yarrow';
   import { judge, lineLabel } from '../../games/iching/judge';
   import type { CastResult, Hexagram } from '../../games/iching/types';
 
@@ -131,12 +188,47 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
   const castingEl = document.getElementById('casting') as HTMLElement;
   const statusEl = document.getElementById('cast-status') as HTMLElement;
   const linesEl = document.getElementById('cast-lines') as HTMLElement;
+  const compassEl = document.getElementById('compass') as HTMLElement;
+  const compassStatusEl = document.getElementById('compass-status') as HTMLElement;
+  const guaDial = document.getElementById('dial-gua') as HTMLElement;
+  const lineDial = document.getElementById('dial-line') as HTMLElement;
   const resultEl = document.getElementById('result') as HTMLElement;
   const headEl = document.getElementById('result-head') as HTMLElement;
   const detailEl = document.getElementById('changing-detail') as HTMLElement;
   const detailList = document.getElementById('changing-list') as HTMLElement;
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  /** 罗盘刻度：八卦盘按先天数序（乾1兑2…坤8），六爻盘一至六 */
+  const DIAL_GUA = ['1乾', '2兑', '3离', '4震', '5巽', '6坎', '7艮', '8坤'];
+  const DIAL_LINE = ['一爻', '二爻', '三爻', '四爻', '五爻', '六爻'];
+
+  /** 生成罗盘刻度：标签均布圆周，随半径外移且保持字头朝上 */
+  function buildDial(el: HTMLElement, labels: string[], radius: number) {
+    el.textContent = '';
+    el.style.transform = 'rotate(0deg)';
+    const sector = 360 / labels.length;
+    labels.forEach((t, i) => {
+      const s = document.createElement('span');
+      s.className = 'dial-label';
+      s.textContent = t;
+      const deg = i * sector;
+      s.style.transform = `translate(-50%, -50%) rotate(${deg}deg) translateY(${-radius}px) rotate(${-deg}deg)`;
+      el.appendChild(s);
+    });
+  }
+
+  /** 指针朝上：让第 idx 格转到正上方（带三整圈旋转，动画 1.5s） */
+  const dialRotation = new Map<HTMLElement, number>();
+  async function spinTo(el: HTMLElement, sector: number, idx: number) {
+    const prev = dialRotation.get(el) ?? 0;
+    const current = ((prev % 360) + 360) % 360;
+    const target = (360 - idx * sector) % 360;
+    const next = prev + (((target - current + 360) % 360) + 1080);
+    dialRotation.set(el, next);
+    el.style.transform = `rotate(${next}deg)`;
+    await sleep(1600);
+  }
 
   /** 一行卦爻 DOM：阳爻一条整杠，阴爻两段断杠；变爻带 ○/× 标记 */
   function yaoRow(idx: number, yang: boolean, changing: boolean): HTMLElement {
@@ -199,13 +291,40 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
     linesEl.textContent = '';
     castingEl.hidden = false;
     try {
-      const castResult = cast(modeEl.value as CastResult['mode']);
-      const rituals = modeEl.value === 'yarrow'
-        ? ['五十蓍草，取一不用……', '分二挂一，揲四归奇……', '三变成爻，十有八变……']
-        : ['铜钱三枚，净手诚心……', '掷地六次，自下而上……'];
-      for (const r of rituals) {
-        statusEl.textContent = r;
-        await sleep(500);
+      let castResult: CastResult;
+      if (modeEl.value === 'compass') {
+        // 罗盘：八卦盘两转定上下卦，六爻盘一转定动爻
+        compassEl.hidden = false;
+        buildDial(guaDial, DIAL_GUA, 62);
+        buildDial(lineDial, DIAL_LINE, 44);
+        const spins: [number, number, number] = [
+          1 + Math.floor(Math.random() * 8),
+          1 + Math.floor(Math.random() * 8),
+          1 + Math.floor(Math.random() * 6),
+        ];
+        castResult = compassCast(...spins);
+        const steps = [
+          ['第一转 · 定上卦', guaDial, 45, (spins[0]! - 1) % 8],
+          ['第二转 · 定下卦', guaDial, 45, (spins[1]! - 1) % 8],
+          ['第三转 · 定动爻', lineDial, 60, (spins[2]! - 1) % 6],
+        ] as const;
+        for (const [text, dial, sector, idx] of steps) {
+          compassStatusEl.textContent = `${text}……`;
+          await spinTo(dial as HTMLElement, sector, idx);
+          compassStatusEl.textContent = `${text.split(' · ')[0]}落定。`;
+          await sleep(300);
+        }
+        compassStatusEl.textContent = '三转已毕，卦象乃成。';
+      } else {
+        compassEl.hidden = true;
+        castResult = cast(modeEl.value as CastResult['mode']);
+        const rituals = modeEl.value === 'yarrow'
+          ? ['五十蓍草，取一不用……', '分二挂一，揲四归奇……', '三变成爻，十有八变……']
+          : ['铜钱三枚，净手诚心……', '掷地六次，自下而上……'];
+        for (const r of rituals) {
+          statusEl.textContent = r;
+          await sleep(500);
+        }
       }
       for (let i = 0; i < 6; i++) {
         const line = castResult.lines[i]!;
@@ -240,6 +359,17 @@ const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一�
         auxEl.textContent = `${j.auxLabel}：${j.aux}`;
       } else {
         auxEl.hidden = true;
+      }
+      // 白话：与主辅占文本逐句对应
+      const mainPlainEl = jc.querySelector('.judge-plain.is-main') as HTMLElement;
+      mainPlainEl.hidden = false;
+      mainPlainEl.textContent = j.mainPlain;
+      const auxPlainEl = jc.querySelector('.judge-plain.is-aux') as HTMLElement;
+      if (j.auxPlain) {
+        auxPlainEl.hidden = false;
+        auxPlainEl.textContent = j.auxPlain;
+      } else {
+        auxPlainEl.hidden = true;
       }
       (jc.querySelector('.judge-advice') as HTMLElement).textContent = j.advice;
 

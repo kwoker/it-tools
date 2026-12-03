@@ -32,7 +32,7 @@ console.log('▶ 开局');
 for (const o of ORIGINS) {
   const s = logic.startLife(o, 42);
   assert(s.pending && s.pending.choices.length >= 1, `${o} 开局无事件`);
-  assert(s.age === 0 && s.alive && !s.ended, `${o} 开局状态不对`);
+  assert(s.age === 1 && s.alive && !s.ended, `${o} 开局状态不对`);
   assert([s.health, s.smart, s.charm, s.happy].every((v) => v >= 0 && v <= 100), `${o} 初始属性越界`);
   assert(s.money >= 0, `${o} 初始现金为负`);
 }

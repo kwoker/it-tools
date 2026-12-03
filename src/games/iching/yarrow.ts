@@ -1,7 +1,7 @@
-// 起卦引擎：大衍筮法（蓍草）与金钱课（铜钱）
+// 起卦引擎：大衍筮法（蓍草）、金钱课（铜钱）与罗盘（梅花报数）
 // 大衍严格按《系辞》"分二、挂一、揲四、归奇"程序：三变成一爻，十八变成一卦
 
-import { hexagramByBits } from './hexagrams';
+import { TRIGRAMS, hexagramByBits } from './hexagrams';
 import type { CastLine, CastMode, CastResult } from './types';
 
 /** [0, n) 均匀随机整数 */
@@ -44,16 +44,49 @@ function coinLine(): CastLine {
   return { value: sum as CastLine['value'], yao: sum === 7 || sum === 9 ? 'yang' : 'yin', changing: sum === 6 || sum === 9 };
 }
 
-/** 起一卦：六爻自下而上 */
-export function cast(mode: CastMode): CastResult {
-  const make = mode === 'yarrow' ? oneLine : coinLine;
-  const lines: CastLine[] = [];
-  for (let i = 0; i < 6; i++) lines.push(make());
-
+/** 由六爻组装卦结果：本卦、之卦、变爻索引 */
+function buildResult(mode: CastMode, lines: CastLine[]): CastResult {
   const bits = lines.map((l) => l.yao === 'yang');
   const benGua = hexagramByBits(bits);
   const zhiBits = lines.map((l) => (l.changing ? l.yao !== 'yang' : l.yao === 'yang'));
   const zhiGua = lines.some((l) => l.changing) ? hexagramByBits(zhiBits) : benGua;
   const changingIdx = lines.map((l, i) => (l.changing ? i : -1)).filter((i) => i >= 0);
   return { mode, lines, benGua, zhiGua, changingIdx };
+}
+
+/** 起一卦：六爻自下而上 */
+export function cast(mode: CastMode): CastResult {
+  const make = mode === 'yarrow' ? oneLine : coinLine;
+  const lines: CastLine[] = [];
+  for (let i = 0; i < 6; i++) lines.push(make());
+  return buildResult(mode, lines);
+}
+
+/** 先天八卦数序：乾1兑2离3震4巽5坎6艮7坤8（梅花易数报数起卦口径） */
+const XIANTIAN_ORDER = ['乾', '兑', '离', '震', '巽', '坎', '艮', '坤'];
+
+/**
+ * 罗盘起卦（梅花易数报数法）：转盘三次得三数 →
+ * 上卦 = 数1 按先天八卦数取模，下卦 = 数2 取模，动爻 = 数3 对 6 取模（0 作 6）
+ * 动爻阴阳互变得之卦，其余五爻不变，占断走同一 judge() 管线
+ */
+export function compassCast(n1: number, n2: number, n3: number): CastResult {
+  for (const [label, n] of [['上卦数', n1], ['下卦数', n2], ['动爻数', n3]] as const) {
+    if (!Number.isInteger(n) || n < 1) throw new Error(`${label}必须为正整数: ${n}`);
+  }
+  const upperName = XIANTIAN_ORDER[(n1 - 1) % 8]!;
+  const lowerName = XIANTIAN_ORDER[(n2 - 1) % 8]!;
+  const lineIdx = (n3 - 1) % 6; // 数 6/12/18… → 上爻，0 已被入参校验挡住
+  const upper = TRIGRAMS[upperName]!;
+  const lower = TRIGRAMS[lowerName]!;
+  // 六爻阴阳（初→上）：下卦占 bit0-2、上卦占 bit3-5
+  const yang = [lower & 1, (lower >> 1) & 1, (lower >> 2) & 1, upper & 1, (upper >> 1) & 1, (upper >> 2) & 1];
+  const lines: CastLine[] = yang.map((isYang, i) => ({
+    value: (isYang ? (i === lineIdx ? 9 : 7) : i === lineIdx ? 6 : 8) as CastLine['value'],
+    yao: isYang ? 'yang' : 'yin',
+    changing: i === lineIdx,
+  }));
+  const result = buildResult('compass', lines);
+  result.spins = [n1, n2, n3];
+  return result;
 }
