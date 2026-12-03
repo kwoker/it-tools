@@ -1,0 +1,707 @@
+  import * as THREE from 'three';
+  import { CONFIG as C } from '../../games/jump/config';
+  import { chargePower, createState, release, startCharge, tick } from '../../games/jump/engine';
+  import { loadProgress, record, saveSkin } from '../../games/jump/progress';
+  import { webStore } from '../../games/jump/storage';
+  import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
+  import type { GameState, Tile } from '../../games/jump/types';
+  import { makeBlockMesh, makeDecor } from '../../scripts/toys/jump-visuals';
+  import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
+  import { createFx } from '../../scripts/toys/jump-fx';
+  import { createFloaters } from '../../scripts/toys/jump-floaters';
+
+  // ---------- DOM ----------
+  const $ = (id: string) => document.getElementById(id)!;
+  const stage = $('jp-stage');
+  const bgA = document.querySelector('#jp-bg i.a') as HTMLElement;
+  const bgB = document.querySelector('#jp-bg i.b') as HTMLElement;
+  const canvas = $('jp-canvas') as HTMLCanvasElement;
+  const elScore = $('jp-score');
+  const elBest = $('jp-best');
+  const elCombo = $('jp-combo');
+  const elHint = $('jp-hint');
+  const elPower = $('jp-power');
+  const elPowerI = $('jp-power-i');
+  const elToast = $('jp-toast');
+  const elOver = $('jp-over');
+  const elOverCause = $('jp-over-cause');
+  const elOverScore = $('jp-over-score');
+  const elOverBest = $('jp-over-best');
+  const rest = $('jp-rest');
+  const elSound = $('jp-sound');
+  const elSkins = $('jp-skins');
+  const elSkinView = $('jp-skin-view') as HTMLCanvasElement;
+  const elSkinName = $('jp-skin-name');
+  const elSkinTip = $('jp-skin-tip');
+  const elSkinGrid = $('jp-skin-grid');
+
+  const ROAST: Record<string, string> = {
+    short: '还没跳到块上就落地了——这次 commit 连编译都没过。',
+    overshoot: '用力过猛，直接把下一块踩穿过去了。',
+    side: '横向歪出块面，被 Code Review 打回来了。',
+    fell: '飞得连 issue 都复现不了，查无此人。',
+  };
+
+  // ---------- 进度 ----------
+  let progress = loadProgress(webStore);
+  elBest.textContent = String(progress.best);
+
+  // ---------- 状态 ----------
+  let s: GameState = createState((Math.random() * 0xffffffff) >>> 0);
+  let jumpsThisRun = 0;
+  let charging = false;
+  let hintShown = true;
+  let toastTimer = 0;
+  let flightT = 0; // 本次飞行已历时（驱动空翻动画）
+  let fallSpin = 0; // 坠落翻滚累计角度（驱动摔倒姿态）
+  let popT = 0; // 摔落憋气鼓起计时（气球炸开两段式）
+  let popped = false; // 是否已爆开（爆开后小人隐藏，只剩碎片与残渍）
+  const fallAxis = new THREE.Vector3(0, 0, 1); // 坠落翻滚轴（每次 fall 事件按运动方向刷新）
+  let chargeP = 0; // 当前蓄力比例（渲染层缓存）
+  let fullPulse = 0; // 满格后能量脉冲抖动（渲染层纯视觉）
+  let fullPulsed = false; // 蓄力满格提示只发一次
+  let bgPhase = 0; // 背景柔渐变色块漂移相位（渲染层纯视觉）
+
+  // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
+  let AC: AudioContext | null = null;
+  let chargeOsc: OscillatorNode | null = null;
+  let chargeGain: GainNode | null = null;
+  let muted = false;
+  const ensureAC = () => {
+    try {
+      if (!AC) {
+        const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (Ctor) AC = new Ctor();
+      }
+      if (AC && AC.state === 'suspended') void AC.resume();
+    } catch { /* 无音频环境忽略 */ }
+  };
+  function beep(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    if (!AC || muted) return;
+    try {
+      const t0 = AC.currentTime + delay;
+      const o = AC.createOscillator();
+      const g = AC.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur);
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g).connect(AC.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.02);
+    } catch { /* 忽略 */ }
+  }
+  function chargeSoundStart() {
+    if (!AC || muted) return;
+    try {
+      chargeOsc = AC.createOscillator();
+      chargeGain = AC.createGain();
+      chargeOsc.type = 'sine';
+      chargeOsc.frequency.value = 180;
+      chargeGain.gain.value = 0.045;
+      chargeOsc.connect(chargeGain).connect(AC.destination);
+      chargeOsc.start();
+    } catch { chargeOsc = null; }
+  }
+  function chargeSoundStop() {
+    try { chargeOsc?.stop(); } catch { /* 忽略 */ }
+    chargeOsc = null;
+    chargeGain = null;
+  }
+  elSound.addEventListener('click', () => {
+    muted = !muted;
+    elSound.textContent = muted ? '🔇' : '🔊';
+    if (muted) chargeSoundStop();
+  });
+
+  // 触感反馈：Android 走 navigator.vibrate 真震动；iOS 网页无震动 API，靠按压压缩与音效补足手感
+  const vibrate = (pattern: number | number[]) => {
+    try { navigator.vibrate?.(pattern); } catch { /* 忽略 */ }
+  };
+
+  /** 气球「啪」：白噪声急衰减 + 低频闷响，橡胶炸开感（死亡特效音） */
+  function popSound() {
+    if (!AC || muted) return;
+    try {
+      const buf = AC.createBuffer(1, Math.floor(AC.sampleRate * 0.14), AC.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const k = 1 - i / data.length;
+        data[i] = (Math.random() * 2 - 1) * k * k;
+      }
+      const src = AC.createBufferSource();
+      src.buffer = buf;
+      const g = AC.createGain();
+      g.gain.value = 0.3;
+      src.connect(g).connect(AC.destination);
+      src.start();
+      beep('sine', 190, 55, 0.22, 0.22); // 闷响尾音
+    } catch { /* 忽略 */ }
+  }
+
+  // ---------- three.js 场景 ----------
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // 电影级色调映射：高光柔和、颜色过渡不生硬
+  renderer.toneMappingExposure = 1.12;
+
+  const scene = new THREE.Scene();
+
+  // 正交相机 = 跳一跳同款"假 3D 看真 3D"等轴测视角
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
+  const CAM_PITCH = (40 * Math.PI) / 180; // 俯角 40°：块面与侧面比例最接近原版
+  const CAM_DIST = 160;
+
+  // 环境光占比调高、直射光调低：阴影边缘更软、整体更"奶油"
+  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0xcabfae, 1.25));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.35);
+  sun.position.set(40, 70, 26);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -70;
+  sun.shadow.camera.right = 70;
+  sun.shadow.camera.top = 70;
+  sun.shadow.camera.bottom = -70;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 300;
+  sun.shadow.bias = -0.0004;
+  scene.add(sun, sun.target);
+
+  // 地面：大平面接住阴影，颜色与 CSS 渐变底部一致形成无缝地平线
+  // 刻意压暗：素色但不够亮，柱顶的本色才能在它上面跳出来
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(900, 900),
+    new THREE.MeshStandardMaterial({ color: 0xd8d2c7, roughness: 1 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // ---------- 块网格：以 Tile 对象为键，引擎裁剪数组不影响映射 ----------
+  interface BlockVis { mesh: THREE.Object3D; squash: number; vel: number; born: number; }
+  const blockMap = new Map<Tile, BlockVis>();
+  const decorMap = new Map<Tile, THREE.Object3D>(); // 路旁装饰与块同生共死（共享材质，只摘不 dispose）
+
+  /** 逐网格释放块体材质（几何与装饰材质共享，不在此释放） */
+  function disposeMesh(obj: THREE.Object3D) {
+    obj.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) m.dispose();
+      }
+    });
+  }
+
+  function syncBlocks() {
+    for (const t of s.tiles) {
+      if (blockMap.has(t)) continue;
+      const mesh = makeBlockMesh(t);
+      mesh.position.set(t.cx, 0, t.cz);
+      scene.add(mesh);
+      blockMap.set(t, { mesh, squash: 1, vel: 0, born: performance.now() });
+      const decor = makeDecor(t, s.dirX, s.dirZ);
+      if (decor) {
+        scene.add(decor);
+        decorMap.set(t, decor);
+      }
+    }
+    // 引擎裁掉的块连装饰一起移出场景并释放
+    for (const [t, vis] of blockMap) {
+      if (!s.tiles.includes(t)) {
+        scene.remove(vis.mesh);
+        disposeMesh(vis.mesh);
+        const decor = decorMap.get(t);
+        if (decor) {
+          scene.remove(decor);
+          decorMap.delete(t);
+        }
+        blockMap.delete(t);
+      }
+    }
+  }
+
+  // ---------- 玩家：外层位置/压缩、中层腰部空翻轴、内层皮肤网格 ----------
+  // 建模约定见 jump-skins.ts 头注释（宽 ≤1.3、脚底 y=0），空翻轴统一在外层处理
+  const player = new THREE.Group(); // 外层：位置 + 朝向 + 压缩
+  const spinner = new THREE.Group(); // 中层：绕腰部空翻（轴在重心，不甩脚）
+  spinner.position.y = 1.1; // 空翻轴 = 腰部
+  player.add(spinner);
+  const lift = new THREE.Group(); // 内层：把皮肤网格抬回原高度
+  lift.position.y = -1.1;
+  spinner.add(lift);
+  player.scale.setScalar(1.5);
+  scene.add(player);
+  let playerSquash = 1;
+  let playerVel = 0;
+
+  /** 当前皮肤网格（换皮时 dispose 旧材质，几何共享不 dispose） */
+  let skinMesh: THREE.Object3D | null = null;
+  function setSkin(id: string) {
+    if (skinMesh) {
+      lift.remove(skinMesh);
+      disposeMesh(skinMesh);
+    }
+    skinMesh = buildSkin(id);
+    lift.add(skinMesh);
+  }
+  setSkin(progress.skin);
+
+  // ---------- 粒子特效（尘土 + 死亡气球爆开 + 白闪，见 jump-fx.ts） ----------
+  const fx = createFx(scene);
+
+  // ---------- 主角头顶飘分（center/bonus 加分在人物头顶升起，见 jump-floaters.ts） ----------
+  const floaters = createFloaters(scene);
+
+  // ---------- PERFECT 光环（一个复用网格） ----------
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1, 0.07, 8, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
+  let ringT = 1;
+
+  // ---------- 镜头：一格一格走（跳一跳原版口径） ----------
+  // 蓄力/飞行中镜头纹丝不动；落地后构图目标更新为「当前块与下一块之间」，
+  // 镜头指数阻尼滑过去；转向时方位角随构图一起转；死亡时低头看坠落点
+  interface CamGoal { x: number; y: number; z: number; yaw: number; }
+  let goal: CamGoal = { x: 0, y: 0, z: 0, yaw: 0 };
+  let cur: CamGoal = { x: 0, y: 0, z: 0, yaw: 0 };
+
+  function computeFraming() {
+    const a = s.tiles[s.idx]!;
+    const b = s.tiles[Math.min(s.idx + 1, s.tiles.length - 1)]!;
+    const dx = b.cx - a.cx;
+    const dz = b.cz - a.cz;
+    goal = {
+      x: a.cx + dx * 0.45, // 构图中心落在两块之间，当前块偏左下、下一块偏右上
+      z: a.cz + dz * 0.45,
+      y: Math.min(a.h, b.h) + 1.4,
+      yaw: Math.atan2(dx, dz) + Math.PI + Math.PI / 4, // 相机站路径侧后方 45°
+    };
+  }
+
+  const shortestAngle = (from: number, to: number) => {
+    let d = (to - from) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  };
+
+  function updateCamera(dt: number) {
+    if (s.phase === 'falling' || s.phase === 'dead') {
+      // 坠落/死亡：镜头中心跟到坠落点上方，低头看小黑人掉下去
+      goal = { x: s.px, y: Math.max(2, s.py * 0.6 + 1.5), z: s.pz, yaw: goal.yaw };
+    }
+    const k = 1 - Math.exp(-dt * 4.2); // 位置阻尼（慢一档更顺滑）
+    const ky = 1 - Math.exp(-dt * 3.2); // 转向阻尼更慢，转角从容不甩
+    cur.x += (goal.x - cur.x) * k;
+    cur.y += (goal.y - cur.y) * k;
+    cur.z += (goal.z - cur.z) * k;
+    cur.yaw += shortestAngle(cur.yaw, goal.yaw) * ky;
+
+    const off = CAM_DIST * Math.cos(CAM_PITCH);
+    camera.position.set(
+      cur.x + Math.sin(cur.yaw) * off,
+      cur.y + CAM_DIST * Math.sin(CAM_PITCH),
+      cur.z + Math.cos(cur.yaw) * off,
+    );
+    camera.lookAt(cur.x, cur.y, cur.z);
+    // 平行光跟构图中心走，阴影罩住可视区
+    sun.position.set(cur.x + 40, 70, cur.z + 26);
+    sun.target.position.set(cur.x, 0, cur.z);
+  }
+
+  // ---------- 尺寸（手机优先：竖屏保证横向装得下两块） ----------
+  function resize() {
+    const w = canvas.clientWidth || 1;
+    const h = canvas.clientHeight || 1;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    const aspect = w / h;
+    // 竖屏半宽至少 26 世界单位（装下最远两块），横屏半高至少 30（装下跳跃弧线）
+    // 镜头推近：竖屏半宽 10 世界单位（主角宽 2 占屏约 20%），横屏保弧线高度
+    const halfH = Math.max(11, 10 / aspect);
+    camera.left = -halfH * aspect;
+    camera.right = halfH * aspect;
+    camera.top = halfH;
+    camera.bottom = -halfH;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  // ---------- HUD / 结算 ----------
+  function syncHud() {
+    elScore.textContent = String(s.score);
+    elCombo.textContent = s.combo > 0 ? `×${2 ** Math.min(s.combo, C.centerCap)}` : '0';
+  }
+
+  function toast(text: string) {
+    elToast.textContent = text;
+    elToast.classList.add('on');
+    toastTimer = 0.9;
+  }
+
+  function showOver() {
+    const { next, newBest } = record(webStore, progress, s.score, jumpsThisRun, s.maxCombo);
+    progress = next;
+    elBest.textContent = String(progress.best);
+    elOverCause.textContent = ROAST[s.deathCause ?? 'fell'] ?? ROAST.fell!;
+    elOverScore.textContent = String(s.score);
+    elOverBest.textContent = newBest ? '🎉 新纪录！' : `历史最高 ${progress.best} 分`;
+    elOver.hidden = false;
+  }
+
+  function restart() {
+    for (const [, vis] of blockMap) {
+      scene.remove(vis.mesh);
+      disposeMesh(vis.mesh);
+    }
+    blockMap.clear();
+    for (const [, d] of decorMap) scene.remove(d);
+    decorMap.clear();
+    s = createState((Math.random() * 0xffffffff) >>> 0);
+    jumpsThisRun = 0;
+    flightT = 0;
+    fallSpin = 0;
+    popT = 0;
+    popped = false;
+    player.visible = true;
+    elOver.hidden = true;
+    syncHud();
+    syncBlocks();
+    computeFraming();
+  }
+
+  // ---------- 输入 ----------
+  function onDown() {
+    ensureAC();
+    if (s.phase === 'dead' || !elSkins.hidden) return; // 皮肤面板开着：键盘蓄力也不响应
+    if (hintShown) { elHint.classList.add('off'); hintShown = false; }
+    if (s.phase !== 'ready' || charging) return;
+    charging = true;
+    fullPulsed = false;
+    vibrate(14); // 按下触感：轻震一下确认"压住了"
+    chargeSoundStart();
+    startCharge(s);
+  }
+  function onUp() {
+    if (!charging) return;
+    charging = false;
+    chargeSoundStop();
+    if (release(s).includes('jump')) {
+      flightT = 0;
+      fx.burstDust(s.px, s.py, s.pz, 5);
+      vibrate(10); // 起跳：短促释放感
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
+  addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', onUp);
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.repeat) { e.preventDefault(); onDown(); }
+  });
+  addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); onUp(); } });
+
+  function exitGame() {
+    stage.classList.add('hidden');
+    rest.hidden = false;
+  }
+  function enterGame() {
+    stage.classList.remove('hidden');
+    rest.hidden = true;
+    resize();
+  }
+  $('jp-exit').addEventListener('click', exitGame);
+  $('jp-over-exit').addEventListener('click', exitGame);
+  $('jp-enter').addEventListener('click', enterGame);
+  $('jp-retry').addEventListener('click', restart);
+
+  // ---------- 皮肤工坊：3D 旋转预览 + 点卡即换 ----------
+  let pvRenderer: THREE.WebGLRenderer | null = null;
+  let pvScene!: THREE.Scene;
+  let pvCamera!: THREE.PerspectiveCamera;
+  let pvGroup!: THREE.Group;
+  let previewId: string | null = null;
+
+  function ensurePreview() {
+    if (pvRenderer) return;
+    pvRenderer = new THREE.WebGLRenderer({ canvas: elSkinView, antialias: true, alpha: true });
+    pvRenderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    pvRenderer.setSize(elSkinView.clientWidth || 240, 190, false);
+    pvScene = new THREE.Scene();
+    pvScene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c7, 1.3));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.6);
+    dl.position.set(2.5, 5, 4);
+    pvScene.add(dl);
+    pvCamera = new THREE.PerspectiveCamera(34, 240 / 190, 0.1, 20);
+    pvCamera.position.set(0, 1.7, 4.4);
+    pvCamera.lookAt(0, 1.05, 0);
+    pvGroup = new THREE.Group();
+    pvScene.add(pvGroup);
+  }
+
+  function showPreview(id: string) {
+    ensurePreview();
+    const skin = skinById(id);
+    elSkinName.textContent = `${skin.emoji} ${skin.name}`;
+    if (previewId === id) return;
+    previewId = id;
+    for (const child of [...pvGroup.children]) {
+      pvGroup.remove(child);
+      disposeMesh(child);
+    }
+    pvGroup.add(buildSkin(id));
+  }
+
+  function renderSkinGrid() {
+    elSkinGrid.innerHTML = '';
+    for (const skin of SKINS) {
+      const unlocked = skinUnlocked(skin, progress.best);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `jp-skin-card${progress.skin === skin.id ? ' sel' : ''}${unlocked ? '' : ' lock'}`;
+      card.innerHTML = `<i>${skin.emoji}</i><span>${skin.name}</span><em>${
+        unlocked ? (progress.skin === skin.id ? '使用中' : '可选用') : `🔒 ${skin.unlock} 分`
+      }</em>`;
+      card.addEventListener('click', () => {
+        showPreview(skin.id);
+        if (!unlocked) {
+          elSkinTip.textContent = `最高分到 ${skin.unlock} 就能解锁，再跳 ${skin.unlock - progress.best} 分`;
+          vibrate([10, 30, 10]);
+          return;
+        }
+        elSkinTip.textContent = '';
+        progress = saveSkin(webStore, progress, skin.id);
+        setSkin(skin.id);
+        vibrate(14);
+        renderSkinGrid(); // 刷新选中态
+      });
+      elSkinGrid.appendChild(card);
+    }
+  }
+  function openSkins() {
+    // 蓄力/飞行中不弹面板防打断；死亡结算挂着时也允许逛（选完再来一局直接用）
+    if (s.phase !== 'ready' && s.phase !== 'dead') return;
+    renderSkinGrid();
+    showPreview(progress.skin);
+    elSkinTip.textContent = '';
+    elSkins.hidden = false;
+  }
+  function closeSkins() {
+    elSkins.hidden = true;
+  }
+  $('jp-skins-btn').addEventListener('click', openSkins);
+  $('jp-skins-close').addEventListener('click', closeSkins);
+
+  addEventListener('keydown', (e) => {
+    // 老板屏开着时 ESC 先归老板屏（全站约定）；皮肤面板开着先收面板
+    if (e.key !== 'Escape' || document.documentElement.dataset.boss) return;
+    if (!elSkins.hidden) closeSkins();
+    else exitGame();
+  });
+
+  // ---------- 主循环 ----------
+  const SPRING_K = 150; // 弹簧稍软：落地冲击的压缩回弹更绵
+  const SPRING_C = 13;
+  let last = performance.now();
+
+  function loop(now: number) {
+    const dt = Math.min((now - last) / 1000, 0.05); // 帧间隔钳制，防切后台回来瞬移
+    last = now;
+
+    // 逻辑推进
+    if (s.phase !== 'dead') {
+      for (const ev of tick(s, dt)) {
+        if (ev === 'jump') flightT = 0;
+        if (ev === 'land' || ev.type === 'center') {
+          jumpsThisRun += 1;
+          flightT = 0;
+          fx.burstDust(s.px, s.py, s.pz, 12);
+          blockMap.get(s.tiles[s.idx]!)!.vel = -5.5; // 落地冲击波：块被压下去再弹起
+          playerVel = -7;
+          computeFraming(); // 镜头一格一格走：落地才更新构图目标
+          if (ev.type === 'center') {
+            vibrate(s.combo >= 3 ? [14, 40, 14, 40, 20] : [12, 40, 20]); // 连击越高震得越欢
+            // 彩蛋柱：连击之外追加加分，换一套更欢的三连音
+            if (ev.kind !== 'normal') {
+              toast(`${ev.kind === 'gift' ? '🎁' : ev.kind === 'cake' ? '🍰' : '🎵'} 彩蛋柱 +${ev.bonusGain}`);
+              beep('square', 660, 660, 0.1, 0.1);
+              beep('square', 880, 880, 0.12, 0.1, 0.07);
+              beep('square', 1174, 1174, 0.16, 0.1, 0.14);
+            } else {
+              toast(`PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`);
+              beep('sine', 880, 880, 0.14, 0.12);
+              beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
+            }
+            ringT = 0; // 光环从落点扩散
+          } else {
+            beep('triangle', 150, 90, 0.1, 0.14);
+            vibrate(16); // 普通落地：一次扎实的墩感
+          }
+          syncHud();
+        }
+        // center / bonus 事件都在主角头顶飘出加分（连击分与彩蛋分分开看）
+        if (ev.type === 'center' || ev.type === 'bonus') {
+          const gain = ev.type === 'bonus' ? ev.bonusGain : ev.comboGain;
+          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain, ev.kind);
+          if (ev.type === 'bonus') fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
+        }
+        if (ev === 'fall') {
+          charging = false;
+          chargeSoundStop();
+          beep('sine', 660, 120, 0.7, 0.06); // 下坠滑音：音高一路掉到底
+        }
+        if (ev === 'death') {
+          syncHud();
+          vibrate(70); // 摔落：长震一记
+          // 两段式炸场：先像气球憋气鼓起一瞬（计时在主循环），然后整只炸碎消失
+          popT = 0;
+          popped = false;
+          // 摔到地面定格 → 鼓起 → 爆开，1 秒后才弹顶部结算横幅
+          setTimeout(showOver, 1000);
+        }
+      }
+    }
+
+    // 蓄力反馈：下压「收集能量」——块与角色一起被压缩、能量光点从四周螺旋吸入身体，
+    // 满格后角色轻微脉冲抖动（憋不住的感觉）；蓄力条与音高同步
+    chargeP = s.phase === 'charging' ? chargePower(s.chargeTime) : 0;
+    elPower.classList.toggle('on', s.phase === 'charging');
+    elPowerI.style.width = `${chargeP * 100}%`;
+    if (chargeOsc) chargeOsc.frequency.value = 180 + chargeP * 400;
+    if (s.phase === 'charging') {
+      // 能量光点从四周飞向身体；能量越满，光点越大越炽热（jump-fx.ts 负责色与形状）
+      fx.chargeEnergy(s.px, s.py, s.pz, chargeP);
+      // 满格后的脉冲抖动：像蓄满的气球在颤（渲染层纯视觉，p=1 时按 sin 抖一点缩放）
+      const pulse = chargeP >= 1 ? Math.sin(now / 1000 * C.energy.fullPulseHz * Math.PI * 2) * C.energy.fullPulse : 0;
+      fullPulse = pulse;
+    } else if (fullPulse !== 0) {
+      fullPulse = 0;
+      fx.clearEnergy();
+    }
+    if (s.phase === 'charging' && chargeP >= 1 && !fullPulsed) {
+      fullPulsed = true;
+      vibrate(8); // 满格提示：蓄力到顶轻点一下
+      beep('sine', 1568, 1568, 0.06, 0.05);
+    }
+
+    syncBlocks();
+
+    // 块：新生成时弹跳出场（0.28s），蓄力时当前块下沉（收集能量的承压感），落地冲击回弹
+    const nowMs = now;
+    for (const [t, vis] of blockMap) {
+      const target = t === s.tiles[s.idx] && s.phase === 'charging'
+        ? 1 - Math.pow(chargeP, C.energy.curve) * C.energy.blockSquash
+        : 1;
+      vis.vel += ((target - vis.squash) * SPRING_K - vis.vel * SPRING_C) * dt;
+      vis.squash += vis.vel * dt;
+      const born = Math.min(1, (nowMs - vis.born) / 280);
+      const pop = born < 1 ? 1 - (1 - born) ** 2 : 1; // ease-out 比例
+      vis.mesh.scale.set(t.r * 2 * pop, Math.max(0.05, t.h * vis.squash) * pop, t.r * 2 * pop);
+    }
+
+    // 角色：蓄力下蹲（收集能量，压缩量随 p 渐强、满格脉冲颤动）→ 起跳伸展 → 空中前空翻
+    // 死亡摔扁定格：压到 0.14 瘫在地上不回弹，活着才回弹到 1
+    const pTarget = s.phase === 'charging'
+      ? 1 - Math.pow(chargeP, C.energy.curve) * C.energy.playerSquash
+      : s.phase === 'dead' ? 0.14 : 1;
+    playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
+    playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
+    const squashXz = 1 + (1 - playerSquash) * C.energy.spread; // 压扁时横向外扩（收敛约 1.21 倍）
+    const pulseK = 1 + fullPulse; // 满格能量在身上颤
+    const xz = 1.5 * squashXz * pulseK;
+    player.scale.set(xz, 1.5 * playerSquash * (1 - fullPulse * 0.6), xz);
+    if (s.phase === 'dead' && !popped) {
+      // 「彻底炸开」两段式：像气球憋气鼓起 0.11 秒，然后啪地整只炸碎消失
+      popT += dt;
+      const k = Math.min(2.2, 1.5 * (1 + popT * 3.2));
+      player.scale.setScalar(k);
+      if (popT >= 0.11) {
+        popped = true;
+        player.visible = false;
+        fx.balloonBurst(s.px, s.py + 0.3, s.pz, skinColor(progress.skin));
+        fx.splat(s.px, s.py, s.pz, skinColor(progress.skin));
+        popSound();
+      }
+    }
+    player.position.set(s.px, s.py, s.pz);
+    player.rotation.y = Math.atan2(s.dirX, s.dirZ);
+
+    if (s.phase === 'flying') {
+      flightT += dt;
+      // 一次完整空翻的周期 = 本次飞行时长（release 时的蓄力决定）
+      const T = C.flightBase + C.flightSpan * chargePower(s.chargeTime);
+      const prog = Math.min(1, flightT / Math.max(T, 0.01));
+      const ease = prog * prog * (3 - 2 * prog); // smoothstep：起跳/落地前转速慢、空中快
+      const speed = Math.hypot(s.vx, s.vz) || 1;
+      // 前滚翻轴 = 垂直于运动方向的水平轴；spinner 原点已在腰部，绕重心翻
+      spinner.quaternion.setFromAxisAngle(
+        new THREE.Vector3(s.vz / speed, 0, -s.vx / speed).normalize(),
+        ease * Math.PI * 2,
+      );
+    } else if (s.phase === 'falling') {
+      // 坠落演出：沿运动方向前扑翻滚，越掉转得越乱（角速度随下坠加快）
+      fallSpin += dt * (4 + Math.min(10, -s.vy * 0.35));
+      const speed = Math.hypot(s.vx, s.vz) || 1;
+      fallAxis.set(s.vz / speed, 0, -s.vx / speed).normalize();
+      spinner.quaternion.setFromAxisAngle(fallAxis, fallSpin);
+    } else {
+      // 空翻一整圈落地即归位，无跳变；死亡转正配重度压扁 = 摔扁瘫在地上
+      spinner.quaternion.identity();
+      fallSpin = 0;
+    }
+
+    // 粒子特效推进（尘土/橡胶碎屑/白闪/能量吸入）
+    fx.update(dt);
+
+    // 头顶飘分推进（center/bonus 加分升起淡出）
+    floaters.update(dt);
+
+    // 背景柔渐变极慢漂移：两色块沿椭圆轨道缓移（约 40s 一圈），过渡柔和（纯视觉）
+    bgPhase += dt * (Math.PI * 2 / 40);
+    const dx = Math.cos(bgPhase) * 6;
+    const dy = Math.sin(bgPhase) * 4;
+    bgA.style.transform = `translate(${dx}vmax, ${dy}vmax)`;
+    bgB.style.transform = `translate(${-dx}vmax, ${-dy}vmax)`;
+
+    // PERFECT 光环扩散
+    if (ringT < 1) {
+      ringT = Math.min(1, ringT + dt * 1.8);
+      ring.visible = true;
+      ring.position.set(s.tiles[s.idx]!.cx, s.tiles[s.idx]!.h + 0.15, s.tiles[s.idx]!.cz);
+      const k = 0.3 + ringT * 2.3;
+      ring.scale.set(k, k, 1);
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - ringT);
+    } else {
+      ring.visible = false;
+    }
+
+    // 飘字消退
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) elToast.classList.remove('on');
+    }
+
+    updateCamera(dt);
+    renderer.render(scene, camera);
+
+    // 皮肤预览：面板开着时才渲染小画布（平时零开销）
+    if (!elSkins.hidden && pvRenderer) {
+      pvGroup.rotation.y += dt * 0.9;
+      pvRenderer.render(pvScene, pvCamera);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  syncHud();
+  syncBlocks();
+  computeFraming();
+  cur = { ...goal }; // 开局镜头直接就位，不播放入场 swoop
+  requestAnimationFrame(loop);

@@ -4,7 +4,7 @@
 // 落点距下一块中心水平距离 ≤ 块半径即落地，≤ perfectR 为 PERFECT 连击
 
 import { CONFIG as C } from './config';
-import type { GameEvent, GameState, Tile } from './types';
+import type { GameEvent, GameState, LandInfo, Tile } from './types';
 
 // ---------- 工具 ----------
 
@@ -42,8 +42,14 @@ function randOf(s: GameState): number {
 /** 按难度生成下一块：中心距沿当前方向、半径收窄、高度随机步进 */
 function nextTile(prev: Tile, score: number, dirX: number, dirZ: number, rand: () => number): Tile {
   const t = difficulty(score);
-  const r = lerp(C.r0, C.r1, t);
-  const gap = lerp(C.gap0, C.gap1, t) * (0.85 + rand() * 0.3);
+  // 半径：基础收窄曲线 × 随机抖动后 clamp 到 [r1, r0]，柱子大小参差
+  const r = clamp(lerp(C.r0, C.r1, t) * (1 - C.rJitter + rand() * C.rJitter * 2), C.r1, C.r0);
+  // 间距：拉大曲线 × 随机抖动，跳的节奏忽远忽近；
+  // 下限 gapMin 保证最小空隙容得下摔落摊开的身体（不楔在两块之间）；
+  // 上限让「当前块半径 + 间距 + 新块半径 = 中心距」恒 < maxJump − 安全余量，蓄满力必够得着
+  const gapRaw = lerp(C.gap0, C.gap1, t) * (1 - C.gapJitter + rand() * C.gapJitter * 2);
+  // 中心距 = prev.r + gap + r，上限 jumpLength(1)−3.5：即使玩家从当前块边缘(perfectR)起跳也够得着下一块中心
+  const gap = clamp(gapRaw, C.gapMin, jumpLength(1) - 3.5 - prev.r - r);
   const h = clamp(prev.h + (rand() * 2 - 1) * C.hStep, C.hMin, C.hMax);
   const d = prev.r + gap + r; // 中心距 = 半径 + 空隙 + 半径
   // 彩蛋柱抽签：礼盒 / 蛋糕 / 唱片机，其余普通（概率在 config.bonusOdds）
@@ -306,13 +312,14 @@ function landOn(s: GameState, x: number, z: number, off: number): GameEvent[] {
   if (off <= C.perfectR) {
     s.combo += 1;
     s.maxCombo = Math.max(s.maxCombo, s.combo);
-    s.score += 2 ** Math.min(s.combo, C.centerCap);
-    events.push('center');
-    // 彩蛋柱：中心落地在连击分之外追加固定加分
+    const comboGain = 2 ** Math.min(s.combo, C.centerCap);
+    s.score += comboGain;
+    // 中心落地先发 center（带连击分），彩蛋柱再追加 bonus（带彩蛋分）：渲染层据此分别飘字
+    events.push({ type: 'center', comboGain, bonusGain: 0, kind: tgt.kind });
     const bonus = tileBonus(tgt.kind);
     if (bonus > 0) {
       s.score += bonus;
-      events.push('bonus');
+      events.push({ type: 'bonus', comboGain, bonusGain: bonus, kind: tgt.kind });
     }
   } else {
     s.combo = 0;

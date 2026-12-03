@@ -27,16 +27,37 @@ export type Phase = 'ready' | 'charging' | 'flying' | 'falling' | 'dead';
 /** 死亡原因，渲染层用它出毒舌文案 */
 export type DeathCause = 'short' | 'overshoot' | 'fell' | 'side';
 
-/** tick 期间产生的事件，渲染层据此播动画/音效，不参与逻辑 */
-export type GameEvent =
+/** 简单事件：渲染层只按种类播动画/音效，不携带数据 */
+export type SimpleEvent =
   | 'jump' // 起跳
   | 'land' // 普通落地（连击清零）
-  | 'center' // 中心落地（连击+1）
-  | 'bonus' // 彩蛋柱中心落地（center 之外追加的固定加分事件）
   | 'turn' // 落地后路径转向 90°（渲染层转相机）
   | 'fall' // 脱靶进入坠落（渲染层跟拍 + 摔落音效）
   | 'death' // 坠落出界，死亡（渲染层延迟弹结算）
   | 'newbest'; // 刷新最高分
+
+/** center/bonus 事件附带的信息：渲染层在主角头顶飘出加分（纯展示，不参与逻辑） */
+export interface LandInfo {
+  /** 中心落地得到的连击分 */
+  comboGain: number;
+  /** 彩蛋柱追加的固定加分（普通柱为 0） */
+  bonusGain: number;
+  /** 彩蛋柱种类 */
+  kind: Tile['kind'];
+}
+
+/** 中心落地（连击+1），携带本次连击分 */
+export interface CenterEvent extends LandInfo {
+  type: 'center';
+}
+
+/** 彩蛋柱中心落地（center 之外追加的固定加分），携带彩蛋分 */
+export interface BonusEvent extends LandInfo {
+  type: 'bonus';
+}
+
+/** tick 期间产生的事件，渲染层据此播动画/音效，不参与逻辑 */
+export type GameEvent = SimpleEvent | CenterEvent | BonusEvent;
 
 export interface GameState {
   /** 伪随机流状态（xorshift32），决定无尽块的间距/半径/高度/色相/转向 */

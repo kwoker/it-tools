@@ -44,6 +44,9 @@ const fin = (n) => Number.isFinite(n);
 
 const DT = 1 / 240; // 固定小步长，模拟渲染帧推进
 
+/** 按种类过滤事件（center/bonus 事件是带数据的对象，其余是纯字面量） */
+const evOf = (events, type) => events.filter((e) => e === type || e.type === type);
+
 /** 推进到状态机静止（一次跳的完整过程：蓄力→起跳→落地/坠落→死亡） */
 function playOneJump(s, holdSec) {
   const events = [];
@@ -98,8 +101,10 @@ for (let seed = 1; seed <= 50; seed++) {
     const onTop = Math.abs(s.py - cur.h) < 1e-6;
     const off = Math.hypot(s.px - cur.cx, s.pz - cur.cz);
     assert(onTop && off <= cur.r + 1e-9, `seed ${seed} step ${step} 落地位置不在块顶（off=${off} r=${cur.r}）`);
-    assert(ev.includes('center'), `seed ${seed} step ${step} 瞄准中心未判 center`);
-    assert(ev.filter((e) => e === 'center' || e === 'land').length === 1, `一次跳产生多次落地事件`);
+    assert(evOf(ev, 'center').length > 0, `seed ${seed} step ${step} 瞄准中心未判 center`);
+    // 落地只有一次：普通落地发 land；中心落地发 center，彩蛋柱再追加 bonus（同一次落地的两条事件）
+    assert(ev.filter((e) => e === 'land' || e.type === 'center').length === 1, `一次跳产生多次落地事件`);
+    assert(evOf(ev, 'bonus').length <= 1, `彩蛋柱 bonus 事件重复`);
     // 转向事件后方向必须仍是轴向单位向量
     if (ev.includes('turn')) {
       const ax = Math.abs(s.dirX) === 1 || Math.abs(s.dirZ) === 1;
@@ -214,7 +219,10 @@ console.log('▶ 彩蛋柱计分');
     const ev = playOneJump(s, aimCenter(s));
     // 首跳中心落地连击 1 → 2 分 + 彩蛋固定加分
     assert(s.score - before === 2 + logic.tileBonus(tgt.kind), `seed ${seed} 彩蛋柱得分 ${s.score - before} ≠ ${2 + logic.tileBonus(tgt.kind)}`);
-    assert(ev.includes('center') && ev.includes('bonus'), `seed ${seed} 彩蛋柱未同时发 center+bonus`);
+    // 彩蛋柱中心落地发 center（带连击分）+ bonus（带彩蛋分）两条事件
+    const bonusEv = evOf(ev, 'bonus')[0];
+    assert(bonusEv && bonusEv.bonusGain === logic.tileBonus(bonusEv.kind), `seed ${seed} 彩蛋柱 bonus 事件未带彩蛋分`);
+    assert(evOf(ev, 'center')[0]?.comboGain === 2, `seed ${seed} 彩蛋柱 center 事件未带连击分`);
   }
   assert(checked >= 5, `彩蛋柱取样不足（${checked}）`);
 }
