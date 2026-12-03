@@ -59,9 +59,10 @@ export function createFx(scene: THREE.Scene): GameFx {
   }
   const energyColorLow = new THREE.Color(0x2ee6a8); // 亮翡翠青：刚起步
   const energyColorHigh = new THREE.Color(0xffa716); // 炽金橙：蓄满高热
+  const energyColorScratch = new THREE.Color(); // 复用色对象：免蓄力期每帧 clone 产生 GC 抖动（移动端卡顿元凶）
 
   function chargeEnergy(blockX: number, blockY: number, blockZ: number, px: number, py: number, pz: number, p: number) {
-    const color = energyColorLow.clone().lerp(energyColorHigh, p);
+    const color = energyColorScratch.copy(energyColorLow).lerp(energyColorHigh, p);
     // 蓄力越深，每帧发射越多、光点越大
     const n = 2 + (p > 0.5 ? 1 : 0) + (p >= 1 ? 2 : 0);
     let used = 0;

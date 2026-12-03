@@ -147,9 +147,11 @@
   }
 
   // ---------- three.js 场景 ----------
+  // 移动端丝滑关键：软阴影 PCFSoft 在手机 GPU 上开销是基础 PCF 的数倍，降到 PCF +
+  // 阴影贴图 1024（视觉差异手机上几乎看不出，但每帧阴影重算成本降 4 倍）
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // 电影级色调映射：高光柔和、颜色过渡不生硬
   renderer.toneMappingExposure = 1.12;
 
@@ -165,7 +167,9 @@
   const sun = new THREE.DirectionalLight(0xffffff, 1.35);
   sun.position.set(40, 70, 26);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  // 阴影贴图 1024：手机上每帧重算阴影贴图的成本降 4 倍（2048²→1024²），
+  // 配合 PCF 阴影在正交俯视角下的卡通风格里几乎无视觉差异
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -70;
   sun.shadow.camera.right = 70;
   sun.shadow.camera.top = 70;
