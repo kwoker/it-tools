@@ -13,9 +13,6 @@
   // ---------- DOM ----------
   const $ = (id: string) => document.getElementById(id)!;
   const stage = $('jp-stage');
-  const bgA = document.querySelector('#jp-bg i.a') as HTMLElement;
-  const bgB = document.querySelector('#jp-bg i.b') as HTMLElement;
-  const bgC = document.querySelector('#jp-bg i.c') as HTMLElement;
   const canvas = $('jp-canvas') as HTMLCanvasElement;
   const elScore = $('jp-score');
   const elBigScore = $('jp-big-score');
@@ -64,7 +61,6 @@
   let chargeP = 0; // 当前蓄力比例（渲染层缓存）
   let fullPulse = 0; // 满格后能量脉冲抖动（渲染层纯视觉）
   let fullPulsed = false; // 蓄力满格提示只发一次
-  let bgPhase = 0; // 背景柔渐变色块漂移相位（渲染层纯视觉）
   let playerYaw = Math.PI / 2; // 小人朝向平滑插值（开局 dir=(1,0) → yaw=π/2）
   let smoothScore = 0; // 地面渐变用的平滑分数（指数逼近 s.score，颜色连续无跳变）
 
@@ -180,7 +176,7 @@
   scene.add(sun, sun.target);
 
   // 地面：大平面接住阴影。颜色刻意压暗（柱顶本色才跳得出来），
-  // 色相随 bgPhase 在三个柔和大地色之间极缓插值——「地图慢慢渐变」落在地面而不是只在天上
+  // 色相随分数（smoothScore）在三个柔和大地色之间极缓插值——「地图慢慢渐变」落在地面而不是只在天上
   const GROUND_STOPS = [
     { h: 0.11, s: 0.14, l: 0.77 }, // 暖米（基调 0xd8d2c7 同色）
     { h: 0.24, s: 0.13, l: 0.77 }, // 淡草绿
@@ -729,13 +725,8 @@
     // 头顶飘分推进（center/bonus 加分升起淡出）
     floaters.update(dt);
 
-    // 背景柔渐变极慢漂移：三色块沿椭圆轨道缓移（约 40s 一圈），幅度大到肉眼可见但不抢戏
-    bgPhase += dt * (Math.PI * 2 / 40);
-    const dx = Math.cos(bgPhase) * 10;
-    const dy = Math.sin(bgPhase) * 7;
-    bgA.style.transform = `translate(${dx}vmax, ${dy}vmax)`;
-    bgB.style.transform = `translate(${-dx}vmax, ${-dy}vmax)`;
-    bgC.style.transform = `translate(${-dy * 0.8}vmax, ${dx * 0.8}vmax)`; // 第三块走正交轨道，层次错开
+    // 背景柔渐变漂移已交给纯 CSS @keyframes（合成器驱动）：blur 色块不再被 JS 每帧改
+    // transform——那是手机闪屏卡顿的根因（每帧重光栅化巨大模糊层）。
     // 地面色随分数渐变（用户定义的「背景渐变」= 地面颜色随跳的远近慢慢变）：每 30 分一档循环插值
     // smoothScore 指数逼近真实分，颜色连续变化无跳变；同明度微色相偏移，不抢柱子对比度
     {
