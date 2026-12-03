@@ -1,0 +1,267 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = '周易卜卦 · 大衍筮法 | 码得清玩具箱';
+const description = '周易线上卜卦：大衍筮法五十蓍草分二挂一揲四归奇十八变成卦，金钱课三枚铜钱六掷成卦，变爻占断严格按朱熹易学启蒙七条规则，六十四卦卦爻辞全文通行本录入，概率分布经大样本验证。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 周易卜卦</nav>
+    <h1>☯ 周易卜卦</h1>
+    <p class="sub">
+      大衍筮法：五十蓍草，分二挂一揲四归奇，三变成一爻，十八变成一卦——概率严格 1:3:5:7。
+      心里默念所问之事，起一卦。<b>算法按《系辞》程序复刻，占断按朱熹《易学启蒙》七条</b>。
+    </p>
+  </section>
+
+  <div class="calc-panel">
+    <div class="calc-grid">
+      <div class="field">
+        <label for="question">所问何事（可不填，心诚则灵）</label>
+        <input type="text" id="question" placeholder="如：这次跳槽该不该去？" />
+      </div>
+      <div class="field">
+        <label for="mode">起卦方式</label>
+        <select id="mode">
+          <option value="yarrow">大衍筮法 · 五十蓍草（正宗，略慢）</option>
+          <option value="coins">金钱课 · 三枚铜钱（快捷）</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn" id="go">☯ 起卦</button>
+    </div>
+    <div id="casting" class="casting" hidden>
+      <p class="cast-status" id="cast-status">…</p>
+      <div id="cast-lines"></div>
+    </div>
+  </div>
+
+  <div class="result" id="result" hidden>
+    <div class="result-head" id="result-head"></div>
+    <div class="gua-grid">
+      <div class="gua-card" id="ben-card">
+        <h3></h3>
+        <div class="gua-symbol"></div>
+        <p class="gua-judgement"></p>
+        <p class="gua-image"></p>
+        <p class="gua-advice"></p>
+      </div>
+      <div class="gua-card" id="zhi-card">
+        <h3></h3>
+        <div class="gua-symbol"></div>
+        <p class="gua-judgement"></p>
+        <p class="gua-image"></p>
+        <p class="gua-advice"></p>
+      </div>
+      <div class="gua-card judge-card" id="judge-card">
+        <h3>占断</h3>
+        <p class="judge-rule"></p>
+        <div class="judge-main"></div>
+        <div class="judge-aux" hidden></div>
+        <p class="judge-advice"></p>
+      </div>
+    </div>
+    <div class="changing-detail" id="changing-detail" hidden>
+      <h3>动爻细看</h3>
+      <ul id="changing-list"></ul>
+    </div>
+  </div>
+
+  <section class="prose" style="margin-top:36px">
+    <h2>算法口径</h2>
+    <ul>
+      <li><b>大衍筮法</b>：四十九策每变「分二→挂一→揲四→归奇」（余零按四计归扐），三变成一爻，十八变成一卦。理论概率老阴 1/16、老阳 3/16、少阳 5/16、少阴 7/16，自测以四万爻大样本验证。</li>
+      <li><b>金钱课</b>：三枚铜钱六掷，背面记 3 字面记 2，和为 6/7/8/9 定老少，概率 1/8 : 3/8 : 3/8 : 1/8。</li>
+      <li><b>变爻占断</b>：按朱熹《易学启蒙》七条——无变占本卦卦辞；一变占本卦变爻；二变以上变爻为主；三变本卦之卦贞悔并占；四变占之卦二不变爻以下爻为主；五变占之卦不变爻；六变乾坤用用九用六、余卦占之卦卦辞。</li>
+      <li><b>卦爻辞</b>：六十四卦卦辞、三百八十四爻辞及用九用六以通行本录入，白话为简释仅供参考。</li>
+      <li>占卜仅供娱乐自省，人生决策请靠分析与行动，别把卦辞当指南针。</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .casting { margin-top: 18px; border-top: 1px dashed var(--line, #ddd); padding-top: 14px; }
+  .cast-status { font-size: 13px; opacity: 0.7; margin: 0 0 10px; }
+  .result { margin-top: 24px; }
+  .result-head { font-size: 20px; font-weight: 800; padding: 12px 16px; border-left: 4px solid var(--accent, #888); background: var(--card, rgba(127,127,127,.08)); border-radius: 0 12px 12px 0; }
+  .gua-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .gua-card { border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 16px; }
+  .gua-card h3 { margin: 0 0 10px; font-size: 16px; }
+  .gua-judgement { font-size: 14px; line-height: 1.8; margin: 8px 0 0; }
+  .gua-image { font-size: 13px; opacity: 0.7; margin: 6px 0 0; }
+  .gua-advice { font-size: 13px; opacity: 0.85; margin: 8px 0 0; }
+  .judge-card { background: var(--card, rgba(127,127,127,.06)); }
+  .judge-rule { font-size: 13px; opacity: 0.7; margin: 0; }
+  .judge-main { margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--accent, #888); font-size: 14px; line-height: 1.8; }
+  .judge-aux { margin-top: 8px; padding: 8px 12px; border-left: 3px dashed var(--line, #bbb); font-size: 13px; line-height: 1.8; opacity: 0.85; }
+  .judge-advice { font-size: 13px; margin: 10px 0 0; opacity: 0.85; }
+  .changing-detail { margin-top: 18px; border: 1px solid var(--line, #ddd); border-radius: 14px; padding: 18px; }
+  .changing-detail h3 { margin: 0 0 10px; font-size: 15px; }
+  .changing-detail ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.7; }
+  @media (max-width: 860px) { .gua-grid { grid-template-columns: 1fr; } }
+</style>
+
+<style>
+  /* 起卦动画与卦象由 JS 动态插入，Astro scoped 选择器不匹配，必须 :global() */
+  :global(.yao-row) { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+  :global(.yao-bars) { display: flex; gap: 6px; width: 88px; }
+  :global(.yao-bar) { height: 12px; flex: 1; background: var(--accent, #666); border-radius: 3px; animation: yao-in .3s ease both; }
+  :global(.yao-bar.yin-gap) { visibility: hidden; }
+  :global(.yao-label) { font-size: 13px; opacity: 0.75; }
+  :global(.yao-mark) { font-size: 12px; font-weight: 700; color: #cf7a3c; }
+  @keyframes yao-in { from { opacity: 0; transform: translateY(-6px) scaleY(0.4); } to { opacity: 1; transform: none; } }
+  :global(.gua-symbol .yao-row) { padding: 2px 0; }
+  :global(.gua-symbol .yao-bar) { animation: none; height: 9px; }
+  :global(.gua-symbol.is-zhi .yao-bar.is-flipped) { background: #cf7a3c; }
+  :global(.gua-symbol .yao-mark) { display: none; }
+  :global(.gua-symbol.is-ben .yao-mark) { display: inline; }
+</style>
+
+<script>
+  import { cast } from '../../games/iching/yarrow';
+  import { judge, lineLabel } from '../../games/iching/judge';
+  import type { CastResult, Hexagram } from '../../games/iching/types';
+
+  const questionEl = document.getElementById('question') as HTMLInputElement;
+  const modeEl = document.getElementById('mode') as HTMLSelectElement;
+  const goBtn = document.getElementById('go') as HTMLButtonElement;
+  const castingEl = document.getElementById('casting') as HTMLElement;
+  const statusEl = document.getElementById('cast-status') as HTMLElement;
+  const linesEl = document.getElementById('cast-lines') as HTMLElement;
+  const resultEl = document.getElementById('result') as HTMLElement;
+  const headEl = document.getElementById('result-head') as HTMLElement;
+  const detailEl = document.getElementById('changing-detail') as HTMLElement;
+  const detailList = document.getElementById('changing-list') as HTMLElement;
+
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  /** 一行卦爻 DOM：阳爻一条整杠，阴爻两段断杠；变爻带 ○/× 标记 */
+  function yaoRow(idx: number, yang: boolean, changing: boolean): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'yao-row';
+    const bars = document.createElement('div');
+    bars.className = 'yao-bars';
+    if (yang) {
+      const bar = document.createElement('div');
+      bar.className = 'yao-bar';
+      bars.appendChild(bar);
+    } else {
+      for (const _ of [0, 1]) {
+        const seg = document.createElement('div');
+        seg.className = 'yao-bar';
+        bars.appendChild(seg);
+        const gap = document.createElement('div');
+        gap.className = 'yao-bar yin-gap';
+        bars.appendChild(gap);
+      }
+    }
+    row.appendChild(bars);
+    const label = document.createElement('span');
+    label.className = 'yao-label';
+    label.textContent = `${lineLabel(idx, yang ? 'yang' : 'yin')}爻`;
+    row.appendChild(label);
+    if (changing) {
+      const mark = document.createElement('span');
+      mark.className = 'yao-mark';
+      mark.textContent = yang ? '○ 老阳动' : '× 老阴动';
+      row.appendChild(mark);
+    }
+    return row;
+  }
+
+  /** 卦象图（本卦标动爻，之卦标翻转爻） */
+  function fillSymbol(el: HTMLElement, gua: Hexagram, cast: CastResult, isBen: boolean) {
+    el.textContent = '';
+    el.classList.add(isBen ? 'is-ben' : 'is-zhi');
+    cast.lines.forEach((line, i) => {
+      const row = yaoRow(i, line.yao === 'yang', isBen && line.changing);
+      el.appendChild(row);
+    });
+  }
+
+  function fillGuaCard(cardSel: string, gua: Hexagram) {
+    const card = document.querySelector(cardSel)!;
+    (card.querySelector('h3') as HTMLElement).textContent = `${gua.no}. ${gua.name}卦（${gua.lower}下${gua.upper}上）`;
+    (card.querySelector('.gua-judgement') as HTMLElement).textContent = `卦辞：${gua.judgement}`;
+    (card.querySelector('.gua-image') as HTMLElement).textContent = `《象》曰：${gua.image}`;
+    (card.querySelector('.gua-advice') as HTMLElement).textContent = gua.advice;
+  }
+
+  const YAO_POS = ['一', '二', '三', '四', '五', '六'];
+
+  async function divineNow() {
+    goBtn.disabled = true;
+    resultEl.hidden = true;
+    detailEl.hidden = true;
+    linesEl.textContent = '';
+    castingEl.hidden = false;
+    try {
+      const castResult = cast(modeEl.value as CastResult['mode']);
+      const rituals = modeEl.value === 'yarrow'
+        ? ['五十蓍草，取一不用……', '分二挂一，揲四归奇……', '三变成爻，十有八变……']
+        : ['铜钱三枚，净手诚心……', '掷地六次，自下而上……'];
+      for (const r of rituals) {
+        statusEl.textContent = r;
+        await sleep(500);
+      }
+      for (let i = 0; i < 6; i++) {
+        const line = castResult.lines[i]!;
+        statusEl.textContent = `成第${YAO_POS[i]}爻：${lineLabel(i, line.yao)}（${line.value === 9 ? '老阳' : line.value === 8 ? '少阴' : line.value === 7 ? '少阳' : '老阴'}）`;
+        linesEl.appendChild(yaoRow(i, line.yao === 'yang', line.changing));
+        await sleep(360);
+      }
+
+      const j = judge(castResult);
+      const q = questionEl.value.trim();
+      headEl.textContent = `${q ? `问「${q}」——` : ''}${castResult.benGua.name}之${castResult.changingIdx.length ? castResult.zhiGua.name : castResult.benGua.name}卦 · ${j.rule}`;
+
+      fillGuaCard('#ben-card', castResult.benGua);
+      fillSymbol(document.querySelector('#ben-card .gua-symbol') as HTMLElement, castResult.benGua, castResult, true);
+      fillGuaCard('#zhi-card', castResult.zhiGua);
+      fillSymbol(document.querySelector('#zhi-card .gua-symbol') as HTMLElement, castResult.zhiGua, castResult, false);
+      (document.querySelector('#zhi-card h3') as HTMLElement).textContent = castResult.changingIdx.length
+        ? `之卦：${castResult.zhiGua.no}. ${castResult.zhiGua.name}卦（${castResult.zhiGua.lower}下${castResult.zhiGua.upper}上）`
+        : `${castResult.benGua.name}卦（六爻安静，无之卦）`;
+
+      const jc = document.getElementById('judge-card')!;
+      (jc.querySelector('.judge-rule') as HTMLElement).textContent = `${j.rule}——${j.basis}`;
+      const mainEl = jc.querySelector('.judge-main') as HTMLElement;
+      mainEl.innerHTML = '';
+      const mainLabel = document.createElement('strong');
+      mainLabel.textContent = `${j.mainLabel}：`;
+      mainEl.appendChild(mainLabel);
+      mainEl.appendChild(document.createTextNode(j.main));
+      const auxEl = jc.querySelector('.judge-aux') as HTMLElement;
+      if (j.aux) {
+        auxEl.hidden = false;
+        auxEl.textContent = `${j.auxLabel}：${j.aux}`;
+      } else {
+        auxEl.hidden = true;
+      }
+      (jc.querySelector('.judge-advice') as HTMLElement).textContent = j.advice;
+
+      detailList.textContent = '';
+      if (castResult.changingIdx.length) {
+        detailEl.hidden = false;
+        for (const i of castResult.changingIdx) {
+          const li = document.createElement('li');
+          li.textContent = `${lineLabel(i, castResult.lines[i]!.yao)}（本卦）：${castResult.benGua.lines[i]}`;
+          detailList.appendChild(li);
+        }
+      }
+
+      statusEl.textContent = '卦成。';
+      resultEl.hidden = false;
+      resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err) {
+      statusEl.textContent = err instanceof Error ? err.message : '起卦出错';
+    } finally {
+      goBtn.disabled = false;
+    }
+  }
+
+  goBtn.addEventListener('click', divineNow);
+</script>
