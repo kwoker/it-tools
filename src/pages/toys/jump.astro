@@ -1,0 +1,445 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = `跳格子 · 无尽蓄力跳 | ${SITE.name}玩具箱`;
+const description = '按住蓄力，松手起跳，落点必须在下一块格子里。跳中中心连击翻倍，落空即死。无尽模式，跳到死为止。纯浏览器本地运行。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <!-- 全屏舞台：盖住整站，ESC 收工（老板屏开着时 ESC 先归老板屏） -->
+  <div id="jp-stage">
+    <header class="jp-hud">
+      <div class="jp-hud-l">
+        <h1>🦘 跳格子</h1>
+        <p>按住蓄力 · 松手起跳 · 落空即死</p>
+      </div>
+      <div class="jp-hud-r">
+        <span class="jp-stat">分数 <b id="jp-score">0</b></span>
+        <span class="jp-stat">最高 <b id="jp-best">0</b></span>
+        <span class="jp-stat">连击 <b id="jp-combo">0</b></span>
+        <button class="jp-btn ghost" id="jp-exit" type="button">收工 ESC</button>
+      </div>
+    </header>
+
+    <canvas id="jp-canvas" aria-label="跳格子游戏画面"></canvas>
+
+    <!-- 首次进入引导（起跳一次后隐藏） -->
+    <div id="jp-hint" class="jp-hint">👇 按住屏幕任意位置蓄力，松手起跳</div>
+
+    <!-- 死亡结算层 -->
+    <div id="jp-over" class="jp-over" hidden>
+      <div class="jp-over-card">
+        <p id="jp-over-cause" class="jp-over-cause"></p>
+        <p class="jp-over-score"><b id="jp-over-score">0</b> 分</p>
+        <p id="jp-over-best" class="jp-over-best"></p>
+        <div class="jp-over-btns">
+          <button class="jp-btn" id="jp-retry" type="button">↺ 再来一局</button>
+          <button class="jp-btn ghost" id="jp-over-exit" type="button">收工 ESC</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 收工后露出的回入口 -->
+  <section id="jp-rest" class="detail-hero" hidden>
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 跳格子</nav>
+    <h1>🦘 跳格子</h1>
+    <p class="sub">无尽蓄力跳：按住蓄力、松手起跳，落空即死，跳中中心连击翻倍。</p>
+    <p><button class="jp-btn" id="jp-enter" type="button">▶ 开工</button></p>
+  </section>
+</Base>
+
+<style>
+  /* 全屏舞台盖住整站（同 connect/survivor 先例） */
+  #jp-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #0b0f17;
+    display: flex;
+    flex-direction: column;
+  }
+  #jp-stage.hidden { display: none; }
+
+  .jp-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 18px;
+    color: #cbd5e1;
+    background: rgba(11, 15, 23, 0.85);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    z-index: 2;
+  }
+  .jp-hud-l { display: flex; align-items: baseline; gap: 12px; }
+  .jp-hud-l h1 { margin: 0; font-size: 18px; }
+  .jp-hud-l p { margin: 0; font-size: 12px; opacity: 0.6; }
+  .jp-hud-r { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+  .jp-stat b { color: #38bdf8; font-size: 16px; }
+
+  .jp-btn {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #38bdf8, #6366f1);
+    color: #0b0f17;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .jp-btn.ghost {
+    background: transparent;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    color: #cbd5e1;
+    font-weight: 400;
+  }
+  .jp-btn:hover { filter: brightness(1.15); }
+
+  #jp-canvas { flex: 1; display: block; touch-action: none; cursor: pointer; min-height: 0; }
+
+  .jp-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 18%;
+    transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #7dd3fc;
+    font-size: 14px;
+    pointer-events: none;
+    animation: jp-float 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes jp-float { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -8px); } }
+  .jp-hint.off { display: none; }
+
+  .jp-over {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(7, 10, 16, 0.72);
+    backdrop-filter: blur(3px);
+    z-index: 3;
+  }
+  /* 作者 display:flex 会盖掉 [hidden] 的 UA display:none，这里必须显式声明 */
+  .jp-over[hidden] { display: none; }
+  .jp-over-card {
+    text-align: center;
+    padding: 34px 48px;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #cbd5e1;
+  }
+  .jp-over-cause { margin: 0 0 10px; font-size: 15px; color: #f87171; }
+  .jp-over-score { margin: 0; font-size: 15px; }
+  .jp-over-score b { font-size: 42px; color: #38bdf8; }
+  .jp-over-best { margin: 4px 0 18px; font-size: 13px; opacity: 0.6; }
+  .jp-over-btns { display: flex; gap: 12px; justify-content: center; }
+
+  #jp-rest { max-width: 640px; margin: 40px auto; padding: 0 20px; text-align: left; }
+</style>
+
+<script>
+  import { CONFIG as C } from '../../games/jump/config';
+  import { chargePower, createState, release, startCharge, tick, jumpLength } from '../../games/jump/engine';
+  import { hashSeed } from '../../games/jump/rng';
+  import { loadProgress, record } from '../../games/jump/progress';
+  import { webStore } from '../../games/jump/storage';
+  import type { GameState, Tile } from '../../games/jump/types';
+
+  // ---------- DOM ----------
+  const $ = (id: string) => document.getElementById(id)!;
+  const stage = $('jp-stage');
+  const canvas = $('jp-canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const elScore = $('jp-score');
+  const elBest = $('jp-best');
+  const elCombo = $('jp-combo');
+  const elHint = $('jp-hint');
+  const elOver = $('jp-over');
+  const elOverCause = $('jp-over-cause');
+  const elOverScore = $('jp-over-score');
+  const elOverBest = $('jp-over-best');
+  const rest = $('jp-rest');
+
+  const ROAST: Record<string, string> = {
+    short: '还没跳到格子就落地了——这次 commit 连编译都没过。',
+    overshoot: '用力过猛，直接把下一块格子踩穿过去了。',
+    fell: '飞得连 issue 都复现不了，查无此人。',
+  };
+
+  // ---------- 进度 ----------
+  let progress = loadProgress(webStore);
+  elBest.textContent = String(progress.best);
+
+  // ---------- 状态 ----------
+  let s: GameState = createState(hashSeed(String(Math.floor(Date.now() / 86400000))) ^ Date.now());
+  let jumpsThisRun = 0; // 本局成功跳数（结算用）
+  let charging = false; // 输入层按下标记（与 s.phase 的 charging 同步，防按键重复触发）
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- 画布尺寸 ----------
+  let W = 0; let H = 0; let DPR = 1;
+  let scale = 8; // 像素/世界单位
+  function resize() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    const r = canvas.getBoundingClientRect();
+    W = r.width; H = r.height;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    scale = H / 30; // 竖直可见 30 个世界单位
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  // ---------- 粒子与飘字 ----------
+  interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; }
+  interface FloatText { x: number; y: number; text: string; life: number; color: string; }
+  const parts: Particle[] = [];
+  const floats: FloatText[] = [];
+
+  function dust(x: number, y: number, n: number) {
+    if (reduceMotion) return;
+    for (let i = 0; i < n; i++) {
+      parts.push({
+        x, y,
+        vx: (Math.random() * 2 - 1) * 8,
+        vy: Math.random() * 14,
+        life: 0, max: 0.4 + Math.random() * 0.3,
+      });
+    }
+  }
+
+  // ---------- HUD ----------
+  function syncHud() {
+    elScore.textContent = String(s.score);
+    elCombo.textContent = s.combo > 0 ? `×${2 ** Math.min(s.combo, C.centerCap)}` : '0';
+  }
+
+  // ---------- 死亡结算 ----------
+  function showOver() {
+    const { next, newBest } = record(webStore, progress, s.score, jumpsThisRun, s.maxCombo);
+    progress = next;
+    elBest.textContent = String(progress.best);
+    elOverCause.textContent = ROAST[s.deathCause ?? 'fell'] ?? ROAST.fell!;
+    elOverScore.textContent = String(s.score);
+    elOverBest.textContent = newBest ? '🎉 新纪录！' : `历史最高 ${progress.best} 分`;
+    elOver.hidden = false;
+  }
+
+  function restart() {
+    s = createState((Math.random() * 0xffffffff) >>> 0);
+    jumpsThisRun = 0;
+    parts.length = 0;
+    floats.length = 0;
+    elOver.hidden = true;
+    syncHud();
+  }
+
+  // ---------- 输入 ----------
+  function onDown() {
+    if (s.phase === 'dead') return;
+    if (elHint.classList.contains('off') === false && s.phase === 'ready') elHint.classList.add('off');
+    if (s.phase !== 'ready' || charging) return;
+    charging = true;
+    startCharge(s);
+  }
+  function onUp() {
+    if (!charging) return;
+    charging = false;
+    const ev = release(s);
+    if (ev.includes('jump')) dust(s.px, s.py, 6);
+  }
+
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
+  addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', onUp);
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.repeat) { e.preventDefault(); onDown(); }
+  });
+  addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); onUp(); } });
+
+  function exitGame() {
+    stage.classList.add('hidden');
+    rest.hidden = false;
+  }
+  function enterGame() {
+    stage.classList.remove('hidden');
+    rest.hidden = true;
+    resize();
+  }
+  $('jp-exit').addEventListener('click', exitGame);
+  $('jp-over-exit').addEventListener('click', exitGame);
+  $('jp-enter').addEventListener('click', enterGame);
+  $('jp-retry').addEventListener('click', restart);
+
+  addEventListener('keydown', (e) => {
+    // 老板屏开着时 ESC 先归老板屏（全站约定）
+    if (e.key === 'Escape' && !document.documentElement.dataset.boss) exitGame();
+  });
+
+  // ---------- 渲染 ----------
+  const camX = () => s.px - (W / scale) * 0.38; // 相机：玩家保持在屏宽 38% 处
+  const sx = (x: number) => (x - camX()) * scale;
+  const sy = (y: number) => H - (y + 2) * scale; // 世界 y=-2 映射到画布底
+
+  const STARS = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * 0.55, r: Math.random() * 1.4 + 0.4 }));
+
+  function drawBg() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0b0f17');
+    g.addColorStop(0.75, '#101828');
+    g.addColorStop(1, '#0d1420');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // 视差星点：横向按相机 0.2 倍速移动
+    ctx.fillStyle = 'rgba(148,163,184,0.35)';
+    for (const st of STARS) {
+      const x = ((st.x * W * 2 - camX() * scale * 0.2) % (W * 2) + W * 2) % (W * 2) - W * 0.5;
+      ctx.beginPath();
+      ctx.arc(x, st.y * H, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawTile(t: Tile, isCur: boolean, isNext: boolean) {
+    const x = sx(t.x); const y = sy(t.top);
+    const w = t.w * scale; const h = (t.top + 2) * scale; // 到地面基线以下的厚度
+    if (x + w < -20 || x > W + 20) return;
+
+    // 格身：深色代码块
+    ctx.fillStyle = isCur ? '#1e293b' : '#16202f';
+    ctx.fillRect(x, y, w, h);
+    // 霓虹顶边
+    ctx.fillStyle = isNext ? '#38bdf8' : '#334155';
+    ctx.fillRect(x, y, w, 3);
+    // 顶面中心刻度（下一格的目标提示）
+    if (isNext) {
+      ctx.fillStyle = 'rgba(56,189,248,0.5)';
+      ctx.fillRect(x + w / 2 - 1, y + 3, 2, 5);
+    }
+    // 代码块符号 </>，呼应"踩过的格是 commit"
+    ctx.fillStyle = 'rgba(148,163,184,0.18)';
+    ctx.font = `${Math.min(14, w * 0.3)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText('</>', x + w / 2, y + h * 0.5);
+  }
+
+  function drawPlayer() {
+    // 蓄力时压扁抖动，飞行中前倾
+    let sq = 1;
+    if (s.phase === 'charging') sq = 1 - chargePower(s.chargeTime) * 0.35;
+    const size = 1.6 * scale; // 1.6 世界单位见方
+    const x = sx(s.px); const y = sy(s.py);
+    ctx.save();
+    ctx.translate(x, y);
+    if (s.phase === 'flying') ctx.rotate(Math.atan2(-s.vy, s.vx) * 0.3);
+    ctx.scale(1 / sq, sq);
+    // 身体
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(-size / 2, -size, size, size, size * 0.22);
+    ctx.fill();
+    // 眼睛
+    ctx.fillStyle = '#0b0f17';
+    ctx.beginPath();
+    ctx.arc(-size * 0.14, -size * 0.62, size * 0.09, 0, Math.PI * 2);
+    ctx.arc(size * 0.14, -size * 0.62, size * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCharge() {
+    if (s.phase !== 'charging') return;
+    const p = chargePower(s.chargeTime);
+    // 蓄力条：玩家头顶，随蓄力变红
+    const x = sx(s.px); const y = sy(s.py) - 1.6 * scale - 12;
+    const w = 70 * scale / 8;
+    ctx.fillStyle = 'rgba(15,23,42,0.8)';
+    ctx.fillRect(x - w / 2, y, w, 6);
+    ctx.fillStyle = p < 0.85 ? '#38bdf8' : '#f87171';
+    ctx.fillRect(x - w / 2, y, w * p, 6);
+    // 落点预览弧线：与 release 相同的抛物线配平（含目标格高差），只画轨迹不画落点标记
+    if (p > 0.02) {
+      const tgt = s.tiles[s.idx + 1]!;
+      const L = jumpLength(p);
+      const T = C.flightBase + C.flightSpan * p;
+      const vy0 = (tgt.top - s.py) / T + (C.gravity * T) / 2;
+      ctx.strokeStyle = 'rgba(56,189,248,0.25)';
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const t = (i / 12) * T;
+        const ax = sx(s.px + (L / T) * t);
+        const ay = sy(s.py + vy0 * t - 0.5 * C.gravity * t * t);
+        if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  function drawFx(dt: number) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]!;
+      p.life += dt;
+      if (p.life > p.max) { parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 60 * dt;
+      ctx.fillStyle = `rgba(148,163,184,${1 - p.life / p.max})`;
+      ctx.fillRect(sx(p.x) - 1.5, sy(p.y) - 1.5, 3, 3);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i]!;
+      f.life += dt;
+      if (f.life > 1) { floats.splice(i, 1); continue; }
+      ctx.globalAlpha = 1 - f.life;
+      ctx.fillStyle = f.color;
+      ctx.font = 'bold 20px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(f.text, sx(f.x), sy(f.y + f.life * 3));
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // ---------- 主循环 ----------
+  let last = performance.now();
+  function loop(now: number) {
+    const dt = Math.min((now - last) / 1000, 0.05); // 帧间隔钳制，防切后台回来瞬移
+    last = now;
+
+    if (s.phase !== 'dead') {
+      for (const ev of tick(s, dt)) {
+        if (ev === 'land' || ev === 'center') {
+          jumpsThisRun += 1;
+          dust(s.px, s.py, 10);
+          if (ev === 'center') {
+            floats.push({ x: s.px, y: s.py + 2, text: `PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`, life: 0, color: '#38bdf8' });
+          }
+          syncHud();
+        }
+        if (ev === 'death') { charging = false; syncHud(); showOver(); }
+      }
+    }
+
+    drawBg();
+    const from = Math.max(0, s.idx - 1);
+    for (let i = from; i < s.tiles.length; i++) {
+      drawTile(s.tiles[i]!, i === s.idx, i === s.idx + 1);
+    }
+    drawCharge();
+    drawPlayer();
+    drawFx(dt);
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  syncHud();
+  requestAnimationFrame(loop);
+</script>

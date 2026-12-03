@@ -62,8 +62,13 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 - `workflow/260202-survivor-game.md` — 割草幸存者闯关游戏（网页试水 + 后续小程序复刻）：爽感设计、9 技能池、二轮「怪多/技能酷/横屏大地图/手动捡经验」、三轮「单弹道/拾取圈/时间进度条怪潮/强制横屏」、四轮「画面最大化+设置暂停弹窗/无连杀播报/怪海霸屏/升级预算守恒+指数经验曲线」的改造方案、踩坑、浏览器实测与阶段 TODO（四轮代码与实测已完成，提交/发版待用户要求；阶段十五小程序契约文档待网页试水后启动）。**迭代此游戏时先读此文档**
 - `workflow/260203-survivor-round5.md` — 割草幸存者五轮迭代：飞刀转基础武器（不进卡池、随人物等级成长）、100 级长线成长（每 5 级一次选卡、预算守恒 20 点=4×5）、技能伤害/怪血数值配比重标定、前期刷怪放缓、6 主题地图 + 关卡词条（新鲜感）。**五轮数值/地图改动时按此文档执行**
 - `workflow/260303-survivor-round6.md` — 割草幸存者六轮迭代：弹卡节流 `CARD_GAP=5s` 战斗时间（连升不连环弹卡，守恒不变）、经验曲线调贵、`levelDmgMul` 伤害全局乘区（玩家输出随关卡与怪血同步放大、配比恒定）、多关卡整局配比标定。**六轮数值/节奏改动时按此文档执行**
+- `workflow/261203-jump-game.md` — 跳格子无尽蓄力跳游戏（网页试水 + 后续小程序复刻）：物理/判定/无尽生成设计、手感参数集中在 config.ts、阶段 TODO。**游戏功能迭代时先读此文档**
 
 ## 全局重要记忆
+
+- **`[hidden]` 属性会被作者 display 样式盖掉**：元素带 `hidden` 属性但类里写了 `display:flex/grid/block` 时照样显示（作者样式优先级高于 UA 的 `[hidden]{display:none}`）。跳格子结算层进页面直接弹出即此因。凡是「默认隐藏的弹层/浮层」要么类里显式写 `.x[hidden]{display:none}`，要么改用类名切换（如 `.hidden`）控制
+
+- **跳格子游戏在 `src/games/jump/`**：纯逻辑零 DOM/BOM（types/rng/config/engine/progress/storage），网页 `src/pages/toys/jump.astro` 只做 Canvas 渲染。**无尽模式无关卡**（用户拍板）：跳到死为止。核心约定：手感参数全部集中在 `config.ts`（调平衡只动它）；判定只认下一块格子（跳过头不算落点必死）；起跳 `vy0 = Δh/T + gT/2` 配平抛物线保证到达目标格顶；`chargeForDistance()` 反算蓄力是自测里「完美玩法不死」不变量的基础；起跳 `vy` 公式改动会破坏可达性，需重跑 `scripts/test-jump.mjs` 五组断言
 
 - **接水管通电游戏的核心逻辑在 `src/games/connect/`，纯逻辑零 DOM/BOM 依赖**：关卡生成用逆向生成树保证每关有解，关卡号 → 固定种子 → 布局（无限关卡零内容成本）。改游戏逻辑只动这个目录，网页 `src/pages/toys/connect.astro` 只做渲染；小程序复刻逻辑层原样拷贝，只写渲染/存储/分享适配层，契约见 `frontend/connect-miniapp-contract.md`
 - **Astro scoped CSS 对 JS 动态插入的 DOM 无效**：`innerHTML` 拼出来的元素没有 `data-astro-cid-*` 属性，`.class .child` 形式的 scoped 选择器不匹配，样式必须包 `:global()`。接水管页面因此踩过管道全不可见的坑
