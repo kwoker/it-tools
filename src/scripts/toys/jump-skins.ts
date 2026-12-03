@@ -54,10 +54,10 @@ function buildCoal(): THREE.Group {
   return g;
 }
 
-/** 🐧 企鹅小小：蓝灰蛋身 + 白肚皮 + 橙嘴小翅膀 */
+/** 🐧 企鹅小小：深蓝蛋身 + 白肚皮 + 橙嘴小翅膀 */
 function buildPengu(): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = stdMat(0.58, 0.25, 0.32);
+  const bodyMat = stdMat(0.6, 0.45, 0.36);
   const body = new THREE.Mesh(sphereGeo, bodyMat);
   body.scale.set(1.3, 1.7, 1.3);
   body.position.y = 0.85;
@@ -68,7 +68,7 @@ function buildPengu(): THREE.Group {
   beak.scale.set(0.3, 0.42, 0.3);
   beak.rotation.x = Math.PI / 2;
   beak.position.set(0, 1.26, 0.72);
-  const wingMat = stdMat(0.58, 0.3, 0.26);
+  const wingMat = stdMat(0.6, 0.5, 0.28);
   for (const side of [-1, 1]) {
     const wing = new THREE.Mesh(sphereGeo, wingMat);
     wing.scale.set(0.18, 0.62, 0.44);
@@ -87,10 +87,10 @@ function buildPengu(): THREE.Group {
   return g;
 }
 
-/** 🍡 糯米团：白团子眯眯眼 + 头顶小叶 */
+/** 🍡 糯米团：粉团子眯眯眼 + 头顶小叶（白团在素色地面会隐身，必须着色） */
 function buildDango(): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(sphereGeo, stdMat(0.1, 0.28, 0.95, { roughness: 0.55 }));
+  const body = new THREE.Mesh(sphereGeo, stdMat(0.93, 0.6, 0.78, { roughness: 0.55 }));
   body.scale.set(1.28, 1.14, 1.28);
   body.position.y = 0.66;
   const leaf = new THREE.Mesh(coneGeo, stdMat(0.36, 0.5, 0.55));
@@ -110,22 +110,22 @@ function buildDango(): THREE.Group {
   return g;
 }
 
-/** 🐥 充电小鸡：黄团 + 顶上呆毛 + 橙嘴 */
+/** 🐥 小红鸡：愤怒的小鸡同款大红团 + 怒眉 + 橙嘴 */
 function buildChick(): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = stdMat(0.13, 0.75, 0.66);
+  const bodyMat = stdMat(0.98, 0.68, 0.55);
   const body = new THREE.Mesh(sphereGeo, bodyMat);
   body.scale.set(1.2, 1.4, 1.2);
   body.position.y = 0.7;
-  const tuft = new THREE.Mesh(sphereGeo, bodyMat);
+  const tuft = new THREE.Mesh(sphereGeo, stdMat(0.98, 0.68, 0.42));
   tuft.scale.set(0.16, 0.3, 0.14);
   tuft.position.set(0.06, 1.48, 0);
   tuft.rotation.z = -0.4;
-  const beak = new THREE.Mesh(coneGeo, stdMat(0.08, 0.9, 0.58));
+  const beak = new THREE.Mesh(coneGeo, stdMat(0.09, 0.9, 0.58));
   beak.scale.set(0.24, 0.3, 0.24);
   beak.rotation.x = Math.PI / 2;
   beak.position.set(0, 0.92, 0.62);
-  const wingMat = stdMat(0.12, 0.7, 0.58);
+  const wingMat = stdMat(0.98, 0.68, 0.46);
   for (const side of [-1, 1]) {
     const wing = new THREE.Mesh(sphereGeo, wingMat);
     wing.scale.set(0.14, 0.4, 0.5);
@@ -136,28 +136,31 @@ function buildChick(): THREE.Group {
     foot.position.set(side * 0.2, 0.04, 0.14);
     g.add(wing, foot);
   }
-  const comb = new THREE.Mesh(sphereGeo, stdMat(0.98, 0.62, 0.56));
-  comb.scale.setScalar(0.12);
-  comb.position.set(0, 1.56, 0);
-  g.add(body, tuft, beak, comb);
+  g.add(body, tuft, beak);
   addEye(g, -0.2, 1.08, 0.52);
   addEye(g, 0.2, 1.08, 0.52);
-  addBlush(g, -0.38, 0.94, 0.5);
-  addBlush(g, 0.38, 0.94, 0.5);
+  // 怒眉：向内下压的小黑条，愤怒的小鸡同款表情
+  for (const side of [-1, 1]) {
+    const brow = new THREE.Mesh(boxGeo, stdMat(0, 0, 0.12));
+    brow.scale.set(0.16, 0.05, 0.04);
+    brow.position.set(side * 0.18, 1.24, 0.52);
+    brow.rotation.z = side * 0.45;
+    g.add(brow);
+  }
   return g;
 }
 
 /** 🐱 蓝猫喵喵：蓝灰猫 + 尖耳 + 竖尾巴 */
 function buildCat(): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = stdMat(0.58, 0.16, 0.66);
+  const bodyMat = stdMat(0.6, 0.55, 0.58);
   const body = new THREE.Mesh(sphereGeo, bodyMat);
   body.scale.set(1.15, 1.4, 1.15);
   body.position.y = 0.72;
   const head = new THREE.Mesh(sphereGeo, bodyMat);
   head.scale.set(0.86, 0.76, 0.86);
   head.position.y = 1.72;
-  const earMat = stdMat(0.58, 0.18, 0.6);
+  const earMat = stdMat(0.6, 0.55, 0.5);
   const tail = new THREE.Mesh(cylGeo, bodyMat);
   tail.scale.set(0.16, 0.9, 0.16);
   tail.position.set(0, 0.95, -0.5);
@@ -183,11 +186,11 @@ function buildCat(): THREE.Group {
 /** 🐸 青蛙呱呱：绿团 + 顶上鼓眼睛 + 白肚 */
 function buildFrog(): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = stdMat(0.36, 0.45, 0.6);
+  const bodyMat = stdMat(0.35, 0.6, 0.52);
   const body = new THREE.Mesh(sphereGeo, bodyMat);
   body.scale.set(1.28, 1.12, 1.28);
   body.position.y = 0.6;
-  const belly = new THREE.Mesh(sphereGeo, stdMat(0.26, 0.4, 0.9));
+  const belly = new THREE.Mesh(sphereGeo, stdMat(0.26, 0.45, 0.88));
   belly.scale.set(0.9, 0.72, 0.6);
   belly.position.set(0, 0.5, 0.4);
   for (const side of [-1, 1]) {
@@ -199,7 +202,7 @@ function buildFrog(): THREE.Group {
     pupil.position.set(side * 0.34, 1.24, 0.38);
     g.add(bulb, pupil);
   }
-  const mouth = new THREE.Mesh(sphereGeo, stdMat(0.36, 0.45, 0.28));
+  const mouth = new THREE.Mesh(sphereGeo, stdMat(0.35, 0.6, 0.24));
   mouth.scale.set(0.34, 0.035, 0.03);
   mouth.position.set(0, 0.78, 0.64);
   g.add(body, belly, mouth);
@@ -228,10 +231,10 @@ function buildBot(): THREE.Group {
   bulb.scale.setScalar(0.16);
   bulb.position.y = 2.16;
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(rBoxGeo, shell);
+    const arm = new THREE.Mesh(rBoxGeo, stdMat(0.07, 0.8, 0.58, { roughness: 0.5 }));
     arm.scale.set(0.16, 0.6, 0.16);
     arm.position.set(side * 0.68, 0.85, 0);
-    const foot = new THREE.Mesh(rBoxGeo, stdMat(0.58, 0.12, 0.4, { metalness: 0.3, roughness: 0.4 }));
+    const foot = new THREE.Mesh(rBoxGeo, stdMat(0.07, 0.75, 0.5, { roughness: 0.5 }));
     foot.scale.set(0.3, 0.3, 0.44);
     foot.position.set(side * 0.3, 0.15, 0.05);
     g.add(arm, foot);
@@ -243,7 +246,7 @@ function buildBot(): THREE.Group {
 /** 👻 小幽灵：半透明白团 + 波浪裙边，飘着没有脚 */
 function buildGhost(): THREE.Group {
   const g = new THREE.Group();
-  const ghostMat = stdMat(0.6, 0.06, 0.95, { transparent: true, opacity: 0.88, roughness: 0.4 });
+  const ghostMat = stdMat(0.52, 0.45, 0.8, { transparent: true, opacity: 0.92, roughness: 0.4 });
   const body = new THREE.Mesh(sphereGeo, ghostMat);
   body.scale.set(1.24, 1.4, 1.24);
   body.position.y = 1.02;
@@ -278,6 +281,23 @@ const BUILDERS: Record<string, () => THREE.Group> = {
   bot: buildBot,
   ghost: buildGhost,
 };
+
+/** 各皮肤主色（气球爆开特效用），与建模保持同色系 */
+const SKIN_COLORS: Record<string, number> = {
+  coal: 0x3a3648,
+  pengu: 0x3f5b8f,
+  dango: 0xf6a5c0,
+  chick: 0xe0393f,
+  cat: 0x5a8cf0,
+  frog: 0x4fae57,
+  bot: 0xc9d3dd,
+  ghost: 0x9adfe8,
+};
+
+/** 皮肤主色（死亡气球爆开的碎屑色），未知 id 回落默认款 */
+export function skinColor(id: string): number {
+  return SKIN_COLORS[id] ?? SKIN_COLORS.coal!;
+}
 
 /** 构建皮肤网格（脚底 y=0），未知 id 回落默认款 */
 export function buildSkin(id: string): THREE.Group {

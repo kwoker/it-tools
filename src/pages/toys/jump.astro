@@ -303,7 +303,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
   import type { GameState, Tile } from '../../games/jump/types';
   import { makeBlockMesh, makeDecor } from '../../scripts/toys/jump-visuals';
-  import { buildSkin } from '../../scripts/toys/jump-skins';
+  import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
+  import { createFx } from '../../scripts/toys/jump-fx';
 
   // ---------- DOM ----------
   const $ = (id: string) => document.getElementById(id)!;
@@ -408,6 +409,26 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   const vibrate = (pattern: number | number[]) => {
     try { navigator.vibrate?.(pattern); } catch { /* 忽略 */ }
   };
+
+  /** 气球「啪」：白噪声急衰减 + 低频闷响，橡胶炸开感（死亡特效音） */
+  function popSound() {
+    if (!AC || muted) return;
+    try {
+      const buf = AC.createBuffer(1, Math.floor(AC.sampleRate * 0.14), AC.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const k = 1 - i / data.length;
+        data[i] = (Math.random() * 2 - 1) * k * k;
+      }
+      const src = AC.createBufferSource();
+      src.buffer = buf;
+      const g = AC.createGain();
+      g.gain.value = 0.3;
+      src.connect(g).connect(AC.destination);
+      src.start();
+      beep('sine', 190, 55, 0.22, 0.22); // 闷响尾音
+    } catch { /* 忽略 */ }
+  }
 
   // ---------- three.js 场景 ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -518,31 +539,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   }
   setSkin(progress.skin);
 
-  // ---------- 尘土粒子（对象池） ----------
-  const dustGeo = new THREE.SphereGeometry(0.2, 8, 6);
-  const dusts: { m: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
-  for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(dustGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true }));
-    m.visible = false;
-    scene.add(m);
-    dusts.push({ m, vx: 0, vy: 0, vz: 0, life: 1 });
-  }
-  function burstDust(x: number, y: number, z: number, n: number) {
-    let used = 0;
-    for (const d of dusts) {
-      if (d.life < 1) continue;
-      d.m.visible = true;
-      d.m.position.set(x, y + 0.2, z);
-      d.m.scale.setScalar(0.6 + Math.random() * 0.6);
-      const a = Math.random() * Math.PI * 2;
-      const sp = 2.5 + Math.random() * 3.5;
-      d.vx = Math.cos(a) * sp;
-      d.vz = Math.sin(a) * sp;
-      d.vy = 2 + Math.random() * 3.5;
-      d.life = 0;
-      if (++used >= n) break;
-    }
-  }
+  // ---------- 粒子特效（尘土 + 死亡气球爆开 + 白闪，见 jump-fx.ts） ----------
+  const fx = createFx(scene);
 
   // ---------- PERFECT 光环（一个复用网格） ----------
   const ring = new THREE.Mesh(
@@ -681,7 +679,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     chargeSoundStop();
     if (release(s).includes('jump')) {
       flightT = 0;
-      burstDust(s.px, s.py, s.pz, 5);
+      fx.burstDust(s.px, s.py, s.pz, 5);
       vibrate(10); // 起跳：短促释放感
     }
   }
@@ -808,7 +806,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         if (ev === 'land' || ev === 'center') {
           jumpsThisRun += 1;
           flightT = 0;
-          burstDust(s.px, s.py, s.pz, 12);
+          fx.burstDust(s.px, s.py, s.pz, 12);
           blockMap.get(s.tiles[s.idx]!)!.vel = -5.5; // 落地冲击波：块被压下去再弹起
           playerVel = -7;
           computeFraming(); // 镜头一格一格走：落地才更新构图目标
@@ -834,7 +832,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
           }
           syncHud();
         }
-        if (ev === 'bonus') burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
+        if (ev === 'bonus') fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
         if (ev === 'fall') {
           charging = false;
           chargeSoundStop();
@@ -843,10 +841,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         if (ev === 'death') {
           syncHud();
           vibrate(70); // 摔落：长震一记
-          // 摔到地面的定格反馈：落点扬尘 + 小黑人压扁一截趴在地上
-          burstDust(s.px, s.py, s.pz, 16);
-          playerVel = -9;
-          beep('sawtooth', 200, 60, 0.45, 0.14);
+          // 「吧唧」：像彩色气球炸开——皮肤主色橡胶碎屑 + 白闪 + 爆响，小黑人压扁瘫地
+          fx.balloonBurst(s.px, s.py, s.pz, skinColor(progress.skin));
+          fx.burstDust(s.px, s.py, s.pz, 10);
+          playerVel = -12;
+          popSound();
           // 坠落演出先播完（小黑人摔到地上定格），1 秒后才弹顶部结算横幅
           setTimeout(showOver, 1000);
         }
@@ -879,7 +878,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
 
     // 角色：蓄力下蹲 → 起跳伸展 → 空中前空翻（一圈恰好在落地时转完）
     // 死亡摔扁定格：压到 0.18 瘫在地上不回弹，活着才回弹到 1
-    const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.38 : s.phase === 'dead' ? 0.18 : 1;
+    const pTarget = s.phase === 'charging' ? 1 - chargeP * 0.38 : s.phase === 'dead' ? 0.14 : 1;
     playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
     playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
     const xz = 1.5 * (1 + (1 - playerSquash) * 0.26); // 压扁时横向外扩（收敛到 1.213 倍，摊开也不嵌进块体）
@@ -911,18 +910,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       fallSpin = 0;
     }
 
-    // 尘土粒子
-    for (const d of dusts) {
-      if (d.life >= 1) continue;
-      d.life = Math.min(1, d.life + dt * 2.2);
-      d.m.position.x += d.vx * dt;
-      d.m.position.y += d.vy * dt;
-      d.m.position.z += d.vz * dt;
-      d.vy -= 14 * dt;
-      (d.m.material as THREE.MeshLambertMaterial).opacity = 0.85 * (1 - d.life);
-      d.m.scale.multiplyScalar(1 + dt * 1.4);
-      if (d.life >= 1) d.m.visible = false;
-    }
+    // 粒子特效推进（尘土/橡胶碎屑/白闪）
+    fx.update(dt);
 
     // PERFECT 光环扩散
     if (ringT < 1) {

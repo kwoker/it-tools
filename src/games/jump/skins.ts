@@ -17,7 +17,7 @@ export const SKINS: SkinDef[] = [
   { id: 'coal', name: '小黑炭', emoji: '⚫', unlock: 0 },
   { id: 'pengu', name: '企鹅小小', emoji: '🐧', unlock: 10 },
   { id: 'dango', name: '糯米团', emoji: '🍡', unlock: 20 },
-  { id: 'chick', name: '充电小鸡', emoji: '🐥', unlock: 30 },
+  { id: 'chick', name: '小红鸡', emoji: '🐥', unlock: 30 },
   { id: 'cat', name: '蓝猫喵喵', emoji: '🐱', unlock: 40 },
   { id: 'frog', name: '青蛙呱呱', emoji: '🐸', unlock: 55 },
   { id: 'bot', name: '铁皮机器人', emoji: '🤖', unlock: 70 },
