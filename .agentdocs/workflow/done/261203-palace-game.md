@@ -31,12 +31,12 @@
 
 ## TODO
 
-- [x] 任务文档
-- [x] types/rng/config
-- [x] 事件数据（分品级）
-- [x] 引擎（回合/晋升/结局）
-- [x] 自测脚本并跑通
-- [x] 页面 UI（含晋升动画）
-- [x] npm run build 通过
-- [x] 玩具箱收录卡片
-- [x] 提交（精确 add，避开 survivor 文件）
+- [x] 全部完成（2026-12-03 提交 ebf6eb8）
+
+## 实测记录
+
+- 引擎 API：`startPalace(originId, seed)` / `pickCard(state, cardIdx, choiceIdx)` 返回 `{ feedback, promotion }` / `drawCards(state)` 已导出（测试可强制重发牌）/ `endPalace(state, endingId?)`
+- 300 局随机模拟不变量全绿；初版「自请出宫」结局占 192/300——已加门槛：圣心>30 且堕落<40 时不发 s-leave 事件
+- 测试坑：startPalace 在开局品级时已发好手牌，事后改 rank 不会重发，须再调 `drawCards`
+- 立即结局约定：事件 effect.flags 里写 `ending:xxx` 标记，引擎结算后自动剔除；太后线 s-emperor-death 仅 rank≥6 发牌时出现
+- 数值平衡：晋升考核每 5 回合一次，门槛梯度 PROMOTE_REQS 0→7；堕落值 85 降位、100 赐死；圣心≤5 连续两次考核进冷宫；60 回合按位分结算

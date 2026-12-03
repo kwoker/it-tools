@@ -33,13 +33,11 @@
 
 ## TODO
 
-- [x] 任务文档
-- [x] types/rng/config
-- [x] 事件数据（各年龄段 + 节点）
-- [x] 投资模拟
-- [x] 引擎（推进/抽取/结局）
-- [x] 自测脚本并跑通
-- [x] 页面 UI
-- [x] npm run build 通过
-- [x] 玩具箱收录卡片
-- [x] 提交（精确 add，避开 survivor 文件）
+- [x] 全部完成（2026-12-03 提交 537dbf3）
+
+## 实测记录
+
+- 引擎 API：`startLife(originId, seed)` → 状态含 pending；`availableChoices(state)` 过滤条件不满足项；`choose(state, idx)` 应用效果→年度推进→死亡判定→抽下一事件
+- 200 局随机模拟不变量全绿（现金非负/属性 0-100/指数≥200/年龄≤100），结局分布合理（sage 偏多属随机策略正常）
+- 踩坑：投资扣款断言要算存款利息（choose 内年推进含 2% 利息）；新结局 id 必须先在 config.ENDINGS 定义，byId 抛错兜底
+- 里程碑 6/15/18/22/28/60 随机局全覆盖验证通过

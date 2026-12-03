@@ -31,11 +31,10 @@
 
 ## TODO
 
-- [x] 依赖验证：lunar-typescript 三个春节换算 + 闰月正确
-- [x] 任务文档
-- [x] types/config/engine 逻辑层
-- [x] 自测脚本并跑通
-- [x] 页面 UI（掌图动画/输入/结果）
-- [x] npm run build 通过
-- [x] 玩具箱收录卡片
-- [x] 提交（精确 add，避开 survivor 文件）
+- [x] 全部完成（2026-12-03 提交 0708036）
+
+## 实测记录
+
+- 自测 9 组全绿：数宫循环、传统法 5 组已知值、报数法取模等价、非法输入抛错、三个春节换算、闰月按当月论、时辰边界（23:30/00:30 子时）、特殊组合规则、8 类分宫断语
+- lunar-typescript 实测 API：`Lunar.fromDate(date)` / `getMonth()`（闰月负值）/ `getDay()` / `getYearInChinese()` / `getMonthInChinese()` / `getDayInChinese()`；时辰不走库 API，由 `hourZhiFromDate()` 自算（23-1 点为子）
+- 修过一轮测试期望值手算错误（含起点计数），引擎本身无误
