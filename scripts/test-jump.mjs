@@ -16,6 +16,24 @@ await build({
   platform: 'neutral',
 });
 const logic = await import(pathToFileURL(out).href);
+const outProgress = join(dir, 'progress.mjs');
+await build({
+  entryPoints: ['src/games/jump/progress.ts'],
+  outfile: outProgress,
+  bundle: true,
+  format: 'esm',
+  platform: 'neutral',
+});
+const progressMod = await import(pathToFileURL(outProgress).href);
+const outSkins = join(dir, 'skins.mjs');
+await build({
+  entryPoints: ['src/games/jump/skins.ts'],
+  outfile: outSkins,
+  bundle: true,
+  format: 'esm',
+  platform: 'neutral',
+});
+const skinsMod = await import(pathToFileURL(outSkins).href);
 rmSync(dir, { recursive: true, force: true });
 
 let failed = 0;
@@ -220,6 +238,38 @@ for (let game = 0; game < 200; game++) {
   }
 }
 console.log(`  随机 200 局共 ${totalJumps} 跳全部安全`);
+
+// ---------- 6. 皮肤目录与存档（progress + skins） ----------
+console.log('▶ 皮肤目录与存档');
+{
+  const { SKINS, skinById, skinUnlocked, defaultSkinId } = skinsMod;
+  const ids = SKINS.map((s) => s.id);
+  assert(new Set(ids).size === ids.length, '皮肤 id 重复');
+  assert(SKINS[0].id === defaultSkinId && SKINS[0].unlock === 0, '默认皮肤必须是首个且免解锁');
+  for (let i = 1; i < SKINS.length; i++) {
+    assert(SKINS[i].unlock > SKINS[i - 1].unlock, `皮肤解锁线必须严格递增：${SKINS[i].id}`);
+    assert(SKINS[i].unlock > 0 && SKINS[i].unlock <= 100, `皮肤解锁线越界：${SKINS[i].id}`);
+  }
+  assert(SKINS.length >= 8, '皮肤至少 8 款');
+  assert(skinById('nope').id === defaultSkinId, '未知皮肤 id 应回落默认款');
+
+  // 存档往返：合法 skin 保留、脏 id 回落、record 不冲掉 skin（spread 顺序陷阱回归）
+  const mem = {
+    data: {},
+    get(k) { return this.data[k] ?? null; },
+    set(k, v) { this.data[k] = v; },
+  };
+  const saved = progressMod.saveSkin(mem, progressMod.emptyProgress(), 'frog');
+  assert(saved.skin === 'frog' && JSON.parse(mem.get('it-tools:jump:progress')).skin === 'frog', 'saveSkin 未持久化');
+  const loaded = progressMod.loadProgress(mem);
+  assert(loaded.skin === 'frog', 'loadProgress 未还原皮肤');
+  mem.set('it-tools:jump:progress', JSON.stringify({ best: 5, games: 1, jumps: 2, bestCombo: 1, skin: 'hack' }));
+  assert(progressMod.loadProgress(mem).skin === defaultSkinId, '脏皮肤 id 未回落默认款');
+  const prev = progressMod.loadProgress(mem);
+  const rec = progressMod.record(mem, prev, 99, 3, 2);
+  assert(rec.next.skin === prev.skin, 'record 结算冲掉了已选皮肤（spread 顺序陷阱）');
+  assert(rec.newBest && rec.next.best === 99, 'record 未更新最高分');
+}
 
 console.log(failed ? `\n✗ ${failed} 项断言失败` : '\n✓ 跳格子逻辑自测全部通过');
 process.exit(failed ? 1 : 0);

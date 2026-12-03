@@ -18,6 +18,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         <span class="jp-stat">分数 <b id="jp-score">0</b></span>
         <span class="jp-stat">最高 <b id="jp-best">0</b></span>
         <span class="jp-stat">连击 <b id="jp-combo">0</b></span>
+        <button class="jp-btn ghost" id="jp-skins-btn" type="button" title="皮肤工坊">🎨</button>
         <button class="jp-btn ghost" id="jp-sound" type="button" title="音效开关">🔊</button>
         <button class="jp-btn ghost" id="jp-exit" type="button">收工 ESC</button>
       </div>
@@ -29,6 +30,17 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       <div id="jp-power" class="jp-power"><i id="jp-power-i"></i></div>
       <div id="jp-hint" class="jp-hint">👇 按住蓄力，松手起跳</div>
       <div id="jp-toast" class="jp-toast" aria-live="polite"></div>
+
+      <!-- 皮肤工坊：3D 旋转预览 + 网格选卡，点卡即换（蓄力/飞行中不开，防打断） -->
+      <div id="jp-skins" class="jp-skins" hidden>
+        <div class="jp-skins-card">
+          <header><b>🎨 皮肤工坊</b><button class="jp-btn ghost" id="jp-skins-close" type="button">✕</button></header>
+          <canvas id="jp-skin-view" aria-label="皮肤预览"></canvas>
+          <p id="jp-skin-name"></p>
+          <p id="jp-skin-tip" class="jp-skin-tip"></p>
+          <div id="jp-skin-grid"></div>
+        </div>
+      </div>
     </div>
 
     <!-- 死亡结算层 -->
@@ -109,6 +121,66 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     color: #e2e8f0;
   }
   .jp-btn:hover { filter: brightness(1.12); }
+
+  /* 皮肤工坊浮层：作者 display:flex 会盖掉 [hidden]，必须显式写规则（站内已知坑） */
+  .jp-skins {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.38);
+    backdrop-filter: blur(4px);
+    z-index: 4;
+    animation: jp-over-in 0.25s ease-out;
+  }
+  .jp-skins[hidden] { display: none; }
+  .jp-skins-card {
+    width: min(430px, 94vw);
+    max-height: 88%;
+    overflow: auto;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28);
+  }
+  .jp-skins-card header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .jp-skins-card header b { font-size: 16px; color: #0c4a6e; }
+  #jp-skin-view {
+    display: block;
+    width: 100%;
+    height: 190px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #d6e9f5, #e8e2d6);
+  }
+  #jp-skin-name { margin: 8px 0 0; text-align: center; font-size: 15px; font-weight: 700; color: #334155; }
+  .jp-skin-tip { margin: 2px 0 0; min-height: 16px; text-align: center; font-size: 12px; color: #e85a71; }
+  #jp-skin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .jp-skin-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 4px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: rgba(3, 105, 161, 0.06);
+    cursor: pointer;
+    font: inherit;
+    touch-action: manipulation;
+  }
+  .jp-skin-card i { font-style: normal; font-size: 22px; }
+  .jp-skin-card span { font-size: 11px; color: #334155; white-space: nowrap; }
+  .jp-skin-card em { font-style: normal; font-size: 10px; color: #94a3b8; }
+  .jp-skin-card.sel { border-color: #0369a1; background: rgba(3, 105, 161, 0.14); }
+  .jp-skin-card.lock { opacity: 0.55; }
+  .jp-skin-card:hover { filter: brightness(1.05); }
 
   .jp-view { position: relative; flex: 1; min-height: 0; }
   #jp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
@@ -226,10 +298,12 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   import * as THREE from 'three';
   import { CONFIG as C } from '../../games/jump/config';
   import { chargePower, createState, jumpLength, release, startCharge, tick, tileBonus } from '../../games/jump/engine';
-  import { loadProgress, record } from '../../games/jump/progress';
+  import { loadProgress, record, saveSkin } from '../../games/jump/progress';
   import { webStore } from '../../games/jump/storage';
+  import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
   import type { GameState, Tile } from '../../games/jump/types';
   import { makeBlockMesh, makeDecor } from '../../scripts/toys/jump-visuals';
+  import { buildSkin } from '../../scripts/toys/jump-skins';
 
   // ---------- DOM ----------
   const $ = (id: string) => document.getElementById(id)!;
@@ -248,6 +322,11 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   const elOverBest = $('jp-over-best');
   const rest = $('jp-rest');
   const elSound = $('jp-sound');
+  const elSkins = $('jp-skins');
+  const elSkinView = $('jp-skin-view') as HTMLCanvasElement;
+  const elSkinName = $('jp-skin-name');
+  const elSkinTip = $('jp-skin-tip');
+  const elSkinGrid = $('jp-skin-grid');
 
   const ROAST: Record<string, string> = {
     short: '还没跳到块上就落地了——这次 commit 连编译都没过。',
@@ -413,28 +492,31 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     }
   }
 
-  // ---------- 玩家：跳一跳小黑人（三层结构：外层位置/压缩、中层腰部空翻轴、内层体件） ----------
-  // 尺寸基准：宽约 2、高约 2.8——最小块（直径 3）刚好容身留一点余量
+  // ---------- 玩家：外层位置/压缩、中层腰部空翻轴、内层皮肤网格 ----------
+  // 建模约定见 jump-skins.ts 头注释（宽 ≤1.3、脚底 y=0），空翻轴统一在外层处理
   const player = new THREE.Group(); // 外层：位置 + 朝向 + 压缩
   const spinner = new THREE.Group(); // 中层：绕腰部空翻（轴在重心，不甩脚）
   spinner.position.y = 1.1; // 空翻轴 = 腰部
   player.add(spinner);
-  const lift = new THREE.Group(); // 内层：把体件抬回原高度
+  const lift = new THREE.Group(); // 内层：把皮肤网格抬回原高度
   lift.position.y = -1.1;
   spinner.add(lift);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2f2b3a, roughness: 0.45, metalness: 0.05 });
-  const bodyGeo = new THREE.CapsuleGeometry(0.62, 0.8, 8, 24);
-  bodyGeo.translate(0, 1.02, 0);
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 28, 22), bodyMat);
-  head.position.y = 1.9;
-  body.castShadow = true;
-  head.castShadow = true;
-  lift.add(body, head);
   player.scale.setScalar(1.5);
   scene.add(player);
   let playerSquash = 1;
   let playerVel = 0;
+
+  /** 当前皮肤网格（换皮时 dispose 旧材质，几何共享不 dispose） */
+  let skinMesh: THREE.Object3D | null = null;
+  function setSkin(id: string) {
+    if (skinMesh) {
+      lift.remove(skinMesh);
+      disposeMesh(skinMesh);
+    }
+    skinMesh = buildSkin(id);
+    lift.add(skinMesh);
+  }
+  setSkin(progress.skin);
 
   // ---------- 尘土粒子（对象池） ----------
   const dustGeo = new THREE.SphereGeometry(0.2, 8, 6);
@@ -584,7 +666,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   // ---------- 输入 ----------
   function onDown() {
     ensureAC();
-    if (s.phase === 'dead') return;
+    if (s.phase === 'dead' || !elSkins.hidden) return; // 皮肤面板开着：键盘蓄力也不响应
     if (hintShown) { elHint.classList.add('off'); hintShown = false; }
     if (s.phase !== 'ready' || charging) return;
     charging = true;
@@ -626,9 +708,88 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   $('jp-enter').addEventListener('click', enterGame);
   $('jp-retry').addEventListener('click', restart);
 
+  // ---------- 皮肤工坊：3D 旋转预览 + 点卡即换 ----------
+  let pvRenderer: THREE.WebGLRenderer | null = null;
+  let pvScene!: THREE.Scene;
+  let pvCamera!: THREE.PerspectiveCamera;
+  let pvGroup!: THREE.Group;
+  let previewId: string | null = null;
+
+  function ensurePreview() {
+    if (pvRenderer) return;
+    pvRenderer = new THREE.WebGLRenderer({ canvas: elSkinView, antialias: true, alpha: true });
+    pvRenderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    pvRenderer.setSize(elSkinView.clientWidth || 240, 190, false);
+    pvScene = new THREE.Scene();
+    pvScene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c7, 1.3));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.6);
+    dl.position.set(2.5, 5, 4);
+    pvScene.add(dl);
+    pvCamera = new THREE.PerspectiveCamera(34, 240 / 190, 0.1, 20);
+    pvCamera.position.set(0, 1.7, 4.4);
+    pvCamera.lookAt(0, 1.05, 0);
+    pvGroup = new THREE.Group();
+    pvScene.add(pvGroup);
+  }
+
+  function showPreview(id: string) {
+    ensurePreview();
+    const skin = skinById(id);
+    elSkinName.textContent = `${skin.emoji} ${skin.name}`;
+    if (previewId === id) return;
+    previewId = id;
+    for (const child of [...pvGroup.children]) {
+      pvGroup.remove(child);
+      disposeMesh(child);
+    }
+    pvGroup.add(buildSkin(id));
+  }
+
+  function renderSkinGrid() {
+    elSkinGrid.innerHTML = '';
+    for (const skin of SKINS) {
+      const unlocked = skinUnlocked(skin, progress.best);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `jp-skin-card${progress.skin === skin.id ? ' sel' : ''}${unlocked ? '' : ' lock'}`;
+      card.innerHTML = `<i>${skin.emoji}</i><span>${skin.name}</span><em>${
+        unlocked ? (progress.skin === skin.id ? '使用中' : '可选用') : `🔒 ${skin.unlock} 分`
+      }</em>`;
+      card.addEventListener('click', () => {
+        showPreview(skin.id);
+        if (!unlocked) {
+          elSkinTip.textContent = `最高分到 ${skin.unlock} 就能解锁，再跳 ${skin.unlock - progress.best} 分`;
+          vibrate([10, 30, 10]);
+          return;
+        }
+        elSkinTip.textContent = '';
+        progress = saveSkin(webStore, progress, skin.id);
+        setSkin(skin.id);
+        vibrate(14);
+        renderSkinGrid(); // 刷新选中态
+      });
+      elSkinGrid.appendChild(card);
+    }
+  }
+  function openSkins() {
+    // 蓄力/飞行中不弹面板防打断；死亡结算挂着时也允许逛（选完再来一局直接用）
+    if (s.phase !== 'ready' && s.phase !== 'dead') return;
+    renderSkinGrid();
+    showPreview(progress.skin);
+    elSkinTip.textContent = '';
+    elSkins.hidden = false;
+  }
+  function closeSkins() {
+    elSkins.hidden = true;
+  }
+  $('jp-skins-btn').addEventListener('click', openSkins);
+  $('jp-skins-close').addEventListener('click', closeSkins);
+
   addEventListener('keydown', (e) => {
-    // 老板屏开着时 ESC 先归老板屏（全站约定）
-    if (e.key === 'Escape' && !document.documentElement.dataset.boss) exitGame();
+    // 老板屏开着时 ESC 先归老板屏（全站约定）；皮肤面板开着先收面板
+    if (e.key !== 'Escape' || document.documentElement.dataset.boss) return;
+    if (!elSkins.hidden) closeSkins();
+    else exitGame();
   });
 
   // ---------- 主循环 ----------
@@ -783,6 +944,12 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
 
     updateCamera(dt);
     renderer.render(scene, camera);
+
+    // 皮肤预览：面板开着时才渲染小画布（平时零开销）
+    if (!elSkins.hidden && pvRenderer) {
+      pvGroup.rotation.y += dt * 0.9;
+      pvRenderer.render(pvScene, pvCamera);
+    }
     requestAnimationFrame(loop);
   }
 

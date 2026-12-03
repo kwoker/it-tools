@@ -33,8 +33,8 @@ const circleGeo = new THREE.CircleGeometry(0.5, 20);
 circleGeo.rotateX(-Math.PI / 2);
 const rockGeo = new THREE.DodecahedronGeometry(0.5, 0);
 
-/** 给组内所有网格开投影（落地面与装饰件都要接光） */
-function withShadows(g: THREE.Object3D): THREE.Group {
+/** 给组内所有网格开投影（落地面与装饰件都要接光）；皮肤模块也复用 */
+export function withShadows(g: THREE.Object3D): THREE.Group {
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.castShadow = true;
