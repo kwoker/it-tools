@@ -14,6 +14,7 @@ export type AskTopic =
   | 'lost'
   | 'lawsuit'
   | 'decision'
+  | 'hazard'
   | 'general';
 
 /** 吉凶等级 */
@@ -30,7 +31,7 @@ export interface AskReading {
   level: Level;
   /** 等级中文名：大吉/偏吉/平/偏凶/大凶 */
   levelLabel: string;
-  /** 针对该问题的结论，如「能过，而且把握不小」 */
+  /** 针对该问题的明确结论（「平」级也按卦象得分正负定向作答），如「能过，而且把握不小」 */
   verdict: string;
   /** 卦象分析条目（结论依据） */
   reasons: string[];
@@ -72,14 +73,19 @@ const TRIGRAM_IMAGE: Record<string, string> = {
   坤: '地、柔顺',
 };
 
+/** 平局定向措辞：「平」级按得分正负二选一，问必有答 */
+type EvenSplit = { pos: string; neg: string };
+
 interface TopicDef {
   key: AskTopic;
   label: string;
   match: RegExp;
-  /** 各等级下对「能不能成」的直接回答 */
-  verdict: Record<Level, string>;
+  /** 附加条件：match 命中后还须命中此正则才归类（凶事需要「是非问 + 凶事词」双条件） */
+  and?: RegExp;
+  /** 各等级下对所问的直接回答；「平」级传 EvenSplit 按得分正负定向，不给模棱两可的答案 */
+  verdict: { [L in Level]: string | EvenSplit };
   /** 各等级下的行动建议 */
-  advice: Record<Level, string>;
+  advice: { [L in Level]: string | EvenSplit };
 }
 
 /** 问事类型定义：按匹配优先级排列，先匹配者优先（如「考驾照」先归考试） */
@@ -91,7 +97,7 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '能过，而且把握不小',
       good: '能过，正常发挥就行',
-      even: '悬，成败看临场发挥',
+      even: { pos: '能过，但分数不会宽裕', neg: '悬，多半差一口气——临场发挥定生死' },
       bad: '不太乐观，有明显短板要补',
       worst: '恐怕难过，做好再考一次的准备',
     },
@@ -110,7 +116,7 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '占理在我，结果对你有利',
       good: '总体有利，稳扎稳打即可',
-      even: '胜负难料，取决于证据与程序',
+      even: { pos: '略有胜算，把证据做实', neg: '略处下风，胜负在证据与程序' },
       bad: '形势不利，硬打容易吃亏',
       worst: '多半败诉，继续纠缠损失更大',
     },
@@ -129,7 +135,7 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '东西还在，能找到',
       good: '大概率能找回',
-      even: '找得到一半，看线索',
+      even: { pos: '有机会找到，别乱翻按动线找', neg: '悬，找得回找不回五五开' },
       bad: '找回的希望不大',
       worst: '多半找不回来了',
     },
@@ -148,7 +154,7 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '身体底子好，问题不大',
       good: '总体向好，按医嘱即可',
-      even: '要重视，别拖',
+      even: { pos: '问题可控，但必须管', neg: '偏不容乐观，别拖' },
       bad: '有问题，需要认真对待',
       worst: '不可轻视，尽快就医排查',
     },
@@ -167,7 +173,7 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '行程顺利，放心出发',
       good: '整体顺，注意细节即可',
-      even: '有小波折，留足余量',
+      even: { pos: '能走成，路上有小波折', neg: '波折不小，多半要折腾一下' },
       bad: '路上容易出岔子',
       worst: '建议改期或取消',
     },
@@ -186,7 +192,7 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '感情走向很好，值得推进',
       good: '有戏，主动一点更好',
-      even: '看双方意愿，勉强不来',
+      even: { pos: '有戏，但得主动推进', neg: '淡得很，缘分未到火候' },
       bad: '阻力不小，别急着下结论',
       worst: '此路多半不通，早做打算',
     },
@@ -205,14 +211,12 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '财路通，收益可期',
       good: '求财有望，落袋为安',
-      even: '财运平稳，别贪快钱',
-      bad: '破财风险高，谨慎',
-      worst: '多半亏损，及时止损',
+      even: { pos: '能小赚，别贪大', neg: '保本为主，赚头有限' },
     },
     advice: {
       great: '按既定方案执行，见好就收，别加杠杆。',
       good: '小步推进、及时锁定收益，别恋战。',
-      even: '守住本金，别碰看不懂的机会。',
+      even: { pos: '可以进，但只投看得懂的部分，见利就收。', neg: '这钱先别动，守住本金，等卦象转好。' },
       bad: '暂缓投入，先保住现金流。',
       worst: '立即止损，别再追加，别用借贷去赌。',
     },
@@ -224,7 +228,7 @@ const TOPIC_DEFS: TopicDef[] = [
     verdict: {
       great: '事业顺遂，可大胆推进',
       good: '总体向好，稳步推进',
-      even: '有机会也有变数，看把握',
+      even: { pos: '有机会成，把握在你手上', neg: '变数不小，多半难如预期' },
       bad: '阻力不小，宜守不宜攻',
       worst: '此路不通，建议转方向',
     },
@@ -237,13 +241,34 @@ const TOPIC_DEFS: TopicDef[] = [
     },
   },
   {
+    key: 'hazard',
+    label: '凶事',
+    // 需「是非问式」+「凶事词」双条件命中才归类：单说「生日喝多了」陈述句不算
+    match: /会不会|能否|是否会|会不会突然|可别|会不会真的/,
+    and: /闹事|出事|吵架|打架|冲突|喝多|喝醉|酗酒|酒驾|车祸|翻车|受骗|被骗|上当|亏空|破产|被裁|裁员|离婚|出轨|被抓|坐牢|牢狱|复发|恶化|传染|走丢|迷路|失联|出岔子|出乱子|闹掰|闹翻|翻脸|失控|发酒疯|误事|耽误|迟到|违约|毁约|跳票|鸽了|黄了|吹了/,
+    verdict: {
+      great: '不会——卦象安稳，此事多半不至发生',
+      good: '基本不会——虽有小波动，但不至于闹到那一步',
+      even: { pos: '不会闹——卦象尚稳，守住底线就没事', neg: '会闹——按卦象看，放任下去多半要出事' },
+      bad: '有此风险——按卦象看，放任下去多半会闹出来',
+      worst: '按卦象看多半会——此事发生的倾向相当明显',
+    },
+    advice: {
+      great: '放心去，但顺境更要守住底线（别超量、别逞强），吉才立得住。',
+      good: '可以尽情，但给自己留一道闸：定好收场的点，到点就收。',
+      even: '吉凶悬于一线：提前设好「熔断」——量到多少停、谁来拉你走，先说定。',
+      bad: '得管住自己：限量、留个清醒的人盯着、坏苗头一冒头就撤。',
+      worst: '别赌运气：要么别沾那口，要么干脆改约，事后再补情谊。',
+    },
+  },
+  {
     key: 'decision',
     label: '抉择',
     match: /要不要|该不该|能否|能不能|是否|可不可以|行不行|好不好|值不值|合不合适|做不做/,
     verdict: {
       great: '可以做，值得一试',
       good: '可做，稳妥推进',
-      even: '两可，取决于你愿担多大风险',
+      even: { pos: '可以做，问题不大', neg: '不看好，勉强去做容易吃亏' },
       bad: '不建议贸然去做',
       worst: '不要做，风险大于收益',
     },
@@ -265,14 +290,14 @@ const GENERAL_DEF: TopicDef = {
   verdict: {
     great: '整体可行，值得去做',
     good: '整体可成，稳步推进',
-    even: '吉凶参半，取决于执行',
+    even: { pos: '偏顺，可以去做', neg: '偏阻，这件事不顺利' },
     bad: '阻力不小，宜缓不宜急',
     worst: '多半难成，建议另图',
   },
   advice: {
     great: '顺势而为，别患得患失。',
     good: '按计划推进，关键节点再复盘。',
-    even: '先小步验证，别一次性 all in。',
+    even: { pos: '可以推进，但走两步回头看一次。', neg: '先别动，缓一缓把条件理顺。' },
     bad: '缓一缓，先把条件补齐。',
     worst: '收手止损，换个方向重新评估。',
   },
@@ -282,7 +307,7 @@ const GENERAL_DEF: TopicDef = {
 export function classifyQuestion(question: string): TopicDef {
   const q = question.trim();
   if (!q) return GENERAL_DEF;
-  return TOPIC_DEFS.find((d) => d.match.test(q)) ?? GENERAL_DEF;
+  return TOPIC_DEFS.find((d) => d.match.test(q) && (!d.and || d.and.test(q))) ?? GENERAL_DEF;
 }
 
 /** 卦爻辞用词计分：直接取原文的吉凶用词，可解释、不臆断 */
@@ -331,6 +356,7 @@ function trigramPhrase(gua: Hexagram): string {
 /**
  * 问事断入口：问题为空返回 null
  * 结论由「卦运 + 所占卦爻辞 + 之卦走向」推出，每条分析都落到具体卦象与原文
+ * 「平」级也按综合得分正负定向作答，保证对所问给出明确的是/否
  */
 export function readQuestion(question: string, cast: CastResult, judgment: Judgment): AskReading | null {
   const q = question.trim();
@@ -339,6 +365,7 @@ export function readQuestion(question: string, cast: CastResult, judgment: Judgm
   const topic = classifyQuestion(q);
   const score = combinedScore(cast, judgment);
   const level = toLevel(score);
+  const pos = score >= 0; // 「平」级定向：得分正负即倾向
   const ben = cast.benGua;
   const changing = cast.changingIdx.length > 0;
 
@@ -367,9 +394,14 @@ export function readQuestion(question: string, cast: CastResult, judgment: Judgm
     question: q,
     level,
     levelLabel: LEVEL_LABEL[level],
-    verdict: topic.verdict[level],
+    verdict: pickVerdict(topic.verdict[level], pos),
     reasons,
-    advice: topic.advice[level],
+    advice: pickVerdict(topic.advice[level], pos),
     caution,
   };
+}
+
+/** 「平」级按得分正负取 pos/neg 定向措辞，其余等级为普通字符串直接返回 */
+function pickVerdict(text: string | EvenSplit, pos: boolean): string {
+  return typeof text === 'string' ? text : pos ? text.pos : text.neg;
 }

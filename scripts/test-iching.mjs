@@ -208,6 +208,11 @@ assert(Q.classifyQuestion('这笔投资能不能回本').key === 'wealth', '投�
 assert(Q.classifyQuestion('这个官司能赢吗').key === 'lawsuit', '官司应识别为是非官司');
 assert(Q.classifyQuestion('丢的钥匙还能找到吗').key === 'lost', '寻物应识别为寻物');
 assert(Q.classifyQuestion('明天出差顺利吗').key === 'travel', '出差应识别为出行');
+assert(Q.classifyQuestion('明天过生日我会不会喝多闹事').key === 'hazard', '「会不会喝多闹事」应识别为凶事');
+assert(Q.classifyQuestion('跟合伙人会不会闹翻').key === 'hazard', '「会不会闹翻」应识别为凶事');
+assert(Q.classifyQuestion('会不会被骗').key === 'hazard', '「会不会被骗」应识别为凶事');
+assert(Q.classifyQuestion('明天会下雨吗').key === 'general', '无凶事词的是非问不应归凶事');
+assert(Q.classifyQuestion('上次生日喝多了睡了一天').key === 'general', '陈述句不含凶事是非问不应归凶事');
 assert(Q.classifyQuestion('').key === 'general', '空问题应回退为通用');
 assert(
   Q.readQuestion('', makeCast([7, 7, 7, 7, 7, 7]), J.judge(makeCast([7, 7, 7, 7, 7, 7]))) === null,
@@ -265,6 +270,32 @@ assert(Q.textScore('悔亡') > 0, '悔亡应为正分（不可误判为悔）');
   const cq3 = makeCast([9, 7, 7, 9, 7, 9]);
   const r3 = Q.readQuestion('这次能成吗', cq3, J.judge(cq3));
   assert(Boolean(r3.caution), '三爻变应提示变数大');
+}
+// 凶事问：卦吉答「不会」、卦凶答「会」，方向与成事问相反
+{
+  const qy = makeCast([7, 7, 7, 7, 7, 7]);
+  const ry = Q.readQuestion('明天过生日我会不会喝多闹事', qy, J.judge(qy));
+  assert(ry.topic === 'hazard' && ry.topicLabel === '凶事', '凶事问类型识别错');
+  assert(ry.verdict.includes('不会'), `乾卦凶事问应答不会，实得「${ry.verdict}」`);
+  const qf = makeCast([8, 8, 8, 7, 7, 7]);
+  assert(qf.benGua.name === '否', '构造卦应是否');
+  const rf = Q.readQuestion('明天过生日我会不会喝多闹事', qf, J.judge(qf));
+  assert(rf.verdict.includes('会'), `否卦凶事问应答有此风险，实得「${rf.verdict}」`);
+  // 建议须给防事手段而非泛泛而谈
+  assert(['熔断', '管住', '留', '收', '别'].some((k) => rf.advice.includes(k)), '凶事问建议应给防范手段');
+}
+// 「平」级定向：得分正负必须给出明确答案，不得模棱两可
+{
+  // 蒙（HEX_LEVEL=0）初爻变，爻辞「发蒙，利用刑人……以往吝」吝(-1)/3 → -0.1 → 平级 pos
+  const qm = makeCast([8, 7, 8, 9, 8, 8]);
+  assert(qm.benGua.name === '蒙', '构造卦应为蒙');
+  const r = Q.readQuestion('过几天要装修了，顺不顺', qm, J.judge(qm));
+  assert(r.level === 'even', `蒙卦问事应压到平级，实得 ${r.level}`);
+  assert(r.verdict && !/两可|参半|不好说|难料/.test(r.verdict), `平级结论不得模棱两可，实得「${r.verdict}」`);
+  assert(r.advice.length >= 8, '平级建议缺失');
+  // 同一平级卦，凶事问 pos/neg 措辞与成事问不同：验证 even 定向词对在各类间可区分
+  const hz = Q.readQuestion('跟合伙人会不会闹翻', qm, J.judge(qm));
+  assert(hz.verdict !== r.verdict, '平级下凶事问与成事问结论应不同');
 }
 
 rmSync(dir, { recursive: true, force: true });
