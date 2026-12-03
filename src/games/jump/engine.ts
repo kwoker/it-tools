@@ -9,10 +9,6 @@ import type { GameEvent, GameState, LandInfo, Tile } from './types';
 // ---------- 工具 ----------
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** 分数 → 难度进度 t∈[0,1]：前 60 分把间距拉满、块面收窄 */
-const difficulty = (score: number) => clamp(score / 60, 0, 1);
 
 /** 蓄力秒数 → 蓄力比例 p∈[0,1]，按满封顶 */
 export const chargePower = (holdSec: number): number => clamp(holdSec / C.maxCharge, 0, 1);
@@ -39,17 +35,15 @@ function randOf(s: GameState): number {
   return s.rngState / 0x100000000;
 }
 
-/** 按难度生成下一块：中心距沿当前方向、半径收窄、高度随机步进 */
-function nextTile(prev: Tile, score: number, dirX: number, dirZ: number, rand: () => number): Tile {
-  const t = difficulty(score);
-  // 半径：基础收窄曲线 × 随机抖动后 clamp 到 [r1, r0]，柱子大小参差
-  const r = clamp(lerp(C.r0, C.r1, t) * (1 - C.rJitter + rand() * C.rJitter * 2), C.r1, C.r0);
-  // 间距：拉大曲线 × 随机抖动，跳的节奏忽远忽近；
-  // 下限 gapMin 保证最小空隙容得下摔落摊开的身体（不楔在两块之间）；
-  // 上限让「当前块半径 + 间距 + 新块半径 = 中心距」恒 < maxJump − 安全余量，蓄满力必够得着
-  const gapRaw = lerp(C.gap0, C.gap1, t) * (1 - C.gapJitter + rand() * C.gapJitter * 2);
+/** 生成下一块：半径与间距**全程均匀随机**（不随分数变难变远，用户拍板「远近大小彻底随机」），
+ * 中心距沿当前方向；高度随机步进。
+ * 上限让「当前块半径 + 间距 + 新块半径 = 中心距」恒 < maxJump − 安全余量，蓄满力必够得着；
+ * 下限 gapMin 保证最小空隙容得下摔落摊开的身体（不楔在两块之间） */
+function nextTile(prev: Tile, dirX: number, dirZ: number, rand: () => number): Tile {
+  const r = C.rMin + rand() * (C.rMax - C.rMin);
+  const gapRaw = C.gapMin + rand() * (C.gapMax - C.gapMin);
   // 中心距 = prev.r + gap + r，上限 jumpLength(1)−3.5：即使玩家从当前块边缘(perfectR)起跳也够得着下一块中心
-  const gap = clamp(gapRaw, C.gapMin, jumpLength(1) - 3.5 - prev.r - r);
+  const gap = Math.min(gapRaw, jumpLength(1) - 3.5 - prev.r - r);
   const h = clamp(prev.h + (rand() * 2 - 1) * C.hStep, C.hMin, C.hMax);
   const d = prev.r + gap + r; // 中心距 = 半径 + 空隙 + 半径
   // 彩蛋柱抽签：礼盒 / 蛋糕 / 蜂蜜罐 / 蘑菇 / 唱片机 / 咖啡，其余普通（概率在 config.bonusOdds）
@@ -83,7 +77,7 @@ function nextTile(prev: Tile, score: number, dirX: number, dirZ: number, rand: (
 /** 保证前方始终有两块待跳的块 */
 function ensureAhead(s: GameState): void {
   while (s.tiles.length <= s.idx + 2) {
-    s.tiles.push(nextTile(s.tiles[s.tiles.length - 1]!, s.score, s.dirX, s.dirZ, () => randOf(s)));
+    s.tiles.push(nextTile(s.tiles[s.tiles.length - 1]!, s.dirX, s.dirZ, () => randOf(s)));
   }
 }
 

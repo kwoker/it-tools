@@ -58,6 +58,8 @@ export interface Floaters {
   spawn(x: number, y: number, z: number, gain: number): void;
   /** 每帧推进（秒） */
   update(dt: number): void;
+  /** 开局预热：把全部预生成纹理立即上传 GPU（不预热则首次 PERFECT 才上传，落地帧会卡一下） */
+  prewarm(renderer: THREE.WebGLRenderer): void;
 }
 
 export function createFloaters(scene: THREE.Scene): Floaters {
@@ -105,5 +107,7 @@ export function createFloaters(scene: THREE.Scene): Floaters {
     }
   }
 
-  return { spawn, update };
+  return { spawn, update, prewarm(renderer: THREE.WebGLRenderer) {
+    for (const tex of textures.values()) renderer.initTexture(tex);
+  } };
 }

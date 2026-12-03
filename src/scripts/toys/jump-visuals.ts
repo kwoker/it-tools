@@ -144,22 +144,23 @@ function makeHoney(): THREE.Group {
   return g;
 }
 
-/** 🍄 蘑菇柱：白柄 + 红伞白点（毒蝇伞同款），伞顶圆点是中心点提示 */
+/** 🍄 蘑菇柱：白柄 + 红伞白点（毒蝇伞同款），伞顶圆点是中心点提示
+ *  尺寸口径（单位柱渲染时 ×块判定直径）：柄 0.9 ≈ 判定面 90%（站边缘不悬空），伞 1.3 略出块缘才像蘑菇 */
 function makeMushroom(): THREE.Group {
   const g = new THREE.Group();
   // 白柄（略上收的柱）
   const stem = new THREE.Mesh(cylGeo, stdMat(0.12, 0.18, 0.92, 0.7));
-  stem.scale.set(0.82, 0.55, 0.82);
+  stem.scale.set(0.9, 0.62, 0.9);
   stem.position.y = 0.5;
   // 红伞：压扁半球
   const cap = new THREE.Mesh(sphereGeo, stdMat(0.0, 0.78, 0.52, 0.6));
-  cap.scale.set(2.0, 1.1, 2.0);
-  cap.position.y = 0.86;
+  cap.scale.set(1.3, 0.72, 1.3);
+  cap.position.y = 0.9;
   // 白点三颗（顶上一颗就是中心点提示）
   const spots = [
-    { x: 0, y: 1.28, z: 0, s: 0.16 },
-    { x: 0.42, y: 1.12, z: 0.2, s: 0.1 },
-    { x: -0.3, y: 1.14, z: -0.3, s: 0.09 },
+    { x: 0, y: 1.16, z: 0, s: 0.15 },
+    { x: 0.3, y: 1.0, z: 0.16, s: 0.09 },
+    { x: -0.24, y: 1.02, z: -0.22, s: 0.08 },
   ];
   for (const sp of spots) {
     const dot = new THREE.Mesh(sphereGeo, stdMat(0.12, 0.15, 0.94, 0.6));

@@ -66,6 +66,7 @@
   let fullPulsed = false; // 蓄力满格提示只发一次
   let bgPhase = 0; // 背景柔渐变色块漂移相位（渲染层纯视觉）
   let playerYaw = Math.PI / 2; // 小人朝向平滑插值（开局 dir=(1,0) → yaw=π/2）
+  let smoothScore = 0; // 地面渐变用的平滑分数（指数逼近 s.score，颜色连续无跳变）
 
   // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
   let AC: AudioContext | null = null;
@@ -275,6 +276,7 @@
 
   // ---------- 主角头顶飘分（center/bonus 加分在人物头顶升起，见 jump-floaters.ts） ----------
   const floaters = createFloaters(scene);
+  floaters.prewarm(renderer); // 飘字纹理立即上传 GPU，首次 PERFECT 不卡帧
 
   // ---------- PERFECT 光环（一个复用网格） ----------
   const ring = new THREE.Mesh(
@@ -416,6 +418,7 @@
     popT = 0;
     popped = false;
     playerYaw = Math.PI / 2; // 新局方向重置（开局 dir=(1,0)）
+    smoothScore = 0; // 地面渐变档位回零
     player.visible = true;
     elOver.hidden = true;
     syncHud();
@@ -439,6 +442,7 @@
     if (!charging) return;
     charging = false;
     chargeSoundStop();
+    fx.clearEnergy(); // 起跳后能量粒子不再吸入（不满格松手时 fullPulse=0 不会触发清空，必须在这里清）
     if (release(s).includes('jump')) {
       flightT = 0;
       fx.burstDust(s.px, s.py, s.pz, 5);
@@ -449,10 +453,13 @@
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
   addEventListener('pointerup', onUp);
   addEventListener('pointercancel', onUp);
+  // 切后台时 keyup/pointerup 会丢：不强制松手的话蓄力状态挂死，回来松手前一直停在 charging
+  document.addEventListener('visibilitychange', () => { if (document.hidden) onUp(); });
   addEventListener('keydown', (e) => {
     if (e.code === 'Space' && !e.repeat) { e.preventDefault(); onDown(); }
   });
   addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); onUp(); } });
+
 
   function exitGame() {
     stage.classList.add('hidden');
@@ -573,7 +580,8 @@
           playerVel = -7;
           computeFraming(); // 镜头一格一格走：落地才更新构图目标
           if (ev.type === 'center') {
-            vibrate(s.combo >= 3 ? [14, 40, 14, 40, 20] : [12, 40, 20]); // 连击越高震得越欢
+            // 连击震动：单次短震（多段长 pattern 在 Android 上会掉帧，用户实测「跳中中心卡闪」的帮凶）
+            vibrate(s.combo >= 3 ? 34 : 22);
             // 彩蛋柱：连击之外追加加分，换一套更欢的三连音（加分只加分，不带表情）
             if (ev.kind !== 'normal') {
               toast(`彩蛋柱 +${ev.bonusGain}`);
@@ -679,8 +687,12 @@
       }
     }
     player.position.set(s.px, s.py, s.pz);
-    // 朝向平滑跟随路径方向：转向落地瞬间不瞬转（用户实测「提前一格就转头」），指数插值缓缓转过去
-    playerYaw += shortestAngle(playerYaw, Math.atan2(s.dirX, s.dirZ)) * (1 - Math.exp(-dt * 9));
+    // 朝向 = 当前块指向下一块（真正的跳跃目标）的方向，与相机构图同源：
+    // 不能读引擎的 dirX/dirZ——转向判定在落地瞬间就改 dir，但下一块还是旧方向预生成的，
+    // 跟着 dir 转会「提前一格转身」（用户实测）；用目标方向则跳过拐弯块后才自然转向
+    const here = s.tiles[s.idx]!;
+    const next = s.tiles[Math.min(s.idx + 1, s.tiles.length - 1)]!;
+    playerYaw += shortestAngle(playerYaw, Math.atan2(next.cx - here.cx, next.cz - here.cz)) * (1 - Math.exp(-dt * 9));
     player.rotation.y = playerYaw;
 
     if (s.phase === 'flying') {
@@ -720,9 +732,11 @@
     bgA.style.transform = `translate(${dx}vmax, ${dy}vmax)`;
     bgB.style.transform = `translate(${-dx}vmax, ${-dy}vmax)`;
     bgC.style.transform = `translate(${-dy * 0.8}vmax, ${dx * 0.8}vmax)`; // 第三块走正交轨道，层次错开
-    // 地面色跟随同一个相位循环插值：地图颜色真的在慢慢变（同明度微色相偏移，不抢柱子对比度）
+    // 地面色随分数渐变（用户定义的「背景渐变」= 地面颜色随跳的远近慢慢变）：每 30 分一档循环插值
+    // smoothScore 指数逼近真实分，颜色连续变化无跳变；同明度微色相偏移，不抢柱子对比度
     {
-      const seg = (bgPhase % (Math.PI * 2)) / (Math.PI * 2) * GROUND_STOPS.length;
+      smoothScore += (s.score - smoothScore) * (1 - Math.exp(-dt * 2));
+      const seg = Math.max(0, smoothScore) / 30 % GROUND_STOPS.length;
       const i = Math.floor(seg);
       const t = seg - i;
       const a = GROUND_STOPS[i]!;
