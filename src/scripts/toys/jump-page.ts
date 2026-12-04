@@ -367,7 +367,7 @@
   // 蓄力/飞行中镜头纹丝不动；落地后构图目标更新为「当前块与下一块之间」，
   // 镜头指数阻尼滑过去；转向时方位角随构图一起转；死亡时低头看坠落点
   interface CamGoal { x: number; y: number; z: number; yaw: number; }
-  let goal: CamGoal = { x: 0, y: 0, z: 0, yaw: 0 };
+  const goal: CamGoal = { x: 0, y: 0, z: 0, yaw: 0 }; // 复用对象：computeFraming 原地写字段，免每次落地分配
   let cur: CamGoal = { x: 0, y: 0, z: 0, yaw: 0 };
 
   function computeFraming() {
@@ -375,12 +375,10 @@
     const b = s.tiles[Math.min(s.idx + 1, s.tiles.length - 1)]!;
     const dx = b.cx - a.cx;
     const dz = b.cz - a.cz;
-    goal = {
-      x: a.cx + dx * 0.45, // 构图中心落在两块之间，当前块偏左下、下一块偏右上
-      z: a.cz + dz * 0.45,
-      y: Math.min(a.h, b.h) + 1.4,
-      yaw: Math.atan2(dx, dz) + Math.PI + Math.PI / 4, // 相机站路径侧后方 45°
-    };
+    goal.x = a.cx + dx * 0.45; // 构图中心落在两块之间，当前块偏左下、下一块偏右上
+    goal.z = a.cz + dz * 0.45;
+    goal.y = Math.min(a.h, b.h) + 1.4;
+    goal.yaw = Math.atan2(dx, dz) + Math.PI + Math.PI / 4; // 相机站路径侧后方 45°
   }
 
   const shortestAngle = (from: number, to: number) => {
@@ -488,9 +486,9 @@
       beep('sine', 880, 880, 0.14, 0.12);
       beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
     }
-    // 彩蛋格落地提示站桩规则：站满 5 秒才发彩蛋分（加分在计时到点时另弹，与连击分永不同帧）
+    // 彩蛋格落地提示站桩规则：不带 +N（避免和加分弹窗混淆），站桩进度由蓄力条倒计时可视化
     const kind = s.tiles[s.idx]!.kind;
-    if (kind !== 'normal') toast(`站 5 秒拿彩蛋分 +${C.bonusScore[kind]}`);
+    if (kind !== 'normal') toast('站 5 秒拿彩蛋分');
   }
 
   function showOver() {
@@ -676,9 +674,32 @@
   const SPRING_C = 13;
   let last = performance.now();
 
+  // ---------- 帧耗时剖析（仅 ?jpdebug 开启才记录）：真机偶发卡顿的归因工具 ----------
+  // 分段：pending（新格子同步+落地反馈）/ logic（引擎 tick+事件）/ scene（弹簧+特效+相机）/ render（WebGL 提交）。
+  // 环形缓冲最近 300 帧；真机复现卡顿后控制台执行 __jpProfile() 看尖峰落在哪一段
+  const profiling = /jpdebug/.test(location.search);
+  const profRing: number[][] = []; // 每帧 [dt, pending, logic, scene, render]
+  let profMark = 0;
+  const profSplit = () => { const t = performance.now(); const d = t - profMark; profMark = t; return d; };
+  if (profiling) {
+    (window as unknown as { __jpProfile: () => void }).__jpProfile = () => {
+      const dts = profRing.map((f) => f[0]!);
+      if (!dts.length) return console.log('暂无帧数据');
+      const pct = (p: number) => [...dts].sort((a, b) => a - b)[Math.floor(p * (dts.length - 1))]!.toFixed(1);
+      console.log(`最近 ${dts.length} 帧 dt p50=${pct(0.5)}ms p95=${pct(0.95)}ms`);
+      const spikes = profRing.filter((f) => f[0]! > 30);
+      if (!spikes.length) return console.log('无 >30ms 尖峰帧');
+      console.log(`>30ms 尖峰 ${spikes.length} 帧：`);
+      for (const f of spikes.slice(-12)) {
+        console.log(`  dt=${f[0]!.toFixed(1)}ms pending=${f[1]!.toFixed(1)} logic=${f[2]!.toFixed(1)} scene=${f[3]!.toFixed(1)} render=${f[4]!.toFixed(1)}`);
+      }
+    };
+  }
+
   function loop(now: number) {
     const dt = Math.min((now - last) / 1000, 0.05); // 帧间隔钳制，防切后台回来瞬移
     last = now;
+    if (profiling) profMark = performance.now();
 
     // 紧随撞击帧播放提示与声振，再下一帧补最远格子。当前格和下一跳的目标已在场。
     if (pendingBlockSync) {
@@ -695,6 +716,7 @@
       floaters.spawn(s.px, s.py, s.pz, pendingFloat);
       pendingFloat = 0;
     }
+    const pPending = profiling ? profSplit() : 0;
 
     // 皮肤面板开着：主场景整体冻结（背后保留最后一帧静帧）——省掉整个场景的每帧重绘，
     // 面板的磨砂背景也不再对着变化的画面逐帧重滤波；面板只允许 ready/dead 打开，冻结安全
@@ -727,9 +749,10 @@
         if (ev.type === 'center') {
           frameGain += ev.comboGain;
         } else if (ev.type === 'bonus') {
-          // 彩蛋站桩分到账：彩尘 + 提示弹窗 + 三连音 + 震动（与落地连击分错开，永不同帧）
+          // 彩蛋站桩分到账：彩尘 + 提示弹窗 + 三连音 + 震动 + 分数同步（与落地连击分错开，永不同帧）
           fx.burstDust(s.px, s.py, s.pz, 18);
           frameGain += ev.bonusGain;
+          syncHud(); // 站桩发放没有落地事件，分数必须在这里同步（否则大分数滞后到下次落地）
           toast(`彩蛋柱 +${ev.bonusGain}`);
           beep('square', 660, 660, 0.1, 0.1);
           beep('square', 880, 880, 0.12, 0.1, 0.07);
@@ -755,12 +778,17 @@
       // 飘分延后一帧：与音效/震动同帧出现，落地帧只剩物理冲击（十二轮口径的最后一项补完）
       if (frameGain > 0) pendingFloat += frameGain;
     }
+    const pLogic = profiling ? profSplit() : 0;
 
     // 蓄力反馈：下压「收集能量」——块与角色一起被压缩、能量光点从四周螺旋吸入身体，
     // 满格后角色轻微脉冲抖动（憋不住的感觉）；蓄力条与音高同步
     chargeP = s.phase === 'charging' ? chargePower(s.chargeTime) : 0;
-    elPower.classList.toggle('on', s.phase === 'charging');
-    if (s.phase === 'charging') elPowerI.style.width = `${chargeP * 100}%`; // 非蓄力期不写样式（条已隐藏，免无效样式写入）
+    // 蓄力条双语义（scaleX 合成器动画，零 layout/paint）：蓄力显示功率；
+    // ready 站在彩蛋格且未领过时显示站桩 5 秒倒计时——站桩规则可视化，不会误读成秒加分
+    const standOn = s.phase === 'ready' && !s.bonusTaken && C.bonusScore[s.tiles[s.idx]!.kind] > 0;
+    elPower.classList.toggle('on', s.phase === 'charging' || standOn);
+    if (s.phase === 'charging') elPowerI.style.transform = `scaleX(${chargeP})`;
+    else if (standOn) elPowerI.style.transform = `scaleX(${Math.min(1, s.bonusWait / C.bonusStand)})`; // 非蓄力非站桩不写（条已隐藏）
     if (chargeOsc) chargeOsc.frequency.value = 180 + chargeP * 400;
     if (s.phase === 'charging') {
       // 能量光点从当前柱子四周升起、螺旋飞向身体；能量越满，光点越大越炽热
@@ -872,7 +900,12 @@
     }
 
     updateCamera(dt);
+    const pScene = profiling ? profSplit() : 0;
     renderer.render(scene, camera);
+    if (profiling) {
+      profRing.push([dt, pPending, pLogic, pScene, profSplit()]);
+      if (profRing.length > 300) profRing.shift();
+    }
     requestAnimationFrame(loop);
   }
 

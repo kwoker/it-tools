@@ -10,6 +10,10 @@ import type { GameEvent, GameState, LandInfo, Tile } from './types';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+/** 共享只读事件（调用方只遍历不写入）：高频路径免数组分配，少一类 GC 抖动源 */
+const NO_EVENTS: GameEvent[] = [];
+const JUMP_EVENT: GameEvent[] = ['jump'];
+
 /** 蓄力秒数 → 蓄力比例 p∈[0,1]，按满封顶 */
 export const chargePower = (holdSec: number): number => clamp(holdSec / C.maxCharge, 0, 1);
 
@@ -122,15 +126,15 @@ export function createState(seed: number): GameState {
 
 /** 开始蓄力（ready 时有效） */
 export function startCharge(s: GameState): GameEvent[] {
-  if (s.phase !== 'ready') return [];
+  if (s.phase !== 'ready') return NO_EVENTS;
   s.phase = 'charging';
   s.chargeTime = 0;
-  return [];
+  return NO_EVENTS;
 }
 
 /** 松手起跳（charging 时有效）：锁定目标块，沿"当前块中心→目标块中心"方向配平抛物线 */
 export function release(s: GameState): GameEvent[] {
-  if (s.phase !== 'charging') return [];
+  if (s.phase !== 'charging') return NO_EVENTS;
   const p = chargePower(s.chargeTime);
   const len = jumpLength(p);
   const T = C.flightBase + C.flightSpan * p;
@@ -146,7 +150,7 @@ export function release(s: GameState): GameEvent[] {
   const dh = tgt.h - s.py;
   s.vy = dh / T + (C.gravity * T) / 2;
   s.phase = 'flying';
-  return ['jump'];
+  return JUMP_EVENT;
 }
 
 // ---------- 坠落碰撞：胶囊身体 vs 块脚印（与建模一致：圆柱圆、方块方） ----------
@@ -221,7 +225,7 @@ export function tick(s: GameState, dt: number): GameEvent[] {
         }
       }
     }
-    return [];
+    return NO_EVENTS;
   }
   if (s.phase === 'falling') {
     // 坠落演出：惯性水平漂移 + 重力加速下掉，与沿途块体做碰撞（顶面可摔上、侧壁贴壁滑落），
@@ -264,9 +268,9 @@ export function tick(s: GameState, dt: number): GameEvent[] {
       s.vz = 0;
       return dieOn(s);
     }
-    return [];
+    return NO_EVENTS;
   }
-  if (s.phase !== 'flying') return [];
+  if (s.phase !== 'flying') return NO_EVENTS;
 
   const prevY = s.py;
   const prevX = s.px;
@@ -309,7 +313,7 @@ export function tick(s: GameState, dt: number): GameEvent[] {
     s.deathCause = along / speed < 0 ? 'short' : 'overshoot';
     return ['death'];
   }
-  return [];
+  return NO_EVENTS;
 }
 
 /** 落地：吸附落点、计分（中心连击翻倍）、转向、推进无尽生成 */

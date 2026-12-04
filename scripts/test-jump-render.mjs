@@ -38,12 +38,18 @@ try {
   ], { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });
   const raw = html.match(/<pre id="result">([^<]+)<\/pre>/)?.[1];
   assert.ok(raw, '页面没有返回 WebGL 统计');
-  const { jumps, resources, errors, glErrors } = JSON.parse(raw);
+  const { jumps, resources, errors, glErrors, stand } = JSON.parse(raw);
   assert.deepEqual(errors, [], '渲染时报错');
   assert.equal(glErrors, 0, 'WebGL 调用出错');
   assert.deepEqual(resources, { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0 },
     '开局实绘之后不应再编译着色器或分配 GPU 资源');
   assert.equal(jumps.length, 24, '应连续完成 24 跳');
+  assert.ok(stand.kind, '站桩端到端应能落上彩蛋格');
+  assert.ok(stand.hintToast, '彩蛋格落地应提示「站 5 秒拿彩蛋分」（不带 +N）');
+  assert.ok(!stand.earlyAward, '站满 5 秒前不得弹彩蛋加分');
+  assert.equal(stand.awardFrames, 1, '彩蛋分恰在站满时发一次');
+  assert.equal(stand.awardVibrations, 1, '站桩发放只震一次');
+  assert.equal(stand.scoreAtAward, stand.expectedScore, '加分瞬间大分数必须同步（syncHud 回归）');
   assert.ok(jumps.some(j => j.combo === 0), '应覆盖普通落地');
   assert.ok(jumps.some(j => j.combo > 0 && j.kind === 'normal'), '应覆盖 PERFECT');
   assert.ok(jumps.some(j => j.combo > 0 && j.kind !== 'normal'), '应覆盖彩蛋柱中心落地');
@@ -138,9 +144,41 @@ function probe() {
     frame();
     tileReady.push(blockMap.has(farTile));
     const message = target.kind !== 'normal'
-      ? `站 5 秒拿彩蛋分 +${C.bonusScore[target.kind]}` : null; // PERFECT 弹窗已删，彩蛋格落地提示站桩规则
+      ? '站 5 秒拿彩蛋分' : null; // PERFECT 弹窗已删；彩蛋格落地提示不带 +N（避免误读成秒加分）
     const messageMatches = message === null || elToast.textContent === message;
     jumps.push({ combo: s.combo, kind: target.kind, beforeLandDraws, land, feedback, tileReady, hudMatches, messageMatches });
   }
-  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError() });
+
+  // ---------- 站桩计分端到端：彩蛋格站满 5 秒才发一次彩蛋分（真页面循环逐帧取证） ----------
+  // 固定种子下连跳直到落上彩蛋格（普通跳不死，几跳内必遇），然后原地站 5.3 秒
+  let standKind = '';
+  for (let i = 0; i < 14 && !standKind; i++) {
+    onDown();
+    const tgt = s.tiles[s.idx + 1];
+    const dist = Math.hypot(tgt.cx - s.px, tgt.cz - s.pz);
+    s.chargeTime = C.maxCharge * (dist - C.minJump) / (C.maxJump - C.minJump);
+    frame();
+    onUp();
+    for (let step = 0; step < 60 && (s.phase === 'flying' || s.phase === 'falling'); step++) frame();
+    if (s.phase !== 'dead' && s.tiles[s.idx].kind !== 'normal') standKind = s.tiles[s.idx].kind;
+  }
+  const stand = { kind: standKind, hintToast: false, earlyAward: false, awardFrames: 0, awardVibrations: 0, scoreAtAward: '', expectedScore: '' };
+  if (standKind) {
+    const scoreBefore = s.score;
+    stand.expectedScore = String(scoreBefore + C.bonusScore[standKind]);
+    for (let i = 0; i < 320; i++) { // 每帧 ≈16.7ms，320 帧 ≈ 5.3s；站满 5 秒在第 ~300 帧发放
+      const work = frame(); // 站桩窗口首帧是上一跳的落地反馈帧（含震动/提示），故只统计发放帧自身的震动
+      if (work.toastPlays > 0) {
+        if (elToast.textContent === `彩蛋柱 +${C.bonusScore[standKind]}`) {
+          stand.awardFrames++;
+          stand.scoreAtAward = elScore.textContent;
+          stand.awardVibrations += work.vibrations;
+        }
+        if (elToast.textContent === '站 5 秒拿彩蛋分') stand.hintToast = true;
+        if (i < 294 && elToast.textContent.startsWith('彩蛋柱')) stand.earlyAward = true; // 4.9s 前不得发
+      }
+    }
+  }
+
+  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError(), stand });
 }
