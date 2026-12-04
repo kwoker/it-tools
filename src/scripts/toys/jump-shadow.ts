@@ -11,25 +11,27 @@ import * as THREE from 'three';
 import type { Tile } from '../../games/jump/types';
 
 // 平行光相对构图中心的偏移 (+40, +70, +26)（jump-page 的 sun）：水平单位向量与
-// 「水平距离/高度」正切——影子朝背光侧偏移，偏移量 = 离地高度 × 正切
+// 「水平距离/高度」正切——影子朝背光侧偏移。太阳仰角高（水平 47.7/垂直 70），
+// 全投影长度 = 高度×0.68 太长会推成大片影；取投影足迹的中心偏移 ≈ 0.31×高度，
+// 视觉即「影子贴着物体、微微偏向背光一侧」（用户拍板口径）
 // 字段名与坐标轴同名（x/z 各对应世界 x/z），placeShadow 读 LIGHT_XZ.z 写 z——
-// 上一轮误写 LIGHT_XZ.y 得 undefined → z=NaN 贴片全出无穷远，真机影子整批消失（渲染回归像素实证）
+// 上上轮误写 LIGHT_XZ.y 得 undefined → z=NaN 贴片全出无穷远，真机影子整批消失（渲染回归像素实证）
 const LIGHT_XZ = { x: 40 / Math.hypot(40, 26), z: 26 / Math.hypot(40, 26) };
-const LIGHT_TAN = Math.hypot(40, 26) / 70;
+const LIGHT_TAN = Math.hypot(40, 26) / 70 * 0.45; // 投影中心系数：0.68（全投影）×0.45 ≈ 0.31×高度
 
 export const SHADOW_LIFT = 0.04; // 贴地高度：避开地面/装饰垫底斑，防 z-fight
 
-/** 径向渐变圆片：中心浓、约 55% 半径内保持高覆盖、边缘羽化到全透明（128² 一次性烘焙）。
- * 浓度取真机可辨口径：ACES + 亮地面会压淡半透明暗色，贴片中心有效浓度须 ≥0.6 才看得见
- * （上一轮 0.72 中心×径向自身衰减被压到 ~0.3，真机几乎隐形——渲染回归像素 A/B 实证） */
+/** 径向渐变圆片：中心浅、快速羽化到全透明（128² 一次性烘焙）。
+ * 口径 = 高角度太阳的浅投影：只轻微压暗（材质浓度 × 纹理 alpha 后中心有效浓度 ~0.3），
+ * 大片浓影是错的（用户实测「太阳打过来一侧微微有一点影子」）——中心深浓 ≥0.9 的口径作废 */
 function bakeTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 128;
   const ctx = cv.getContext('2d')!;
   const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(20, 28, 40, 0.95)');
-  g.addColorStop(0.55, 'rgba(20, 28, 40, 0.8)');
-  g.addColorStop(0.8, 'rgba(20, 28, 40, 0.35)');
+  g.addColorStop(0, 'rgba(20, 28, 40, 0.55)');
+  g.addColorStop(0.55, 'rgba(20, 28, 40, 0.38)');
+  g.addColorStop(0.8, 'rgba(20, 28, 40, 0.15)');
   g.addColorStop(1, 'rgba(20, 28, 40, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
@@ -83,8 +85,8 @@ export function shadowOffsetLocal(h: number, rotY: number): { x: number; z: numb
 }
 
 /** 浓淡随高度：越高越淡（卡通口径，配合「越大越偏」共同表达高度感）。
- * 基准浓度 0.7：乘径向渐变自身 alpha 后中心有效浓度 ~0.66，真机可辨（低过 0.4 即隐形） */
-export const shadowOpacity = (h: number) => Math.max(0.3, 0.7 - h * 0.045);
+ * 基准 0.55：乘径向渐变自身 alpha 后中心有效浓度 ~0.3——浅影，可辨但不抢画面 */
+export const shadowOpacity = (h: number) => Math.max(0.22, 0.55 - h * 0.04);
 
 // ---------- 小人柔影（每帧跟随，支撑面自适应：脚下有块贴块顶、没有贴地面） ----------
 export interface ShadowBlob {
@@ -97,8 +99,8 @@ export interface ShadowBlob {
 }
 
 export function createShadowBlob(scene: THREE.Scene): ShadowBlob {
-  const mesh = makeSoftShadow(0.95);
-  const baseSize = 1.5; // 直径 3 世界单位 ≈ 肩宽 2.8 的 1.07 倍：贴脚又不小于身体，真机可辨
+  const mesh = makeSoftShadow(0.6);
+  const baseSize = 1.25; // 直径 2.5 世界单位 ≈ 肩宽 2.8 的 0.9 倍：贴脚浅影不放大成片
   scene.add(mesh);
   let groundY = 0; // 平滑后的支撑面高度：块间飞行过渡不跳变
 
@@ -112,7 +114,7 @@ export function createShadowBlob(scene: THREE.Scene): ShadowBlob {
     }
     groundY += (sy - groundY) * (1 - Math.exp(-dt * 14));
     const h = Math.max(0, py - groundY); // 离支撑面高度
-    placeShadow(mesh, px, pz, groundY, h, baseSize, Math.max(0.5, 0.95 - h * 0.055));
+    placeShadow(mesh, px, pz, groundY, h, baseSize, Math.max(0.3, 0.6 - h * 0.045));
   }
 
   return {

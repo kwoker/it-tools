@@ -867,10 +867,10 @@
       const pop = born < 1 ? 1 - (1 - born) ** 2 : 1; // ease-out 比例
       vis.mesh.scale.set(t.r * 2 * pop, Math.max(0.05, t.h * vis.squash) * pop, t.r * 2 * pop);
       // 块柔影跟随：压扁/回弹/出场动画都改变有效高度——影子同步收缩变浓或展开变淡，
-      // 方向沿光照偏移 ∝ 高度（全场景柔影体系，jump-shadow.ts）。半径 2.2×判定半径：
-      // 超出块缘一圈才像「块压在地上的软影」（1.3× 太小真机不可辨，渲染回归像素实证）
+      // 方向沿光照偏移 ∝ 高度（全场景柔影体系，jump-shadow.ts）。半径 1.35×判定半径：
+      // 只比块 footprint 略大一圈——高角度太阳的浅投影，大片浓影是错的（用户实测拍板）
       const hEff = Math.max(0.2, t.h * vis.squash) * pop;
-      placeShadow(vis.shadow, t.cx, t.cz, 0, hEff, t.r * 2.2, shadowOpacity(hEff) * pop);
+      placeShadow(vis.shadow, t.cx, t.cz, 0, hEff, t.r * 1.35, shadowOpacity(hEff) * pop);
     }
 
     // 角色：蓄力下蹲（收集能量，压缩量随 p 渐强、满格脉冲颤动）→ 起跳伸展 → 空中前空翻
