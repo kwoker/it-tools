@@ -31,6 +31,7 @@ ssh -i ~/.ssh/kwoker_aliyun root@39.107.221.123 'rm -rf /var/www/it-tools && mkd
 
 - **发版必须 `docker restart it-tools-nginx`，不是可选步骤**：`rm -rf /var/www/it-tools && mkdir -p` 会换目录 inode，容器 bind mount 仍指向旧目录 → 线上首页 403、其他页 404（2026-12-02 发接水管游戏时实踩，重启容器后全部恢复 200）。这条优先级高于"静态文件更新不用动容器"的旧说法
 - **构建必须单独跑并检查退出码**：`npm run build 2>&1 | tail` 的管道会吞掉构建失败（exit code 变成 tail 的 0），坏 dist 照样打包发上线 → 全站 404（2026-12-03 实踩：另一会话未完成的 survivor 代码被卷进提交致构建失败，线上 404 约十分钟）。恢复手法：`git worktree add --detach /tmp/xx <上一个好提交>` + symlink node_modules 构建后部署，不动工作区里进行中的代码。且 `git add -A` 会把别的会话的半成品卷进提交，多会话并行时只 add 本任务文件
+- **scp 传输会偶发静默损坏，解压前必须校验 md5**（2026-12-04 实踩：首次 scp 显示成功但远端包 md5/大小均不对，tar 解压 EOF 失败；此时**切勿重启容器**——rm -rf 已换目录 inode，容器仍挂旧 inode 服务旧版本，站点不中断，补传校验通过后再解压+重启即可）。流程改为：scp 后本地/远端各跑 md5 比对，一致才执行解压链
 - 只改 nginx.conf 时同样要 restart（单文件 bind mount，inode 坑，同 law-tools）
 - traefik 不用动（域名路由不变）
 - ACME 首签失败（DNS 未生效时加载过路由）→ `docker restart dokploy-traefik` 触发重签
