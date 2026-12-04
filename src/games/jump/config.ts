@@ -59,7 +59,7 @@ export const CONFIG = {
   bonusScore: { gift: 5, cake: 6, honey: 7, mushroom: 6, vinyl: 8, coffee: 9, normal: 0 },
 
   /** 彩蛋格站桩计分所需秒数：站满即发彩蛋分（每块一次，落地重置计时） */
-  bonusStand: 5,
+  bonusStand: 3,
 
   /** 下压「收集能量」手感：能量随 p 收集，到顶后脉冲抖动（渲染层读，纯视觉零逻辑） */
   energy: {

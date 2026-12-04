@@ -204,7 +204,7 @@ for (let seed = 1; seed <= 50; seed++) {
   assert(checked >= 50, `坠落碰撞取样不足（${checked}）`);
 }
 
-// ---------- 4.5 彩蛋格：加分改为站桩 5 秒发放（与落地连击分永不同帧，每块一次） ----------
+// ---------- 4.5 彩蛋格：加分改为站桩 3 秒发放（与落地连击分永不同帧，每块一次） ----------
 console.log('▶ 彩蛋格站桩计分');
 {
   /** 站桩推进：ready 状态原地 tick 秒，返回期间事件 */
@@ -228,26 +228,26 @@ console.log('▶ 彩蛋格站桩计分');
     assert(s.score - before === 2, `seed ${seed} 彩蛋格中心落地得分 ${s.score - before} ≠ 2（彩蛋分不应随落地发）`);
     assert(evOf(ev, 'center')[0]?.comboGain === 2, `seed ${seed} center 事件未带连击分`);
     assert(evOf(ev, 'bonus').length === 0, `seed ${seed} 落地帧不应再发 bonus 事件`);
-    // 站桩不满 5 秒不加分
-    assert(stand(s, 4.9).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 站 4.9 秒不应加分`);
-    // 补足站满 5 秒：发一次彩蛋分，事件带彩蛋分与种类
+    // 站桩不满 3 秒不加分
+    assert(stand(s, 2.9).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 站 2.9 秒不应加分`);
+    // 补足站满 3 秒：发一次彩蛋分，事件带彩蛋分与种类
     const award = stand(s, 0.3).find((e) => e.type === 'bonus');
-    assert(award && award.bonusGain === bonusVal && award.kind === tgt.kind, `seed ${seed} 站满 5 秒未发彩蛋分`);
+    assert(award && award.bonusGain === bonusVal && award.kind === tgt.kind, `seed ${seed} 站满 3 秒未发彩蛋分`);
     assert(s.score - before === 2 + bonusVal, `seed ${seed} 站桩后总分 ${s.score - before} ≠ ${2 + bonusVal}`);
     // 继续站不再重复发（每块一次）
     assert(stand(s, 6).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 彩蛋分重复发放`);
   }
   assert(checked >= 5, `彩蛋柱取样不足（${checked}）`);
-  // 计时随落地重置：彩蛋格站 3 秒 → 跳走落地 → 新格子站 4.9 秒不得加分（无论新格子是否彩蛋）
+  // 计时随落地重置：彩蛋格站 1.5 秒 → 跳走落地 → 新格子站 2.9 秒不得加分（无论新格子是否彩蛋）
   let resetChecked = 0;
   for (let seed = 1; seed <= 400 && resetChecked < 6; seed++) {
     const s = logic.createState(seed);
     if (s.tiles[s.idx + 1].kind === 'normal') continue;
     resetChecked++;
     playOneJump(s, aimCenter(s)); // 落上彩蛋格
-    stand(s, 3); // 站 3 秒，未到发放线
+    stand(s, 1.5); // 站 1.5 秒，未到发放线
     playOneJump(s, aimCenter(s)); // 跳到下一块（计时必须重置）
-    assert(stand(s, 4.9).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 落地未重置站桩计时`);
+    assert(stand(s, 2.9).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 落地未重置站桩计时`);
   }
   assert(resetChecked >= 3, `计时重置取样不足（${resetChecked}）`);
 }

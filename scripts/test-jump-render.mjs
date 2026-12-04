@@ -38,15 +38,20 @@ try {
   ], { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });
   const raw = html.match(/<pre id="result">([^<]+)<\/pre>/)?.[1];
   assert.ok(raw, '页面没有返回 WebGL 统计');
-  const { jumps, resources, errors, glErrors, stand } = JSON.parse(raw);
+  const { jumps, resources, errors, glErrors, stand, firstCombo } = JSON.parse(raw);
   assert.deepEqual(errors, [], '渲染时报错');
   assert.equal(glErrors, 0, 'WebGL 调用出错');
-  assert.deepEqual(resources, { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0 },
-    '开局实绘之后不应再编译着色器或分配 GPU 资源');
+  assert.deepEqual(resources, { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0, texImage2D: 0, texSubImage2D: 0, generateMipmap: 0 },
+    '开局实绘之后不应再编译着色器或分配/上传 GPU 资源');
   assert.equal(jumps.length, 24, '应连续完成 24 跳');
+  // 全新上下文首次进入连击：飘分纹理的上传与首采样必须全部留在预热期
+  const ZERO_RES = { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0, texImage2D: 0, texSubImage2D: 0, generateMipmap: 0 };
+  assert.ok(firstCombo.landed, '首跳应中心落地（首次进连击）');
+  assert.deepEqual(firstCombo.landRes, ZERO_RES, '首连击落地帧零 GPU 资源创建/着色器编译');
+  assert.deepEqual(firstCombo.floatRes, ZERO_RES, '首连击飘字帧零 GPU 资源创建（+2 纹理上传与首采样必须在预热期完成）');
+  assert.deepEqual(firstCombo.afterRes, ZERO_RES, '首连击飘字后帧零 GPU 资源创建');
   assert.ok(stand.kind, '站桩端到端应能落上彩蛋格');
-  assert.ok(stand.hintToast, '彩蛋格落地应提示「站 5 秒拿彩蛋分」（不带 +N）');
-  assert.ok(!stand.earlyAward, '站满 5 秒前不得弹彩蛋加分');
+  assert.ok(!stand.earlyAward, '站满 3 秒前不得弹彩蛋加分');
   assert.equal(stand.awardFrames, 1, '彩蛋分恰在站满时发一次');
   assert.equal(stand.awardVibrations, 1, '站桩发放只震一次');
   assert.equal(stand.scoreAtAward, stand.expectedScore, '加分瞬间大分数必须同步（syncHud 回归）');
@@ -57,8 +62,8 @@ try {
     const label = `第 ${i + 1} 跳`;
     assert.equal(jump.land.dustDraws, 1, `${label}扬尘只提交一次实例绘制`);
     assert.equal(jump.land.toastPlays + jump.land.vibrations, 0, `${label}落地帧不能播放提示和震动`);
-    assert.equal(jump.feedback.toastPlays, Number(jump.kind !== 'normal'),
-      `${label}下一帧彩蛋格落地弹站桩提示（PERFECT 弹窗已删，彩蛋分站满 5 秒另发）`);
+    assert.equal(jump.feedback.toastPlays, 0,
+      `${label}落地反馈帧不再弹任何提示条（站桩规则不提前告知，站满才弹加分弹窗）`);
     assert.equal(jump.feedback.vibrations, 1, `${label}下一帧应保留震动反馈`);
     assert.equal(jump.land.toastQueries + jump.feedback.toastQueries, 0, `${label}不能扫描提示动画`);
     assert.ok(jump.hudMatches && jump.messageMatches, `${label}应更新分数和提示文案`);
@@ -70,7 +75,9 @@ try {
 }
 
 function setup() {
-  const resources = { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0 };
+  // texImage2D/texSubImage2D/generateMipmap 一并计数：纹理上传与 mipmap 生成也属于 GPU 资源创建，
+  // 只数 texStorage2D 会漏掉「预热期未上传、首次使用才上传」这类惰性初始化
+  const resources = { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0, texImage2D: 0, texSubImage2D: 0, generateMipmap: 0 };
   const effects = { draws: 0, dustDraws: 0, toastQueries: 0, toastPlays: 0, vibrations: 0 };
   const proto = WebGL2RenderingContext.prototype;
   for (const name of Object.keys(resources)) {
@@ -107,10 +114,14 @@ function setup() {
 function probe() {
   let now = last;
   let beforeLandDraws = 0;
+  const ZERO_RES = { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0, texImage2D: 0, texSubImage2D: 0, generateMipmap: 0 };
   function frame() {
     for (const key of Object.keys(effects)) effects[key] = 0;
+    const resBefore = { ...resources };
     loop(now += 1000 / 60);
-    return { ...effects };
+    const res = { ...ZERO_RES };
+    for (const key of Object.keys(res)) res[key] = resources[key] - resBefore[key];
+    return { ...effects, res };
   }
 
   // 软件 WebGL 用小画布，断言提交量与执行顺序，不拿它的耗时代表真机。
@@ -119,6 +130,31 @@ function probe() {
   muted = true;
   for (const key of Object.keys(resources)) resources[key] = 0;
   frame();
+  // ---------- 全新上下文首次进入连击：首条 +N 飘字相关帧零 GPU 资源创建/着色器编译 ----------
+  // 首跳即瞄中心（chargeForDistance 配平必中心落地）→ 第一次连击 → 第一次 spawn 飘字。
+  // 飘分纹理必须在预热期完成上传+真实采样（initTexture + prewarmSample），
+  // 任何一张纹理把上传/首采样拖到此刻即失败
+  onDown();
+  {
+    const tgt = s.tiles[s.idx + 1];
+    const dist = Math.hypot(tgt.cx - s.px, tgt.cz - s.pz);
+    s.chargeTime = C.maxCharge * (dist - C.minJump) / (C.maxJump - C.minJump);
+  }
+  frame();
+  onUp();
+  let firstLand = null;
+  for (let step = 0; step < 60 && s.phase === 'flying'; step++) {
+    const work = frame();
+    if (s.phase === 'ready') firstLand = work;
+  }
+  const firstFloat = frame(); // 反馈+飘字 spawn 帧：「+2」纹理首次真实采样
+  const afterFloat = frame();
+  const firstCombo = {
+    landed: !!firstLand && s.combo > 0,
+    landRes: firstLand ? firstLand.res : null,
+    floatRes: firstFloat.res,
+    afterRes: afterFloat.res,
+  };
   const jumps = [];
   for (let i = 0; i < 24; i++) {
     onDown();
@@ -143,9 +179,7 @@ function probe() {
     tileReady.push(blockMap.has(farTile));
     frame();
     tileReady.push(blockMap.has(farTile));
-    const message = target.kind !== 'normal'
-      ? '站 5 秒拿彩蛋分' : null; // PERFECT 弹窗已删；彩蛋格落地提示不带 +N（避免误读成秒加分）
-    const messageMatches = message === null || elToast.textContent === message;
+    const messageMatches = elToast.textContent === ''; // 落地不再弹任何提示条（站桩规则不提前告知，用户拍板）
     jumps.push({ combo: s.combo, kind: target.kind, beforeLandDraws, land, feedback, tileReady, hudMatches, messageMatches });
   }
 
@@ -162,23 +196,22 @@ function probe() {
     for (let step = 0; step < 60 && (s.phase === 'flying' || s.phase === 'falling'); step++) frame();
     if (s.phase !== 'dead' && s.tiles[s.idx].kind !== 'normal') standKind = s.tiles[s.idx].kind;
   }
-  const stand = { kind: standKind, hintToast: false, earlyAward: false, awardFrames: 0, awardVibrations: 0, scoreAtAward: '', expectedScore: '' };
+  const stand = { kind: standKind, earlyAward: false, awardFrames: 0, awardVibrations: 0, scoreAtAward: '', expectedScore: '' };
   if (standKind) {
     const scoreBefore = s.score;
     stand.expectedScore = String(scoreBefore + C.bonusScore[standKind]);
-    for (let i = 0; i < 320; i++) { // 每帧 ≈16.7ms，320 帧 ≈ 5.3s；站满 5 秒在第 ~300 帧发放
-      const work = frame(); // 站桩窗口首帧是上一跳的落地反馈帧（含震动/提示），故只统计发放帧自身的震动
+    for (let i = 0; i < 200; i++) { // 每帧 ≈16.7ms，200 帧 ≈ 3.3s；站满 3 秒在第 ~180 帧发放
+      const work = frame(); // 站桩窗口首帧是上一跳的落地反馈帧（含震动），故只统计发放帧自身的震动
       if (work.toastPlays > 0) {
         if (elToast.textContent === `彩蛋柱 +${C.bonusScore[standKind]}`) {
           stand.awardFrames++;
           stand.scoreAtAward = elScore.textContent;
           stand.awardVibrations += work.vibrations;
         }
-        if (elToast.textContent === '站 5 秒拿彩蛋分') stand.hintToast = true;
-        if (i < 294 && elToast.textContent.startsWith('彩蛋柱')) stand.earlyAward = true; // 4.9s 前不得发
+        if (i < 176 && elToast.textContent.startsWith('彩蛋柱')) stand.earlyAward = true; // 2.9s 前不得发
       }
     }
   }
 
-  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError(), stand });
+  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError(), stand, firstCombo });
 }

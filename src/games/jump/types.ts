@@ -2,7 +2,7 @@
 // 3D 版：块中心在 XZ 平面（cx, cz），Y 轴向上，块从地面 y=0 垫到 y=h，顶面即落点平面
 // 判定口径与微信跳一跳一致：落点到块中心的水平距离 ≤ 块半径才算落地
 
-/** 柱子种类：normal 普通；gift 礼盒 / cake 蛋糕 / honey 蜂蜜罐 / mushroom 蘑菇 / vinyl 唱片机 / coffee 咖啡为彩蛋柱（站 5 秒有额外加分） */
+/** 柱子种类：normal 普通；gift 礼盒 / cake 蛋糕 / honey 蜂蜜罐 / mushroom 蘑菇 / vinyl 唱片机 / coffee 咖啡为彩蛋柱（站 3 秒有额外加分） */
 export type TileKind = 'normal' | 'gift' | 'cake' | 'honey' | 'mushroom' | 'vinyl' | 'coffee';
 
 /** 一块格子：中心 (cx, cz)，顶面半径 r（圆判定），块高 h（顶面高度），hue 供渲染层取色 */

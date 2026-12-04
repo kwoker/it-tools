@@ -355,6 +355,12 @@
     }
     renderer.setSize(32, 32, false);
     renderer.render(scene, camera);
+    // 飘分纹理逐张真实采样：initTexture 只保证 GL 上传，移动端驱动仍会把「首次采样/提交」
+    // 的摊销成本拖到第一次真正绘制该纹理的帧（实测 = 第一次连击的 +2 飘字帧卡顿）。
+    // 每张纹理各画一帧（32×32 开销忽略）；期间阴影暂停重绘，复用上面那张阴影贴图
+    renderer.shadowMap.autoUpdate = false;
+    floaters.prewarmSample(renderer, scene, camera);
+    renderer.shadowMap.autoUpdate = true;
     resize(); // 清空预热画面并恢复游戏画布尺寸，整个预热过程在首帧之前完成。
     scene.remove(assets);
     fxSamples.forEach((obj, i) => {
@@ -486,9 +492,8 @@
       beep('sine', 880, 880, 0.14, 0.12);
       beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
     }
-    // 彩蛋格落地提示站桩规则：不带 +N（避免和加分弹窗混淆），站桩进度由蓄力条倒计时可视化
-    const kind = s.tiles[s.idx]!.kind;
-    if (kind !== 'normal') toast('站 5 秒拿彩蛋分');
+    // 彩蛋站桩规则不提前告知（用户拍板去掉提示条）：站桩进度由蓄力条倒计时默默呈现，
+    // 站满才弹「彩蛋柱 +N」加分反馈
   }
 
   function showOver() {
@@ -784,7 +789,7 @@
     // 满格后角色轻微脉冲抖动（憋不住的感觉）；蓄力条与音高同步
     chargeP = s.phase === 'charging' ? chargePower(s.chargeTime) : 0;
     // 蓄力条双语义（scaleX 合成器动画，零 layout/paint）：蓄力显示功率；
-    // ready 站在彩蛋格且未领过时显示站桩 5 秒倒计时——站桩规则可视化，不会误读成秒加分
+    // ready 站在彩蛋格且未领过时显示站桩 bonusStand 秒倒计时——进度默默呈现，站满才加分
     const standOn = s.phase === 'ready' && !s.bonusTaken && C.bonusScore[s.tiles[s.idx]!.kind] > 0;
     elPower.classList.toggle('on', s.phase === 'charging' || standOn);
     if (s.phase === 'charging') elPowerI.style.transform = `scaleX(${chargeP})`;

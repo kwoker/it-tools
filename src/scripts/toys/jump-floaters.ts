@@ -15,7 +15,7 @@ const RISE = 3.2; // 总上升高度（世界单位）
 const SPAWN_UP = 4.4;
 
 /** 预生成纹理覆盖的全部分值：连击分（2^0..2^centerCap）与彩蛋站桩分的**并集**——
- *  彩蛋分自站桩规则起与连击分永不同帧（站满 5 秒单独发），不再需要求和枚举；
+ *  彩蛋分自站桩规则起与连击分永不同帧（站满 bonusStand 秒单独发），不再需要求和枚举；
  *  表从 config 程序化生成，改分值配置不会漂移 */
 function gainTable(): number[] {
   const comboGains = Array.from({ length: C.centerCap + 1 }, (_, i) => 2 ** i);
@@ -69,6 +69,8 @@ export interface Floaters {
   update(dt: number): void;
   /** 上传全部分值纹理，返回用于开局实绘的代表飘字。 */
   prewarm(renderer: THREE.WebGLRenderer): THREE.Sprite;
+  /** 预热期把每张分值纹理放进真实绘制各采样一遍（见方法注释）。 */
+  prewarmSample(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void;
 }
 
 export function createFloaters(scene: THREE.Scene): Floaters {
@@ -120,8 +122,34 @@ export function createFloaters(scene: THREE.Scene): Floaters {
     }
   }
 
-  return { spawn, update, prewarm(renderer: THREE.WebGLRenderer) {
-    for (const tex of textures.values()) renderer.initTexture(tex);
-    return floaters[0]!.sprite;
-  } };
+  return {
+    spawn,
+    update,
+    prewarm(renderer: THREE.WebGLRenderer) {
+      for (const tex of textures.values()) renderer.initTexture(tex);
+      return floaters[0]!.sprite;
+    },
+    /** 预热期逐纹理真实采样：initTexture 只保证 GL 上传（texImage2D+mipmap），移动端 GPU 驱动
+     *  仍会把「首次被绘制采样」的摊销成本（tile 提交/纹理初始化）拖到第一次真正画它的那一帧——
+     *  实测即第一次连击「+2」飘字帧的卡顿（预热只画过 +1，而 +1 从不 spawn）。
+     *  每张纹理各渲染一帧，池中前两个 sprite 轮换（顺带覆盖不同材质实例的首次绘制）；
+     *  调用方先关掉 shadowMap.autoUpdate，采样帧复用同一张阴影贴图，免重复阴影渲染 */
+    prewarmSample(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+      const entries = floaters.slice(0, 2);
+      const keep = entries.map((f) => ({ visible: f.sprite.visible, culled: f.sprite.frustumCulled }));
+      for (const f of entries) {
+        f.sprite.visible = true;
+        f.sprite.frustumCulled = false;
+      }
+      let i = 0;
+      for (const tex of textures.values()) {
+        entries[i++ % entries.length]!.mat.map = tex;
+        renderer.render(scene, camera);
+      }
+      entries.forEach((f, j) => {
+        f.sprite.visible = keep[j]!.visible;
+        f.sprite.frustumCulled = keep[j]!.culled;
+      });
+    },
+  };
 }
