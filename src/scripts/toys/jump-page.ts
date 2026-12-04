@@ -5,10 +5,11 @@
   import { webStore } from '../../games/jump/storage';
   import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
   import type { CenterEvent, GameState, Tile } from '../../games/jump/types';
-  import { makeBlockMesh, makeDecor, createPrewarmGroup } from '../../scripts/toys/jump-visuals';
+  import { makeBlockMesh, makeDecor, createPrewarmGroup, type DecorVis } from '../../scripts/toys/jump-visuals';
   import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
   import { createFx } from '../../scripts/toys/jump-fx';
   import { createFloaters } from '../../scripts/toys/jump-floaters';
+  import { createShadowBlob, makeSoftShadow, placeShadow, shadowOpacity } from '../../scripts/toys/jump-shadow';
 
   // ---------- DOM ----------
   const $ = (id: string) => document.getElementById(id)!;
@@ -144,14 +145,13 @@
   }
 
   // ---------- three.js 场景 ----------
-  // 移动端丝滑关键：软阴影 PCFSoft 在手机 GPU 上开销是基础 PCF 的数倍，降到 PCF +
-  // 阴影贴图 1024（视觉差异手机上几乎看不出，但每帧阴影重算成本降 4 倍）
+  // 全场景柔影体系（jump-shadow.ts）：shadowMap 整体关闭，所有物体（柱子/装饰/彩蛋柱/小人）
+  // 统一贴柔影圆片——边缘羽化柔和、浓淡大小随高度、方向沿光照偏移；
+  // 每帧省掉整个场景的阴影 pass 重绘，柔影只是共享几何/纹理的透明面片（净减少开销）
   // alpha:false（不透明画布）：残余闪屏的结构性根治——alpha 画布每帧与 CSS 背景层做
   // 透明混合，移动端合成器对半透明 WebGL 画布有偶发闪帧问题；背景改为在场景内绘制后
   // 画布变成普通不透明层，彻底脱离 CSS 合成混合
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // 电影级色调映射：高光柔和、颜色过渡不生硬
   renderer.toneMappingExposure = 1.12;
 
@@ -162,32 +162,23 @@
   const CAM_PITCH = (40 * Math.PI) / 180; // 俯角 40°：块面与侧面比例最接近原版
   const CAM_DIST = 160;
 
-  // 环境光占比调高、直射光调低：阴影边缘更软、整体更"奶油"
+  // 环境光占比调高、直射光调低：整体更"奶油"。光向 (+40, +70, +26) 同时是柔影偏移的依据
   scene.add(new THREE.HemisphereLight(0xeaf4ff, 0xcabfae, 1.25));
   const sun = new THREE.DirectionalLight(0xffffff, 1.35);
   sun.position.set(40, 70, 26);
-  sun.castShadow = true;
-  // 阴影贴图 1024：手机上每帧重算阴影贴图的成本降 4 倍（2048²→1024²），
-  // 配合 PCF 阴影在正交俯视角下的卡通风格里几乎无视觉差异
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -70;
-  sun.shadow.camera.right = 70;
-  sun.shadow.camera.top = 70;
-  sun.shadow.camera.bottom = -70;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 300;
-  sun.shadow.bias = -0.0004;
   scene.add(sun, sun.target);
 
-  // 地面：大平面接住阴影。颜色刻意压暗（柱顶本色才跳得出来），
-  // 色相随分数（smoothScore）在五个柔和大地色之间极缓插值——玩得越远地图越变，缓解久玩视觉疲劳；
-  // 明度统一压在 0.76~0.77、饱和度 ≤0.18，柱体（S0.46/L0.6）始终靠高饱和跳出来，落点判断不受影响
+  // 地面：大平面。颜色刻意压暗（柱顶本色才跳得出来），
+  // 色相随游戏进程在五个柔和大地色之间循环插值——缓解久玩视觉疲劳；
+  // 五档色相均匀分布（档距 0.2 跨全色相）：循环首尾衔接处与段间过渡完全同构，走完一轮
+  // 从头再来无接缝感；饱和度 0.22~0.26 仍远低于柱体 S0.46（ACES 去饱和后更低），
+  // 明度档间错开 0.70~0.77——人眼对明度差最敏感，二十轮「纯色相差看不出变化」的教训
   const GROUND_STOPS = [
-    { h: 0.10, s: 0.17, l: 0.76 }, // 暖米黄
-    { h: 0.26, s: 0.18, l: 0.76 }, // 淡草绿
-    { h: 0.46, s: 0.16, l: 0.76 }, // 淡青碧
-    { h: 0.56, s: 0.15, l: 0.76 }, // 淡雾蓝
-    { h: 0.80, s: 0.14, l: 0.77 }, // 淡紫粉
+    { h: 0.08, s: 0.24, l: 0.77 }, // 暖米黄
+    { h: 0.28, s: 0.26, l: 0.72 }, // 淡草绿
+    { h: 0.48, s: 0.22, l: 0.75 }, // 淡青碧
+    { h: 0.68, s: 0.22, l: 0.70 }, // 淡雾蓝
+    { h: 0.88, s: 0.24, l: 0.73 }, // 淡紫粉
   ];
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
@@ -196,7 +187,6 @@
   const groundMat = ground.material as THREE.MeshStandardMaterial; // 地面色每帧插值的写入目标
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
-  ground.receiveShadow = true;
   scene.add(ground);
 
   // ---------- 背景柔渐变（原 CSS #jp-bg 三色块搬进场景） ----------
@@ -241,9 +231,18 @@
   scene.add(camera); // 相机子物体要参与渲染，相机必须挂进场景
 
   // ---------- 块网格：以 Tile 对象为键，引擎裁剪数组不影响映射 ----------
-  interface BlockVis { mesh: THREE.Object3D; squash: number; vel: number; born: number; }
+  interface BlockVis { mesh: THREE.Object3D; shadow: THREE.Mesh; shadowMat: THREE.MeshBasicMaterial; squash: number; vel: number; born: number; }
   const blockMap = new Map<Tile, BlockVis>();
-  const decorMap = new Map<Tile, THREE.Object3D>(); // 路旁装饰与块同生共死（共享材质，只摘不 dispose）
+  const decorMap = new Map<Tile, DecorVis>(); // 路旁装饰与块同生共死（共享材质，只摘不 dispose 柱体件；柔影材质独立 dispose）
+
+  /** 摘掉装饰并释放其柔影材质（柱体/装饰件的材质与几何全共享，不 dispose） */
+  function removeDecor(t: Tile) {
+    const decor = decorMap.get(t);
+    if (!decor) return;
+    scene.remove(decor.node);
+    decor.shadowMat.dispose(); // 柔影材质逐装饰新建，须释放（同皮肤材质先例）；共享纹理/程序不受影响
+    decorMap.delete(t);
+  }
 
   /** 逐网格释放皮肤/预览的独有材质（换皮时 dispose 旧材质）。块体与装饰材质已全部
    *  模块级共享，不走此函数——dispose 共享材质会把编译好的 GL 程序引用一并释放，造成重编译 */
@@ -272,32 +271,33 @@
       const mesh = makeBlockMesh(t);
       mesh.position.set(t.cx, 0, t.cz);
       scene.add(mesh);
-      blockMap.set(t, { mesh, squash: 1, vel: 0, born: performance.now() });
+      // 块柔影贴片：随块高定浓淡，每帧跟随压缩/回弹动画（块循环里 placeShadow）
+      const shadow = makeSoftShadow(shadowOpacity(t.h));
+      scene.add(shadow);
+      blockMap.set(t, { mesh, shadow, shadowMat: shadow.material as THREE.MeshBasicMaterial, squash: 1, vel: 0, born: performance.now() });
       const decor = makeDecor(t, s.dirX, s.dirZ);
-      if (decor && !decorHitsAnyTile(decor.position.x, decor.position.z)) {
-        scene.add(decor);
+      if (decor && !decorHitsAnyTile(decor.node.position.x, decor.node.position.z)) {
+        scene.add(decor.node);
         decorMap.set(t, decor);
       }
       // 反向防穿模：转向后新方向的块是「后来者」，旧装饰创建时它还没生成——
       // 新块撞上已有装饰时直接摘掉旧装饰（块在视野前方弹出的瞬间，摘旁侧装饰无感知）
-      for (const [ot, od] of decorMap) {
+      for (const [ot] of decorMap) {
         if (ot === t) continue;
-        if (Math.hypot(od.position.x - t.cx, od.position.z - t.cz) < t.r + 1.8) {
-          scene.remove(od);
-          decorMap.delete(ot);
+        const od = decorMap.get(ot)!;
+        if (Math.hypot(od.node.position.x - t.cx, od.node.position.z - t.cz) < t.r + 1.8) {
+          removeDecor(ot);
         }
       }
     }
-    // 引擎裁掉的块连装饰一起移出场景（材质几何全部共享，只摘不 dispose，
-    // dispose 共享材质会释放 GL 程序引用导致下次落地重新编译着色器）
+    // 引擎裁掉的块连装饰一起移出场景（柱体/装饰材质几何全部共享，只摘不 dispose，
+    // dispose 共享材质会释放 GL 程序引用导致下次落地重新编译着色器；柔影材质除外）
     for (const [t, vis] of blockMap) {
       if (!s.tiles.includes(t)) {
         scene.remove(vis.mesh);
-        const decor = decorMap.get(t);
-        if (decor) {
-          scene.remove(decor);
-          decorMap.delete(t);
-        }
+        scene.remove(vis.shadow);
+        vis.shadowMat.dispose();
+        removeDecor(t);
         blockMap.delete(t);
       }
     }
@@ -329,6 +329,9 @@
   }
   setSkin(progress.skin);
 
+  // ---------- 小人柔影（blob：边缘柔和、随高度变大小浓淡、方向沿光照，见 jump-shadow.ts） ----------
+  const shadowBlob = createShadowBlob(scene);
+
   // ---------- 粒子特效（尘土 + 死亡气球爆开 + 白闪，见 jump-fx.ts） ----------
   const fx = createFx(scene);
 
@@ -346,12 +349,14 @@
   let ringT = 1;
 
   function prewarmScene() {
+    const t0 = performance.now();
     // 实绘会建立顶点缓冲、绑定状态和阴影程序。使用同一个默认帧缓冲区，
     // 避免离屏 RenderTarget 改变输出色空间或色调映射，从而预热到另一套程序。
     const assets = createPrewarmGroup();
-    const fxSamples = [...fx.warmupMeshes, floaters.prewarm(renderer), ring];
+    const fxSamples = [...fx.warmupMeshes, floaters.prewarm(renderer), ring, shadowBlob.mesh];
     scene.add(assets);
     const culling = fxSamples.map((obj) => obj.frustumCulled);
+    const showing = fxSamples.map((obj) => obj.visible); // 记录原可见态：柔影等常驻对象预热后要恢复显示
     for (const obj of fxSamples) {
       obj.visible = true;
       obj.frustumCulled = false;
@@ -359,23 +364,26 @@
     renderer.setSize(32, 32, false);
     renderer.render(scene, camera);
     // 飘分纹理逐张真实采样：initTexture 只保证 GL 上传，移动端驱动仍会把「首次采样/提交」
-    // 的摊销成本拖到第一次真正绘制该纹理的帧（实测 = 第一次连击的 +2 飘字帧卡顿）。
-    // 每张纹理各画一帧（32×32 开销忽略）；期间阴影暂停重绘，复用上面那张阴影贴图
-    renderer.shadowMap.autoUpdate = false;
+    // 的摊销成本拖到第一次真正绘制该纹理的帧（实测 = 第一次连击的 +2 飘字帧卡顿）
     floaters.prewarmSample(renderer, scene, camera);
     // 全尺寸连击帧合成（对照实验落地为修复）：32×32 只覆盖程序/纹理级开销，
     // 环/扬尘/飘字在真实分辨率画布上的「首次绘制」仍落在第一次连击那两帧。
     // 恢复真实尺寸后按真实落地流程把首连击同帧在场的每类对象各实绘两帧，成本整体前移到开局
     resize();
     fx.burstDust(0, 1, 0, 12); // 扬尘首次以 count>1 实绘（同程序，仅实例数不同）
+    // 全尺寸下逐纹理再采样：32×32 的采样不覆盖「该纹理×真实分辨率缓冲」的驱动级首采样摊销，
+    // 全尺寸帧里 sprite 只停在最后一张纹理上——+2 的首次采样曾漏到首连击飘字帧（渲染回归实测）
+    floaters.prewarmSample(renderer, scene, camera);
     renderer.render(scene, camera);
     renderer.render(scene, camera); // 第二帧覆盖重绘路径
-    renderer.shadowMap.autoUpdate = true;
     scene.remove(assets);
     fxSamples.forEach((obj, i) => {
-      obj.visible = false;
+      obj.visible = showing[i]!;
       obj.frustumCulled = culling[i]!;
     });
+    prewarmInfo.ms = performance.now() - t0; // 真机取证：核对预热耗时与执行时的缓冲尺寸
+    prewarmInfo.w = canvas.width;
+    prewarmInfo.h = canvas.height;
   }
 
   // ---------- 镜头：一格一格走（跳一跳原版口径） ----------
@@ -516,9 +524,13 @@
   }
 
   function restart() {
-    for (const [, vis] of blockMap) scene.remove(vis.mesh); // 块体材质共享，只摘不 dispose
+    for (const [, vis] of blockMap) {
+      scene.remove(vis.mesh); // 块体材质共享，只摘不 dispose
+      scene.remove(vis.shadow);
+      vis.shadowMat.dispose(); // 柔影材质逐块新建，须释放
+    }
     blockMap.clear();
-    for (const [, d] of decorMap) scene.remove(d);
+    for (const t of [...decorMap.keys()]) removeDecor(t);
     decorMap.clear();
     s = createState((Math.random() * 0xffffffff) >>> 0);
     jumpsThisRun = 0;
@@ -532,6 +544,7 @@
     playerYaw = Math.PI / 2; // 新局方向重置（开局 dir=(1,0)）
     smoothScore = 0; // 地面渐变档位回零
     player.visible = true;
+    shadowBlob.setVisible(true); // 影子随小人一起回来
     elOver.hidden = true;
     syncHud();
     syncBlocks();
@@ -694,6 +707,9 @@
   const profiling = /jpdebug/.test(location.search);
   const profRing: number[][] = []; // 每帧 [dt, pending, logic, scene, render]
   let profMark = 0;
+  const prewarmInfo = { ms: 0, w: 0, h: 0 }; // 预热耗时与执行时缓冲尺寸（首连击取证引用）
+  let combo1Mark = -1; // 首连击事件帧号（自动取证用，只记第一次进连击）
+  let combo1Dumped = false;
   const profSplit = () => { const t = performance.now(); const d = t - profMark; profMark = t; return d; };
   if (profiling) {
     (window as unknown as { __jpProfile: () => void }).__jpProfile = () => {
@@ -701,6 +717,7 @@
       if (!dts.length) return console.log('暂无帧数据');
       const pct = (p: number) => [...dts].sort((a, b) => a - b)[Math.floor(p * (dts.length - 1))]!.toFixed(1);
       console.log(`最近 ${dts.length} 帧 dt p50=${pct(0.5)}ms p95=${pct(0.95)}ms`);
+      console.log(`预热: ${prewarmInfo.ms.toFixed(0)}ms（缓冲 ${prewarmInfo.w}×${prewarmInfo.h}，当前画布 ${canvas.width}×${canvas.height}）`);
       const spikes = profRing.filter((f) => f[0]! > 30);
       if (!spikes.length) return console.log('无 >30ms 尖峰帧');
       console.log(`>30ms 尖峰 ${spikes.length} 帧：`);
@@ -708,6 +725,7 @@
         console.log(`  dt=${f[0]!.toFixed(1)}ms pending=${f[1]!.toFixed(1)} logic=${f[2]!.toFixed(1)} scene=${f[3]!.toFixed(1)} render=${f[4]!.toFixed(1)}`);
       }
     };
+    (window as unknown as { __jpProfRing: number[][] }).__jpProfRing = profRing; // 自动取证/probe 直读环形缓冲
   }
 
   function loop(now: number) {
@@ -762,6 +780,7 @@
         // 加分事件只累加待飘总分，spawn 延后一帧随反馈出现（落地帧只留物理冲击）
         if (ev.type === 'center') {
           frameGain += ev.comboGain;
+          if (profiling && s.combo === 1 && combo1Mark < 0) combo1Mark = profRing.length; // 第一次进连击：标记取证帧号
         } else if (ev.type === 'bonus') {
           // 彩蛋站桩分到账：彩尘 + 提示弹窗 + 三连音 + 震动 + 分数同步（与落地连击分错开，永不同帧）
           fx.burstDust(s.px, s.py, s.pz, 18);
@@ -783,6 +802,7 @@
           vibrate(70); // 摔落：长震一记
           // 摔到地上直接「吧唧」碎掉（用户拍板去掉憋气鼓起）：整只当场炸开消失，1 秒后弹结算横幅
           player.visible = false;
+          shadowBlob.setVisible(false); // 小人已炸碎，影子一起消失
           fx.balloonBurst(s.px, s.py + 0.3, s.pz, skinColor(progress.skin));
           fx.splat(s.px, s.py, s.pz, skinColor(progress.skin));
           popSound();
@@ -832,6 +852,10 @@
       const born = Math.min(1, (nowMs - vis.born) / 280);
       const pop = born < 1 ? 1 - (1 - born) ** 2 : 1; // ease-out 比例
       vis.mesh.scale.set(t.r * 2 * pop, Math.max(0.05, t.h * vis.squash) * pop, t.r * 2 * pop);
+      // 块柔影跟随：压扁/回弹/出场动画都改变有效高度——影子同步收缩变浓或展开变淡，
+      // 方向沿光照偏移 ∝ 高度（全场景柔影体系，jump-shadow.ts）
+      const hEff = Math.max(0.2, t.h * vis.squash) * pop;
+      placeShadow(vis.shadow, t.cx, t.cz, 0, hEff, t.r * 1.3, shadowOpacity(hEff) * pop);
     }
 
     // 角色：蓄力下蹲（收集能量，压缩量随 p 渐强、满格脉冲颤动）→ 起跳伸展 → 空中前空翻
@@ -845,6 +869,8 @@
     const xz = 1.5 * squashXz * pulseK;
     player.scale.set(xz, 1.5 * playerSquash * (1 - fullPulse * 0.6), xz);
     player.position.set(s.px, s.py, s.pz);
+    // 柔影每帧跟随：贴支撑面、随高度变大小浓淡、沿光照方向偏移（死亡已隐藏）
+    shadowBlob.follow(s.px, s.py, s.pz, s.tiles, dt);
     // 朝向 = 当前块指向下一块（真正的跳跃目标）的方向，与相机构图同源：
     // 不能读引擎的 dirX/dirZ——转向判定在落地瞬间就改 dir，但下一块还是旧方向预生成的，
     // 跟着 dir 转会「提前一格转身」（用户实测）；用目标方向则跳过拐弯块后才自然转向
@@ -888,11 +914,12 @@
     bgDrift += dt;
     const bgA = (bgDrift / 40) * Math.PI * 2;
     bgTexture.offset.set(Math.sin(bgA) * 0.08, Math.cos(bgA) * 0.05);
-    // 地面色随分数渐变（用户定义的「背景渐变」= 地面颜色随跳的远近慢慢变）：每 20 分一档循环插值
-    // smoothScore 指数逼近真实分，颜色连续变化无跳变；低饱和低明度差，不抢柱子对比度
+    // 地面色随游戏进程循环渐变（用户定义的「背景渐变」= 地图颜色慢慢变）：双驱动——
+    // 分数每 20 分推进一档，时间上每 50 秒自动缓推一档（与背景 UV 漂移共时钟）：
+    // 停在原地思考时颜色也继续走，「渐变一直循环、永不冻结」；两个连续量相加，颜色始终平滑
     {
       smoothScore += (s.score - smoothScore) * (1 - Math.exp(-dt * 2));
-      const seg = Math.max(0, smoothScore) / 20 % GROUND_STOPS.length;
+      const seg = (Math.max(0, smoothScore) / 20 + bgDrift / 50) % GROUND_STOPS.length;
       const i = Math.floor(seg);
       const t = seg - i;
       const a = GROUND_STOPS[i]!;
@@ -919,6 +946,16 @@
     if (profiling) {
       profRing.push([dt, pPending, pLogic, pScene, profSplit()]);
       if (profRing.length > 300) profRing.shift();
+      // 首连击自动取证：第一次进连击后 30 帧自动把前后逐帧分段打到控制台——
+      // 真机复现卡顿即出数据（pending/logic/scene/render 归因 + 预热缓冲核对），无需手动 __jpProfile
+      if (combo1Mark >= 0 && !combo1Dumped && profRing.length >= combo1Mark + 30) {
+        combo1Dumped = true;
+        const from = Math.max(0, combo1Mark - 12);
+        const rows = profRing.slice(from)
+          .map((f, i) => `#${from + i} dt=${f[0]!.toFixed(1)} pending=${f[1]!.toFixed(1)} logic=${f[2]!.toFixed(1)} scene=${f[3]!.toFixed(1)} render=${f[4]!.toFixed(1)}`)
+          .join('\n');
+        console.info(`[jpdebug] 首连击(#${combo1Mark} 事件帧)前后逐帧分段：\n${rows}\n[jpdebug] 预热耗时 ${prewarmInfo.ms.toFixed(0)}ms（执行时缓冲 ${prewarmInfo.w}×${prewarmInfo.h}，当前画布 ${canvas.width}×${canvas.height}）`);
+      }
     }
     requestAnimationFrame(loop);
   }

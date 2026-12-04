@@ -6,7 +6,6 @@
 // - 造型要「圆润可爱」：多用球体 egg 形，眼距宽、腮红点，避免尖角
 
 import * as THREE from 'three';
-import { withShadows } from './jump-visuals';
 
 function stdMat(h: number, s: number, l: number, extra?: Partial<THREE.MeshStandardMaterialParameters>): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(h, s, l), roughness: 0.7, ...extra });
@@ -299,8 +298,8 @@ export function skinColor(id: string): number {
   return SKIN_COLORS[id] ?? SKIN_COLORS.coal!;
 }
 
-/** 构建皮肤网格（脚底 y=0），未知 id 回落默认款 */
+/** 构建皮肤网格（脚底 y=0），未知 id 回落默认款。影子由柔影模块统一接管（jump-shadow.ts） */
 export function buildSkin(id: string): THREE.Group {
   const build = BUILDERS[id] ?? BUILDERS.coal!;
-  return withShadows(build());
+  return build();
 }

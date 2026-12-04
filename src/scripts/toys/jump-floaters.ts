@@ -133,7 +133,8 @@ export function createFloaters(scene: THREE.Scene): Floaters {
      *  仍会把「首次被绘制采样」的摊销成本（tile 提交/纹理初始化）拖到第一次真正画它的那一帧——
      *  实测即第一次连击「+2」飘字帧的卡顿（预热只画过 +1，而 +1 从不 spawn）。
      *  每张纹理各渲染一帧，池中前两个 sprite 轮换（顺带覆盖不同材质实例的首次绘制）；
-     *  调用方先关掉 shadowMap.autoUpdate，采样帧复用同一张阴影贴图，免重复阴影渲染 */
+     *  预热期被调用两次：32×32 微帧一次 + 恢复真实尺寸一次——
+     *  驱动按「纹理×缓冲尺寸」摊销首采样，只画小缓冲会漏到首连击帧（二十一轮实证） */
     prewarmSample(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
       const entries = floaters.slice(0, 2);
       const keep = entries.map((f) => ({ visible: f.sprite.visible, culled: f.sprite.frustumCulled }));

@@ -34,11 +34,11 @@ try {
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'chromium');
   const html = execFileSync(chrome, [
     '--headless', '--disable-background-networking', '--no-first-run', '--enable-unsafe-swiftshader',
-    '--use-angle=swiftshader', '--user-data-dir=' + join(dir, 'profile'), '--dump-dom', pathToFileURL(file).href,
+    '--use-angle=swiftshader', '--user-data-dir=' + join(dir, 'profile'), '--dump-dom', pathToFileURL(file).href + '?jpdebug',
   ], { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });
   const raw = html.match(/<pre id="result">([^<]+)<\/pre>/)?.[1];
   assert.ok(raw, '页面没有返回 WebGL 统计');
-  const { jumps, resources, errors, glErrors, stand, firstCombo } = JSON.parse(raw);
+  const { jumps, resources, errors, glErrors, stand, firstCombo, timings } = JSON.parse(raw);
   assert.deepEqual(errors, [], '渲染时报错');
   assert.equal(glErrors, 0, 'WebGL 调用出错');
   assert.deepEqual(resources, { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0, texImage2D: 0, texSubImage2D: 0, generateMipmap: 0 },
@@ -70,6 +70,12 @@ try {
     assert.deepEqual(jump.tileReady, [true, false, false, true], `${label}最远格子延后两帧加入，紧邻目标始终在场`);
   }
   console.log(`✓ ${jumps.length} 次落地通过，落地帧最多增加 ${Math.max(...jumps.map(j => j.land.draws - j.beforeLandDraws))} 次绘制`);
+  // 首连击序列逐帧耗时取证：SwiftShader 软件渲染放大 GL 成本的相对差异，只看相对量级不看绝对值
+  console.log('首连击序列逐帧耗时(ms)：');
+  for (const t of timings) {
+    const seg = t.seg ? `  pending=${t.seg[1].toFixed(1)} logic=${t.seg[2].toFixed(1)} scene=${t.seg[3].toFixed(1)} render=${t.seg[4].toFixed(1)}` : '';
+    console.log(`  ${t.label.padEnd(16)} dt=${t.dt}${seg}`);
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
@@ -114,14 +120,18 @@ function setup() {
 function probe() {
   let now = last;
   let beforeLandDraws = 0;
+  const timings = []; // 首连击序列逐帧耗时（SwiftShader 只看相对量级）
   const ZERO_RES = { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0, texImage2D: 0, texSubImage2D: 0, generateMipmap: 0 };
   function frame() {
     for (const key of Object.keys(effects)) effects[key] = 0;
     const resBefore = { ...resources };
+    const t0 = performance.now();
     loop(now += 1000 / 60);
+    const dt = performance.now() - t0;
     const res = { ...ZERO_RES };
     for (const key of Object.keys(res)) res[key] = resources[key] - resBefore[key];
-    return { ...effects, res };
+    const seg = window.__jpProfRing?.at(-1); // 本帧 pending/logic/scene/render 分段
+    return { ...effects, res, dt, seg };
   }
 
   // 软件 WebGL 用小画布，断言提交量与执行顺序，不拿它的耗时代表真机。
@@ -145,10 +155,14 @@ function probe() {
   let firstLand = null;
   for (let step = 0; step < 60 && s.phase === 'flying'; step++) {
     const work = frame();
+    // frame 后 phase 变 ready 即落地帧（label 单列便于和飞行帧对比）
+    timings.push({ label: s.phase === 'ready' ? 'land(center)' : `fly#${step}`, dt: work.dt.toFixed(1), seg: work.seg });
     if (s.phase === 'ready') firstLand = work;
   }
   const firstFloat = frame(); // 反馈+飘字 spawn 帧：「+2」纹理首次真实采样
+  timings.push({ label: 'float-spawn(+2)', dt: firstFloat.dt.toFixed(1), seg: firstFloat.seg });
   const afterFloat = frame();
+  timings.push({ label: 'after-float', dt: afterFloat.dt.toFixed(1), seg: afterFloat.seg });
   const firstCombo = {
     landed: !!firstLand && s.combo > 0,
     landRes: firstLand ? firstLand.res : null,
@@ -167,8 +181,10 @@ function probe() {
     let land;
     for (let step = 0; step < 60 && s.phase === 'flying'; step++) {
       const work = frame();
-      if (s.phase === 'ready') land = work;
-      else beforeLandDraws = work.draws;
+      if (s.phase === 'ready') {
+        land = work;
+        timings.push({ label: `jump${i}-land`, dt: work.dt.toFixed(1), seg: work.seg }); // 基线对照帧
+      } else beforeLandDraws = work.draws;
     }
     if (!land) break;
     const hudMatches = elScore.textContent === String(s.score);
@@ -213,5 +229,5 @@ function probe() {
     }
   }
 
-  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError(), stand, firstCombo });
+  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError(), stand, firstCombo, timings });
 }
