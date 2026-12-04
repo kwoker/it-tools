@@ -58,9 +58,6 @@ export const CONFIG = {
   /** 彩蛋柱中心落地的固定加分（在连击分之外追加） */
   bonusScore: { gift: 5, cake: 6, honey: 7, mushroom: 6, vinyl: 8, coffee: 9, normal: 0 },
 
-  /** 场上保留的块数量（后方自动裁剪，防止数组无限增长） */
-  keepTiles: 8,
-
   /** 下压「收集能量」手感：能量随 p 收集，到顶后脉冲抖动（渲染层读，纯视觉零逻辑） */
   energy: {
     /** 玩家纵向压缩系数（p=1 时压到 1-0.55）：下压感要明显 */

@@ -231,6 +231,15 @@
         scene.add(decor);
         decorMap.set(t, decor);
       }
+      // 反向防穿模：转向后新方向的块是「后来者」，旧装饰创建时它还没生成——
+      // 新块撞上已有装饰时直接摘掉旧装饰（块在视野前方弹出的瞬间，摘旁侧装饰无感知）
+      for (const [ot, od] of decorMap) {
+        if (ot === t) continue;
+        if (Math.hypot(od.position.x - t.cx, od.position.z - t.cz) < t.r + 1.8) {
+          scene.remove(od);
+          decorMap.delete(ot);
+        }
+      }
     }
     // 引擎裁掉的块连装饰一起移出场景（材质几何全部共享，只摘不 dispose，
     // dispose 共享材质会释放 GL 程序引用导致下次落地重新编译着色器）
@@ -431,7 +440,7 @@
         beep('square', 880, 880, 0.12, 0.1, 0.07);
         beep('square', 1174, 1174, 0.16, 0.1, 0.14);
       } else {
-        toast(`PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`);
+        // PERFECT 只留音效与震动：弹窗提示作用不大（用户拍板删除），连击分已有头顶飘字承担
         beep('sine', 880, 880, 0.14, 0.12);
         beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
       }
@@ -545,8 +554,22 @@
     pvScene.add(pvGroup);
   }
 
+  /** 预览画布实际尺寸与相机投影对齐：面板宽度响应式（min(430px, 94vw)），
+   *  写死 240/190 的 aspect 会让投影与缓冲比例不匹配、模型水平压变形（用户实测），每次展示同步 */
+  function syncPreviewSize() {
+    const r = pvRenderer;
+    const cam = pvCamera;
+    if (!r || !cam) return;
+    const w = elSkinView.clientWidth || 240;
+    const h = elSkinView.clientHeight || 190;
+    r.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  }
+
   function showPreview(id: string) {
     ensurePreview();
+    syncPreviewSize();
     const skin = skinById(id);
     elSkinName.textContent = `${skin.emoji} ${skin.name}`;
     if (previewId === id) return;
@@ -565,9 +588,7 @@
       const card = document.createElement('button');
       card.type = 'button';
       card.className = `jp-skin-card${progress.skin === skin.id ? ' sel' : ''}${unlocked ? '' : ' lock'}`;
-      card.innerHTML = `<i>${skin.emoji}</i><span>${skin.name}</span><em>${
-        unlocked ? (progress.skin === skin.id ? '使用中' : '可选用') : `🔒 ${skin.unlock} 分`
-      }</em>`;
+      card.innerHTML = `<i>${skin.emoji}</i><span>${skin.name}</span>`;
       card.addEventListener('click', () => {
         showPreview(skin.id);
         if (!unlocked) {
