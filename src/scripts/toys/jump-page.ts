@@ -5,7 +5,7 @@
   import { webStore } from '../../games/jump/storage';
   import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
   import type { GameState, Tile } from '../../games/jump/types';
-  import { makeBlockMesh, makeDecor } from '../../scripts/toys/jump-visuals';
+  import { makeBlockMesh, makeDecor, createPrewarmGroup } from '../../scripts/toys/jump-visuals';
   import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
   import { createFx } from '../../scripts/toys/jump-fx';
   import { createFloaters } from '../../scripts/toys/jump-floaters';
@@ -197,7 +197,8 @@
   const blockMap = new Map<Tile, BlockVis>();
   const decorMap = new Map<Tile, THREE.Object3D>(); // 路旁装饰与块同生共死（共享材质，只摘不 dispose）
 
-  /** 逐网格释放块体材质（几何与装饰材质共享，不在此释放） */
+  /** 逐网格释放皮肤/预览的独有材质（换皮时 dispose 旧材质）。块体与装饰材质已全部
+   *  模块级共享，不走此函数——dispose 共享材质会把编译好的 GL 程序引用一并释放，造成重编译 */
   function disposeMesh(obj: THREE.Object3D) {
     obj.traverse((o) => {
       if (o instanceof THREE.Mesh) {
@@ -230,11 +231,11 @@
         decorMap.set(t, decor);
       }
     }
-    // 引擎裁掉的块连装饰一起移出场景并释放
+    // 引擎裁掉的块连装饰一起移出场景（材质几何全部共享，只摘不 dispose，
+    // dispose 共享材质会释放 GL 程序引用导致下次落地重新编译着色器）
     for (const [t, vis] of blockMap) {
       if (!s.tiles.includes(t)) {
         scene.remove(vis.mesh);
-        disposeMesh(vis.mesh);
         const decor = decorMap.get(t);
         if (decor) {
           scene.remove(decor);
@@ -287,6 +288,14 @@
   ring.visible = false;
   scene.add(ring);
   let ringT = 1;
+
+  // ---------- 着色器全量预编译（十一轮根因修复） ----------
+  // three 只在材质「首次渲染」时才编译 GL 程序，visible=false 的池对象不豁免也不提前。
+  // 手机上单次编译 20~100ms（桌面 ~1ms 测不出）：不预编译则第一次落地卡(尘土 Lambert)、
+  // 第一次 PERFECT 卡(光环 Basic + 飘字 Sprite)、第一块带装饰/彩蛋的柱子落地卡(装饰材质)，
+  // 正是「落地一瞬间卡屏」的真根因。载体组让 compile 覆盖全部共享材质，特效池/地面/皮肤随场景一并编译
+  scene.add(createPrewarmGroup());
+  renderer.compile(scene, camera);
 
   // ---------- 镜头：一格一格走（跳一跳原版口径） ----------
   // 蓄力/飞行中镜头纹丝不动；落地后构图目标更新为「当前块与下一块之间」，
@@ -404,10 +413,7 @@
   }
 
   function restart() {
-    for (const [, vis] of blockMap) {
-      scene.remove(vis.mesh);
-      disposeMesh(vis.mesh);
-    }
+    for (const [, vis] of blockMap) scene.remove(vis.mesh); // 块体材质共享，只摘不 dispose
     blockMap.clear();
     for (const [, d] of decorMap) scene.remove(d);
     decorMap.clear();
