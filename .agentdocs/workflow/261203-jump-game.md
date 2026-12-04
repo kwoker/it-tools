@@ -243,7 +243,7 @@
 - [x] 死亡直接炸开（删鼓起段与死亡压扁分支）
 - [x] 彩蛋分改站桩 5 秒（引擎 bonusWait/bonusTaken + bonusStand 配置 + 落地提示 toast）
 - [x] 飘分 spawn 延后一帧（pendingFloat），GAINS 表改并集
-- [x] 逻辑自测 + 渲染回归 + 构建全过（发版待用户要求）
+- [x] 逻辑自测 + 渲染回归 + 构建全过，已发版（4eaaf4b，阿里云 + CF 双线验证：页面 200、chunk 含站桩提示文案、CF worker 特征头正常）
 
 ### TODO（十六轮）
 
