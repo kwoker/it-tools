@@ -185,6 +185,31 @@
 2. **初始化全量预编译**：`createPrewarmGroup()` 材质注册表给每份材质挂**接影/不接影两个隐形网格**（`receiveShadow` 参与 GL 程序 key，块体接影、树干不接影），页面初始化 `scene.add` 后 `renderer.compile(scene, camera)` 一次性编完（r187 的 compile 用 traverse，不看 visible）；特效池/地面/皮肤随场景一并覆盖。载体组常驻场景 visible=false 零渲染开销
 3. `disposeMesh` 只剩皮肤/预览（换皮新建材质）使用
 
+### 十二轮（261204）：落地帧零 GPU 上传（已提交 769bcc3）
+
+- 扬尘粒子 26 颗合并为一次 InstancedMesh 实例绘制（DynamicDrawUsage + 实例透明度属性 + onBeforeCompile 注入），落地帧不再逐粒新建
+- PERFECT 提示/震动延后一帧播放（pendingLanding），最远新格子再延一帧加入（pendingBlockSync）——落地帧只留冲击反馈
+- 新增 `scripts/test-jump-render.mjs`：Headless Chrome 跑真实渲染循环，24 跳断言「开局实绘后 compileShader/linkProgram/bufferData/texStorage2D 全零 + 扬尘单实例绘制 + 提示延帧时序」
+
+### 十三轮（261204）：偶尔闪屏 + 偶尔卡顿终修——合成器 blur 重光栅化与蓄力期实例化
+
+用户实测：十二轮后仍偶尔卡顿、偶尔瞬间闪屏。诊断与修法：
+
+1. **闪屏真根因（本轮最有价值）：`#jp-bg` 三块 72vmax 的 `filter: blur(64px)` 大色块仍在**——十轮只把 transform 从 JS 换成 CSS 动画，但 blur 本体没去。超过视口的合成层会被切瓦片，blur 层平移时边缘瓦片按需重光栅化，内存压力下巨大模糊纹理还会整层逐出重建——**「偶尔闪一下 + 卡一下」同时出现就是同一事件的两个症状**（闪 = 层重建瞬间，卡 = 光栅线程尖峰）。修法：去掉 filter:blur——radial-gradient 到 transparent 的羽化本身就是柔渐变，blur 是重复劳动；CSS 动画照旧，层现在能一次性光栅化完，之后纯合成器搬纹理
+2. **蓄力期能量光点 72 颗仍是独立 Mesh**（十二轮只合并了扬尘）：chargeEnergy 每帧发 2~5 颗、寿命 ~0.55s，蓄力时常驻 60+ 颗 → 72 个透明 draw call，是每跳必经阶段的最大绘制开销。修法：按扬尘同款模式 InstancedMesh 化（instanceColor 预建 DynamicDrawUsage 带出生色 + energyOpacity 实例属性 + onBeforeCompile 注入 + depthWrite:false），warmupMeshes 返回 energyMesh（count=1 开局实绘编译 USE_INSTANCING_COLOR 程序）
+3. **皮肤面板开着时主场景仍全速渲染**：面板 backdrop-filter 对着每帧变化的画布逐帧重滤波。修法：面板开着时主循环冻结整个场景更新与渲染（背后保留最后一帧静帧，面板只允许 ready/dead 打开冻结安全），只渲染预览小画布
+4. **坠落/死亡期 updateCamera 每帧新建 goal 对象**（GC 抖动）：改字段赋值
+
+**教训**：合成器动画零重算的前提是「层一次性光栅化完」——大 blur 层超过视口必然切瓦片，这个前提天然不成立；柔渐变一律用渐变本身羽化，**不叠 filter:blur**。
+
+### TODO（十三轮）
+
+- [x] #jp-bg 去掉 filter:blur（闪屏主根因）
+- [x] 能量光点 InstancedMesh 化（72 draw call → 1）
+- [x] 皮肤面板开着冻结主场景
+- [x] updateCamera 坠落分支去每帧分配
+- [x] 自测 + 渲染回归 + 构建全过
+
 ### TODO（十一轮）
 
 - [x] 着色器全量预编译（renderer.compile + 材质注册载体组，接影双网格覆盖程序 key）

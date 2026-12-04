@@ -339,8 +339,10 @@
 
   function updateCamera(dt: number) {
     if (s.phase === 'falling' || s.phase === 'dead') {
-      // 坠落/死亡：镜头中心跟到坠落点上方，低头看小黑人掉下去
-      goal = { x: s.px, y: Math.max(2, s.py * 0.6 + 1.5), z: s.pz, yaw: goal.yaw };
+      // 坠落/死亡：镜头中心跟到坠落点上方，低头看小黑人掉下去（原地改字段，免每帧对象分配）
+      goal.x = s.px;
+      goal.y = Math.max(2, s.py * 0.6 + 1.5);
+      goal.z = s.pz;
     }
     const k = 1 - Math.exp(-dt * 4.2); // 位置阻尼（慢一档更顺滑）
     const ky = 1 - Math.exp(-dt * 3.2); // 转向阻尼更慢，转角从容不甩
@@ -623,6 +625,17 @@
       pendingBlockSync = true;
     }
 
+    // 皮肤面板开着：主场景整体冻结（背后保留最后一帧静帧）——省掉整个场景的每帧重绘，
+    // 面板的磨砂背景也不再对着变化的画面逐帧重滤波；面板只允许 ready/dead 打开，冻结安全
+    if (!elSkins.hidden) {
+      if (pvRenderer) {
+        pvGroup.rotation.y += dt * 0.9;
+        pvRenderer.render(pvScene, pvCamera);
+      }
+      requestAnimationFrame(loop);
+      return;
+    }
+
     // 逻辑推进
     if (s.phase !== 'dead') {
       for (const ev of tick(s, dt)) {
@@ -789,12 +802,6 @@
 
     updateCamera(dt);
     renderer.render(scene, camera);
-
-    // 皮肤预览：面板开着时才渲染小画布（平时零开销）
-    if (!elSkins.hidden && pvRenderer) {
-      pvGroup.rotation.y += dt * 0.9;
-      pvRenderer.render(pvScene, pvCamera);
-    }
     requestAnimationFrame(loop);
   }
 

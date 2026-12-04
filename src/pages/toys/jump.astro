@@ -84,9 +84,12 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   }
   #jp-stage.hidden { display: none; }
 
-  /* 淡淡的柔渐变背景：三个大模糊色块错开铺开，纯 CSS 动画沿椭圆轨道极慢漂移（约 40s 一圈）。
-     关键性能点：blur 元素的 transform 必须走合成器动画（@keyframes），
-     JS 每帧改 style.transform 会强制重光栅化巨大的模糊层 → 手机持续闪屏卡顿（用户实测根因） */
+  /* 淡淡的柔渐变背景：三个大色块错开铺开，纯 CSS 动画沿椭圆轨道极慢漂移（约 40s 一圈）。
+     关键性能点 1：transform 必须走合成器动画（@keyframes），JS 每帧改 style.transform 会强制
+     重光栅化 → 手机持续闪屏卡顿（用户实测根因）。
+     关键性能点 2：不得叠加 filter:blur——radial-gradient 到 transparent 的羽化本身已是柔渐变，
+     而超过视口的 blur 大层会被合成器切瓦片、平移时按需重光栅化，内存压力下还会整层逐出重建，
+     正是「偶尔闪一下 + 卡一下」同时出现的元凶（十轮已修 JS transform，十二轮补修 blur 本体） */
   #jp-bg {
     position: absolute;
     inset: 0;
@@ -97,7 +100,6 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   #jp-bg i {
     position: absolute;
     border-radius: 50%;
-    filter: blur(64px);
     opacity: 0.72;
     will-change: transform;
   }
