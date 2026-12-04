@@ -6,7 +6,7 @@
 
 import {
   MAX_LEVEL, CARD_GAP, SKILLS, POOL_SKILL_IDS,
-  UPGRADE_LEVELS, SKILL_MAX_LEVEL,
+  CARD_BUDGET, SKILL_MAX_LEVEL,
   bladeCd, bladeCount, bladeDmg, BLADE_PIERCE, BLADE_RANGE, BLADE_SPEED, BLADE_SPREAD,
   TARGET_RANGE, TARGET_RANGE_BOSS, LASER_RANGE, CROWD_SEARCH_RANGE,
   chainCd, chainJumps, chainDmg, chainStun,
@@ -445,7 +445,7 @@ const MAX_PARTICLES = 420;
 // ---------- 经验与选卡（gainXp 已迁至 combat.ts，由 updateOrbs 调用） ----------
 
 /**
- * 选卡池（九轮 3 级制）：总技能点 = UPGRADE_LEVELS.length = 12 次，
+ * 选卡池（九轮 3 级制）：总技能点 = CARD_BUDGET = 12 次，
  * 恰好练满 4 个 3 级技能。规则：
  *   - 已满级技能不出现；技能位已定满（4 个）时不再给新技能；
  *   - 每次弹卡最多 1 张被动，已选被动后不再出新被动（保证至少 3 个攻击技）；
@@ -484,8 +484,8 @@ function rollUpgrades(s: GameState): UpgradeOption[] {
   });
 }
 
-/** 一局最多练满的技能数（= UPGRADE_LEVELS.length / SKILL_MAX_LEVEL = 4） */
-const maxMasteredSlots = UPGRADE_LEVELS.length / SKILL_MAX_LEVEL;
+/** 一局最多练满的技能数（= CARD_BUDGET / SKILL_MAX_LEVEL = 4） */
+const maxMasteredSlots = CARD_BUDGET / SKILL_MAX_LEVEL;
 
 /** 选卡：应用升级；第 12 张选完触发满构筑进化（全技能伤害 ×1.15，经验球变魂晶） */
 export function applyUpgrade(s: GameState, skill: SkillId): void {
@@ -494,7 +494,7 @@ export function applyUpgrade(s: GameState, skill: SkillId): void {
   s.upgrades = [];
   s.pendingLevels = Math.max(0, s.pendingLevels - 1);
   s.cardsTaken++;
-  if (s.cardsTaken >= UPGRADE_LEVELS.length && !s.evolved) {
+  if (s.cardsTaken >= CARD_BUDGET && !s.evolved) {
     s.evolved = true;
     s.events.push({ type: 'evolve', skill });
     hitstop(s); // 满构筑顿帧

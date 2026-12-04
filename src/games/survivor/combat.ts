@@ -8,7 +8,7 @@ import {
   poisonBurstLv, poisonBurstDmg, poisonBurstRadius,
   pickupRadius, PICKUP_PULL_SPEED, ORB_MERGE_DIST, ORB_VALUE_MAX, ORB_BIAS_TO_PLAYER,
   levelConfig, levelDmgMul, wallReduce, ENEMY_BASE,
-  MAX_LEVEL, UPGRADE_LEVELS, xpForLevel,
+  MAX_LEVEL, CARD_BUDGET, FIRST_CARD_LEVEL, xpForLevel,
   orbitCount, orbitRadius, orbitDmg, orbitArcMul, orbitArcRange,
   mineChainRadius,
   type LevelConfig,
@@ -50,12 +50,16 @@ function gainXp(s: GameState, amount: number): void {
     p.speed = playerSpeed(p.level, moveMul); // 移速随等级微成长
     p.xpNext = xpForLevel(p.level);
     s.events.push({ type: 'levelup', level: p.level }); // 每次升级都发（音高随等级爬升）
-    // 强化配额：到达首卡等级（6）起，每升 1 级排一张，封顶 12 张总预算（守恒不变）。
-    // 原先按 UPGRADE_LEVELS 固定等级点排卡——真人口径升级远快于机器人，一次跨过
-    // 2~3 个等级点就积压多张，8 秒节流追不上，拖到 100 级还在弹卡（用户实测反馈）；
-    // 配额制节奏恒定，满级前后选完 12 张触发进化，之后只剩魂晶
-    if (p.level >= UPGRADE_LEVELS[0]! && s.pendingLevels + s.cardsTaken < UPGRADE_LEVELS.length) {
-      s.pendingLevels++;
+    // 选卡配额：升到首卡等级（6）起，每升 1 级排一张——真人升级快于机器人，
+    // 配额制保证节奏恒定、预算守恒（九轮结论）。末卡锁满级（用户拍板 2026-12-04
+    // 「到 100 级点完最后一个技能才是满级」）：前 11 张随升级排入，剩余预算在
+    // 升到 100 级那一刻一次排入并清零弹卡冷却，让末卡在满级时即时弹出可选
+    const budgetLeft = CARD_BUDGET - s.pendingLevels - s.cardsTaken;
+    if (p.level >= MAX_LEVEL && budgetLeft > 0) {
+      s.pendingLevels += budgetLeft;
+      s.cardCd = 0;
+    } else if (p.level >= FIRST_CARD_LEVEL && budgetLeft > 1) {
+      s.pendingLevels++; // 留 1 张预算给满级末卡
     }
   }
   if (leveled && p.level >= MAX_LEVEL) { p.xp = 0; p.xpNext = 0; }

@@ -278,11 +278,12 @@ for (let f = 0; f < 60 * 3 && !sawSettle; f++) {
 assert(sawSettle, '结局演出结束应发出 settle 事件（渲染层此刻才弹结算）');
 console.log(`  Boss 战总用时 ${b.time.toFixed(1)}s，结束时 ${b.player.level} 级`);
 
-// 选卡：3 级制 + UPGRADE_LEVELS 弹卡点 + 预算守恒（12 卡 = 4 技能 × 3 级）
+// 选卡：3 级制 + 配额排卡（首卡 6 级解锁 / 末卡锁 100 级）+ 预算守恒（12 卡 = 4 技能 × 3 级）
 console.log('▶ 选卡 3 级制与预算守恒');
-assert(C.UPGRADE_LEVELS.length === 12, '选卡应为 12 次');
-assert(C.UPGRADE_LEVELS.length === C.maxMasteredSkills() * C.SKILL_MAX_LEVEL, '预算守恒：12 = 4 技能位 × 3 级');
-assert(C.CARD_GAP === 7, '弹卡间隔应为 7s 战斗时间（真人 76s 满级口径下 12 张收口的标定值）');
+assert(C.CARD_BUDGET === 12, '选卡应为 12 次');
+assert(C.FIRST_CARD_LEVEL === 6, '首卡应在 6 级解锁');
+assert(C.CARD_BUDGET === C.maxMasteredSkills() * C.SKILL_MAX_LEVEL, '预算守恒：12 = 4 技能位 × 3 级');
+assert(C.CARD_GAP === 7, '弹卡间隔应为 7s 战斗时间（前 11 张随升级排卡的节流值）');
 // 5 级不是弹卡点，6 级是
 let u = E.createGame(1);
 u.player.level = 5;
@@ -329,6 +330,7 @@ for (let guard = 0; guard < 500 && picks < 12; guard++) {
 }
 const owned = C.POOL_SKILL_IDS.map((id) => budget.player.skills[id]).filter((lv) => lv > 0);
 assert(budget.cardsTaken === 12, `应恰好完成 12 次选卡（含自动升级），实际 ${budget.cardsTaken}`);
+assert(budget.player.level === C.MAX_LEVEL, `末卡应锁满级：第 12 张在 ${C.MAX_LEVEL} 级排入（实际 ${budget.player.level} 级）`);
 assert(!sawMaxedCard, '升级卡池里不应出现已满级技能');
 assert(owned.length === 4, `满构筑时应已选 4 个技能，实际 ${owned.length}`);
 assert(owned.every((lv) => lv === 3), '满构筑时所有已选技能都应 3 级');
@@ -371,11 +373,13 @@ assert(auto.player.skills.boomerang === 3 && auto.upgrades.length === 0, '自动
   assert(g.player.xp === xpBefore, '满构筑后拾取经验球不应再给经验');
 }
 
-// 经验曲线：非递减，总量带（初值按「第 1 关回收率 55~60% 到 90 级满构筑」）
+// 经验曲线：非递减，总量带（末卡锁满级口径：1→100 累计 ≈515，约为典型通关局
+// 供给（真人实测通关 92 级 ≈576）的 ~89%，满级在 Boss 战中段到达）
 const xpSeq = Array.from({ length: C.MAX_LEVEL - 1 }, (_, i) => C.xpForLevel(i + 1));
 assert(xpSeq.every((v, i) => v >= xpSeq[i - 1] || i === 0), '每级所需经验不应下降');
-const xpTotal90 = xpSeq.slice(0, 89).reduce((a, b) => a + b, 0);
-assert(xpTotal90 > 400 && xpTotal90 < 900, `1→90 级总经验应落在 400~900（走位标定），实际 ${xpTotal90}`);
+assert(C.xpForLevel(1) === 2, '1 级升级需 2 经验（单颗经验球不应直升）');
+const xpTotalMax = xpSeq.reduce((a, b) => a + b, 0);
+assert(xpTotalMax > 450 && xpTotalMax < 600, `1→${C.MAX_LEVEL} 级总经验应落在 450~600（通关满级标定），实际 ${xpTotalMax}`);
 
 // 伤害全局乘区：各关飞刀对同配比怪的平均每刀伤害按 levelDmgMul 同步放大
 console.log('▶ 伤害随关卡同步放大');
@@ -707,6 +711,8 @@ function median(arr) {
 const run1 = botRuns[0].r;
 assert(run1.result === 'win', `普通 bot 第 1 关应可通关（实际 ${run1.result} @ ${run1.time.toFixed(0)}s）`);
 assert(run1.cardsTaken === 12, `普通 bot 第 1 关应完成 12 次选卡（含自动升级，实际 ${run1.cardsTaken}）`);
+assert(run1.level === C.MAX_LEVEL, `普通 bot 通关应满级（经验曲线标定口径，实际 ${run1.level} 级）`);
+assert(run1.evolved, '普通 bot 通关应已满构筑进化（末卡在满级弹出可选）');
 // 屏幕内怪数不随对局推进衰减（怪海核心诉求）：后半段中位 ≥ 前半段中位的一半
 const mid = Math.floor(run1.inScreen.length / 2);
 const earlyHalf = median(run1.inScreen.slice(0, mid));

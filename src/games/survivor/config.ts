@@ -17,14 +17,16 @@ export const VIEW_FALLBACK_H = 420;
 export const WORLD_W = 2400;
 export const WORLD_H = 1400;
 
-/** 满级 100：第 12 张卡在 90 级选完（满构筑），91~100 仍可升级但不再弹卡 */
+/** 满级 100：末卡锁满级——最后一张卡在升到 100 级时才排入（用户拍板 2026-12-04：
+ *  「到 100 级点完最后一个技能才是满级」），其余 11 张随升级排卡 */
 export const MAX_LEVEL = 100;
-/** 九轮选卡节奏：共 12 张 = 4 技能位 × 3 级（预算守恒）。UPGRADE_LEVELS[0]=6 锁首卡等级，
- *  数组长度=总预算；具体等级点不再驱动排卡（gainXp 用配额制，见 combat.ts） */
-export const UPGRADE_LEVELS = [6, 12, 18, 24, 30, 37, 44, 51, 59, 68, 78, 90];
 export const SKILL_MAX_LEVEL = 3;
-/** 六轮引入：两次弹卡的最小间隔（秒，战斗时间）。真人实测 76 秒即满级，8s 节流
- *  会拖到 100 级后还在弹卡，压到 7s 让 12 张在满级前后选完（进度 82% 收口的验收口径优先） */
+/** 首卡解锁等级：升到 6 级起开始排卡 */
+export const FIRST_CARD_LEVEL = 6;
+/** 一局选卡总预算：12 张 = 4 技能位 × 3 级（预算守恒），末卡锁 100 级 */
+export const CARD_BUDGET = 12;
+/** 两次弹卡的最小间隔（秒，战斗时间），约束随升级排卡的前 11 张；
+ *  末卡在升到 100 级排入时清零冷却即时弹，不受此节流 */
 export const CARD_GAP = 7;
 /** 四轮：怪潮叠满时同屏可到 600+，上限同步抬高 */
 export const MAX_ENEMIES = 700;
@@ -253,12 +255,14 @@ export const PASSIVE_SKILL_IDS = SKILL_IDS.filter((id) => SKILLS[id].passive);
 export const POOL_SKILL_IDS = SKILL_IDS.filter((id) => id !== 'blade');
 
 /**
- * 升到下一级所需经验：指数增长，前密后疏的选卡表与之配套。
- * 初值按「第 1 关击杀供给 × 回收率 55~60% ≈ 90 级满构筑」标定，
- * 以走位机器人实测为准（5.6：第 1 关进度约 82% 时选完第 12 张）。
+ * 升到下一级所需经验：指数增长（底数 1.025 不变，初值三调），前 11 级保底 2。
+ * 标定口径（2026-12-04 用户拍板「通关应满级」）：到 100 级累计 ≈ 515，
+ * 约为典型通关局经验供给（真人实测通关 92 级 ≈ 576）的 ~89%——满级在
+ * Boss 战中段到达，末卡（锁 100 级）有时间弹出可选。以走位机器人复核。
+ * 保底 2：1 级不吃单颗经验球就直升（HUD 经验条与前期升级回血节奏的底线）。
  */
 export function xpForLevel(lv: number): number {
-  return Math.round(1.7 * Math.pow(1.025, lv - 1));
+  return Math.max(2, Math.round(1.2 * Math.pow(1.025, lv - 1)));
 }
 
 /**
@@ -271,11 +275,11 @@ export function levelDmgMul(levelId: number): number {
 }
 
 /**
- * 升级预算守恒：UPGRADE_LEVELS 共 12 次 = 4 技能位 × 3 级，
+ * 升级预算守恒：CARD_BUDGET 共 12 次 = 4 技能位 × 3 级，
  * 满构筑时恰好练满 4 个技能（其中被动至多 1 个）。
  */
 export function maxMasteredSkills(): number {
-  return UPGRADE_LEVELS.length / SKILL_MAX_LEVEL;
+  return CARD_BUDGET / SKILL_MAX_LEVEL;
 }
 
 // ---------- 地图主题：关卡号 → 固定主题循环，同关恒定 ----------
