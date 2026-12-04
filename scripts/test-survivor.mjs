@@ -282,7 +282,7 @@ console.log(`  Boss 战总用时 ${b.time.toFixed(1)}s，结束时 ${b.player.le
 console.log('▶ 选卡 3 级制与预算守恒');
 assert(C.UPGRADE_LEVELS.length === 12, '选卡应为 12 次');
 assert(C.UPGRADE_LEVELS.length === C.maxMasteredSkills() * C.SKILL_MAX_LEVEL, '预算守恒：12 = 4 技能位 × 3 级');
-assert(C.CARD_GAP === 8, '弹卡间隔应为 8s 战斗时间');
+assert(C.CARD_GAP === 7, '弹卡间隔应为 7s 战斗时间（真人 76s 满级口径下 12 张收口的标定值）');
 // 5 级不是弹卡点，6 级是
 let u = E.createGame(1);
 u.player.level = 5;

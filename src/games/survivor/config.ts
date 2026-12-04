@@ -19,11 +19,13 @@ export const WORLD_H = 1400;
 
 /** 满级 100：第 12 张卡在 90 级选完（满构筑），91~100 仍可升级但不再弹卡 */
 export const MAX_LEVEL = 100;
-/** 九轮选卡节奏：升级等级表前密后疏，共 12 次 = 4 技能位 × 3 级（预算守恒） */
+/** 九轮选卡节奏：共 12 张 = 4 技能位 × 3 级（预算守恒）。UPGRADE_LEVELS[0]=6 锁首卡等级，
+ *  数组长度=总预算；具体等级点不再驱动排卡（gainXp 用配额制，见 combat.ts） */
 export const UPGRADE_LEVELS = [6, 12, 18, 24, 30, 37, 44, 51, 59, 68, 78, 90];
 export const SKILL_MAX_LEVEL = 3;
-/** 六轮引入：两次弹卡的最小间隔（秒，战斗时间）。九轮 5 → 8，选卡过密是核心体验偏差 */
-export const CARD_GAP = 8;
+/** 六轮引入：两次弹卡的最小间隔（秒，战斗时间）。真人实测 76 秒即满级，8s 节流
+ *  会拖到 100 级后还在弹卡，压到 7s 让 12 张在满级前后选完（进度 82% 收口的验收口径优先） */
+export const CARD_GAP = 7;
 /** 四轮：怪潮叠满时同屏可到 600+，上限同步抬高 */
 export const MAX_ENEMIES = 700;
 export const MAX_ORBS = 800;
