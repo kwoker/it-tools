@@ -457,35 +457,35 @@ interface DecorKind {
 /** 三带权重表：at = 进入该带的离原点距离；roll ∈ [0,1) 落进各段（段宽 = 权重） */
 const DECOR_BANDS: { at: number; table: DecorKind[] }[] = [
   { at: 45, table: [ // 庭园：灌木花丛多
-    { to: 0.10, build: addMound, far: true, h: 1.2, shadowR: 3.0, opacity: 0.24 },
-    { to: 0.42, build: addTree, h: 2.4, shadowR: 2.0, opacity: 0.3 },
-    { to: 0.66, build: addBush, h: 0.8, shadowR: 1.7, opacity: 0.34 },
-    { to: 0.78, build: addRock, h: 0.5, shadowR: 1.5, opacity: 0.36 },
-    { to: 0.90, build: addWildflower, h: 0.7, shadowR: 1.2, opacity: 0.35 },
-    { to: 1.0, build: addGrass, h: 0.5, shadowR: 1.1, opacity: 0.38 },
+    { to: 0.10, build: addMound, far: true, h: 1.2, shadowR: 3.4, opacity: 0.42 },
+    { to: 0.42, build: addTree, h: 2.4, shadowR: 2.6, opacity: 0.52 },
+    { to: 0.66, build: addBush, h: 0.8, shadowR: 2.2, opacity: 0.56 },
+    { to: 0.78, build: addRock, h: 0.5, shadowR: 2.0, opacity: 0.6 },
+    { to: 0.90, build: addWildflower, h: 0.7, shadowR: 1.7, opacity: 0.55 },
+    { to: 1.0, build: addGrass, h: 0.5, shadowR: 1.6, opacity: 0.6 },
   ] },
   { at: 130, table: [ // 林间：蘑菇树桩篱笆
-    { to: 0.08, build: addMound, far: true, h: 1.2, shadowR: 3.0, opacity: 0.24 },
-    { to: 0.34, build: addTree, h: 2.4, shadowR: 2.0, opacity: 0.3 },
-    { to: 0.50, build: addPine, h: 3.2, shadowR: 2.2, opacity: 0.26 },
-    { to: 0.62, build: addBush, h: 0.8, shadowR: 1.7, opacity: 0.34 },
-    { to: 0.72, build: addMushrooms, h: 0.7, shadowR: 1.3, opacity: 0.36 },
-    { to: 0.80, build: addStump, h: 0.6, shadowR: 1.0, opacity: 0.38 },
-    { to: 0.88, build: addFence, h: 0.8, shadowR: 1.6, opacity: 0.33 },
-    { to: 1.0, build: addGrass, h: 0.5, shadowR: 1.1, opacity: 0.38 },
+    { to: 0.08, build: addMound, far: true, h: 1.2, shadowR: 3.4, opacity: 0.42 },
+    { to: 0.34, build: addTree, h: 2.4, shadowR: 2.6, opacity: 0.52 },
+    { to: 0.50, build: addPine, h: 3.2, shadowR: 2.8, opacity: 0.48 },
+    { to: 0.62, build: addBush, h: 0.8, shadowR: 2.2, opacity: 0.56 },
+    { to: 0.72, build: addMushrooms, h: 0.7, shadowR: 1.8, opacity: 0.56 },
+    { to: 0.80, build: addStump, h: 0.6, shadowR: 1.5, opacity: 0.6 },
+    { to: 0.88, build: addFence, h: 0.8, shadowR: 2.1, opacity: 0.55 },
+    { to: 1.0, build: addGrass, h: 0.5, shadowR: 1.6, opacity: 0.6 },
   ] },
   { at: Infinity, table: [ // 荒野：石阵枯树路标
-    { to: 0.38, build: addDeadTree, h: 2.4, shadowR: 1.2, opacity: 0.28 },
-    { to: 0.52, build: addRocks, far: true, h: 0.8, shadowR: 2.2, opacity: 0.32 },
-    { to: 0.62, build: addPine, h: 3.2, shadowR: 2.2, opacity: 0.26 },
-    { to: 0.72, build: addRock, h: 0.5, shadowR: 1.5, opacity: 0.36 },
-    { to: 0.84, build: addGrass, h: 0.5, shadowR: 1.1, opacity: 0.38 },
-    { to: 0.92, build: addWildflower, h: 0.7, shadowR: 1.2, opacity: 0.35 },
-    { to: 1.0, build: addSignpost, h: 1.8, shadowR: 0.9, opacity: 0.3 },
+    { to: 0.38, build: addDeadTree, h: 2.4, shadowR: 1.7, opacity: 0.5 },
+    { to: 0.52, build: addRocks, far: true, h: 0.8, shadowR: 2.8, opacity: 0.5 },
+    { to: 0.62, build: addPine, h: 3.2, shadowR: 2.8, opacity: 0.48 },
+    { to: 0.72, build: addRock, h: 0.5, shadowR: 2.0, opacity: 0.6 },
+    { to: 0.84, build: addGrass, h: 0.5, shadowR: 1.6, opacity: 0.6 },
+    { to: 0.92, build: addWildflower, h: 0.7, shadowR: 1.7, opacity: 0.55 },
+    { to: 1.0, build: addSignpost, h: 1.8, shadowR: 1.4, opacity: 0.5 },
   ] },
 ];
 
-export interface DecorVis { node: THREE.Group; shadowMat: THREE.MeshBasicMaterial }
+export interface DecorVis { node: THREE.Group; shadow: THREE.Mesh; shadowMat: THREE.MeshBasicMaterial }
 
 /** 在块旁的垂直侧生成一处装饰（约半数留白）；贴路旁的偏移 ≥ 块半径+3，永不压到前后块面。
  * 装饰种类随离原点距离分带（DECOR_BANDS）——越跳越远环境越野；
@@ -517,7 +517,7 @@ export function makeDecor(t: Tile, dirX: number, dirZ: number): DecorVis | null 
   shadow.position.set(shift.x, SHADOW_LIFT, shift.z);
   shadow.scale.setScalar(kind.shadowR);
   g.add(shadow);
-  return { node: g, shadowMat: shadow.material as THREE.MeshBasicMaterial };
+  return { node: g, shadow, shadowMat: shadow.material as THREE.MeshBasicMaterial };
 }
 
 /** 用真实几何和材质覆盖块体、装饰、柔影和它们的绘制路径。 */

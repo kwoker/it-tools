@@ -15,13 +15,22 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
         <p>按住蓄力 · 松手起跳 · 落空即死</p>
       </div>
       <div class="jp-hud-r">
+        <!-- 数字列固定最小宽（tabular-nums 等宽数字）：连击 ×2→×32 文本变化不改变盒子宽度，布局零位移 -->
         <span class="jp-stat">最高 <b id="jp-best">0</b></span>
         <span class="jp-stat">连击 <b id="jp-combo">0</b></span>
         <button class="jp-btn ghost" id="jp-skins-btn" type="button" title="皮肤工坊">🎨</button>
-        <button class="jp-btn ghost" id="jp-sound" type="button" title="音效开关">🔊</button>
-        <button class="jp-btn ghost" id="jp-exit" type="button">收工 ESC</button>
+        <button class="jp-btn ghost" id="jp-settings-btn" type="button" title="设置">⚙️</button>
       </div>
     </header>
+
+    <!-- 设置弹层：音效开关与收工收进来（皮肤按钮保持在外面，用户拍板） -->
+    <div id="jp-settings" class="jp-settings" hidden>
+      <div class="jp-settings-card">
+        <header><b>⚙️ 设置</b><button class="jp-btn ghost" id="jp-settings-close" type="button">✕</button></header>
+        <button class="jp-settings-item" id="jp-sound" type="button">🔊 音效：开</button>
+        <button class="jp-settings-item" id="jp-exit" type="button">🚪 收工</button>
+      </div>
+    </div>
 
     <div class="jp-view">
       <canvas id="jp-canvas" aria-label="跳格子游戏画面"></canvas>
@@ -99,7 +108,54 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   .jp-hud-l h1 { margin: 0; font-size: 18px; white-space: nowrap; }
   .jp-hud-l p { margin: 0; font-size: 12px; opacity: 0.55; white-space: nowrap; }
   .jp-hud-r { display: flex; align-items: center; gap: 14px; font-size: 13px; }
-  .jp-stat b { color: #0369a1; font-size: 16px; font-variant-numeric: tabular-nums; }
+  /* 数字 b 列预留固定最小宽（ch 随等宽数字）：连击 0→×2→×32 文本变化不改变盒子宽度——
+     曾是 layout shift 卡顿真根因（文本变宽挤压 flex 行回流），配合 tabular-nums 双保险 */
+  .jp-stat b { color: #0369a1; font-size: 16px; font-variant-numeric: tabular-nums; display: inline-block; min-width: 3ch; text-align: left; }
+
+  /* 设置弹层：磨砂浮层 + 白卡（皮肤工坊同款结构），音效/收工收进来 */
+  .jp-settings {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.38);
+    backdrop-filter: blur(4px);
+    z-index: 4;
+    animation: jp-over-in 0.25s ease-out;
+  }
+  .jp-settings[hidden] { display: none; }
+  .jp-settings-card {
+    width: min(300px, 88vw);
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28);
+  }
+  .jp-settings-card header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .jp-settings-card header b { font-size: 16px; color: #0c4a6e; }
+  .jp-settings-item {
+    display: block;
+    width: 100%;
+    padding: 12px 14px;
+    border: none;
+    border-radius: 10px;
+    background: rgba(3, 105, 161, 0.07);
+    color: #334155;
+    font: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .jp-settings-item:hover { filter: brightness(1.05); }
 
   .jp-btn {
     padding: 8px 18px;

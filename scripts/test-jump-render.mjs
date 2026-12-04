@@ -26,6 +26,8 @@ try {
   const file = join(dir, 'jump.html');
   writeFileSync(file, `<!doctype html><meta charset="utf-8">
     <style>${css} #jp-stage { width: 390px; height: 740px; }</style>${markup}<pre id="result"></pre><script>
+    window.onerror = (m,src,line,col,e) => { document.getElementById('result').textContent = 'PAGE_ERR: ' + ((e && e.stack) || m); };
+    setTimeout(() => { const r = document.getElementById('result'); if (r && r.textContent.startsWith('PAGE_ERR')) { document.title = r.textContent.slice(0, 400); } }, 0);
     ${setup.toString()}
     setup();
     ${bundle.text.replaceAll('</script', '<\\/script')}
@@ -38,7 +40,7 @@ try {
   ], { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });
   const raw = html.match(/<pre id="result">([^<]+)<\/pre>/)?.[1];
   assert.ok(raw, '页面没有返回 WebGL 统计');
-  const { jumps, resources, errors, glErrors, stand, firstCombo, timings } = JSON.parse(raw);
+  const { jumps, resources, errors, glErrors, stand, firstCombo, timings, shadowCheck } = JSON.parse(raw);
   assert.deepEqual(errors, [], '渲染时报错');
   assert.equal(glErrors, 0, 'WebGL 调用出错');
   assert.deepEqual(resources, { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0, texImage2D: 0, texSubImage2D: 0, generateMipmap: 0 },
@@ -58,6 +60,19 @@ try {
   assert.ok(jumps.some(j => j.combo === 0), '应覆盖普通落地');
   assert.ok(jumps.some(j => j.combo > 0 && j.kind === 'normal'), '应覆盖 PERFECT');
   assert.ok(jumps.some(j => j.combo > 0 && j.kind !== 'normal'), '应覆盖彩蛋柱中心落地');
+  // 布局零位移：连击文本变化（0→×2）前后 HUD 全元素 rect 不变——文本变宽挤压 flex 行
+  // 回流曾是 layout shift 卡顿真根因（用户实测），任何元素被挤压/推动即失败
+  assert.ok(firstCombo.comboBefore !== firstCombo.comboAfter, `连击文本应发生变化（实际 ${firstCombo.comboBefore}→${firstCombo.comboAfter}）`);
+  assert.ok(firstCombo.layoutStable, '连击文本变化前后 HUD 布局必须零位移');
+  // 柔影必须贡献可见像素：渲染链路自校验（selfCheckDiff 非零）通过的前提下，
+  // 正常柔影的像素贡献不得为 0——上一轮贴片太小太淡真机隐形即此（用户实测影子丢失）
+  // NaN 防线：上一轮 LIGHT_XZ.y 笔误 → 贴片 z=NaN 全部出无穷远、真机影子整批消失（像素差=0 实证）
+  assert.ok(shadowCheck.allFinite, '柔影贴片坐标出现 NaN/Infinity——光照偏移取错字段或高度计算污染');
+  assert.ok(shadowCheck.selfCheckDiff !== 0, '柔影渲染链路自校验失败（贴片放大未影响画面）');
+  // 影子是压暗半透明贴片：像素亮度总和必须显著下降（=0 即贴片没画出来——NaN 坐标出无穷远
+  // 或被剔除；绝对值过小即贴片太小太淡真机不可辨）。上一轮两个真根因（z=NaN / 太小太淡）都落在这条断言上
+  assert.ok(Math.abs(shadowCheck.pixelDiff) > Math.abs(shadowCheck.withoutSum) * 0.002, `柔影像素贡献必须显著非零（实际 ${shadowCheck.pixelDiff}）——贴片隐形或坐标 NaN`);
+  assert.ok(shadowCheck.pixelDiff < 0, `柔影应压暗地面（实际 ${shadowCheck.pixelDiff} > 0，影子反而变亮了？）`);
   for (const [i, jump] of jumps.entries()) {
     const label = `第 ${i + 1} 跳`;
     assert.equal(jump.land.dustDraws, 1, `${label}扬尘只提交一次实例绘制`);
@@ -70,6 +85,8 @@ try {
     assert.deepEqual(jump.tileReady, [true, false, false, true], `${label}最远格子延后两帧加入，紧邻目标始终在场`);
   }
   console.log(`✓ ${jumps.length} 次落地通过，落地帧最多增加 ${Math.max(...jumps.map(j => j.land.draws - j.beforeLandDraws))} 次绘制`);
+  console.log(`布局零位移（连击 ${firstCombo.comboBefore}→${firstCombo.comboAfter}）: ${firstCombo.layoutStable ? '无位移' : '有位移!'}`);
+  console.log(`柔影像素贡献 A/B 帧差: ${shadowCheck.pixelDiff}（${shadowCheck.meshes} 张贴片，渲染链路自校验差=${shadowCheck.selfCheckDiff}）`);
   // 首连击序列逐帧耗时取证：SwiftShader 软件渲染放大 GL 成本的相对差异，只看相对量级不看绝对值
   console.log('首连击序列逐帧耗时(ms)：');
   for (const t of timings) {
@@ -140,6 +157,13 @@ function probe() {
   muted = true;
   for (const key of Object.keys(resources)) resources[key] = 0;
   frame();
+  // ---------- 布局零位移取证：连击文本变化前后 HUD 全元素 rect 对比 ----------
+  const layoutRects = () => [...document.querySelectorAll('.jp-hud, .jp-hud *')].map((e) => {
+    const r = e.getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100);
+  });
+  const rectsBefore = layoutRects();
+  const comboBefore = elCombo.textContent;
   // ---------- 全新上下文首次进入连击：首条 +N 飘字相关帧零 GPU 资源创建/着色器编译 ----------
   // 首跳即瞄中心（chargeForDistance 配平必中心落地）→ 第一次连击 → 第一次 spawn 飘字。
   // 飘分纹理必须在预热期完成上传+真实采样（initTexture + prewarmSample），
@@ -163,11 +187,15 @@ function probe() {
   timings.push({ label: 'float-spawn(+2)', dt: firstFloat.dt.toFixed(1), seg: firstFloat.seg });
   const afterFloat = frame();
   timings.push({ label: 'after-float', dt: afterFloat.dt.toFixed(1), seg: afterFloat.seg });
+  const rectsAfter = layoutRects();
   const firstCombo = {
     landed: !!firstLand && s.combo > 0,
     landRes: firstLand ? firstLand.res : null,
     floatRes: firstFloat.res,
     afterRes: afterFloat.res,
+    comboBefore,
+    comboAfter: elCombo.textContent,
+    layoutStable: JSON.stringify(rectsBefore) === JSON.stringify(rectsAfter),
   };
   const jumps = [];
   for (let i = 0; i < 24; i++) {
@@ -199,6 +227,43 @@ function probe() {
     jumps.push({ combo: s.combo, kind: target.kind, beforeLandDraws, land, feedback, tileReady, hudMatches, messageMatches });
   }
 
+  // ---------- 柔影可见性取证：隐藏全部柔影贴片前后帧缓冲像素 A/B 差 ----------
+  // readPixels 紧跟 render 同步执行有效；贴片全藏后重渲染一帧对比亮度总和——
+  // 差值为 0 = 柔影零像素贡献（结构性丢失），差值小 = 渲染了但太淡（对比度问题）
+  function frameLumaSum() {
+    renderer.render(scene, camera);
+    const gl = renderer.getContext();
+    const buf = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+    gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i += 4) sum += buf[i] + buf[i + 1] + buf[i + 2];
+    return sum;
+  }
+  const shadowMeshes = [];
+  for (const [, v] of blockMap) shadowMeshes.push(v.shadow);
+  for (const [, d] of decorMap) shadowMeshes.push(d.shadow);
+  shadowMeshes.push(shadowBlob.mesh);
+  const withShadowsSum = frameLumaSum();
+  const visKeep = shadowMeshes.map((m) => m.visible);
+  for (const m of shadowMeshes) m.visible = false;
+  const withoutShadowsSum = frameLumaSum();
+  shadowMeshes.forEach((m, i) => { m.visible = visKeep[i]; });
+  // 渲染链路自校验：放大 10 倍保留贴图再渲染——差非零证明贴片渲染路径有效（排除材质/排序失效），
+  // 正常尺寸的像素差才能据此解读为「贡献小」而不是「没画」
+  const scaleKeep = shadowMeshes.map((m) => m.scale.x);
+  for (const m of shadowMeshes) m.scale.setScalar(m.scale.x * 10);
+  const bigSum = frameLumaSum();
+  for (const [i, m] of shadowMeshes.entries()) m.scale.setScalar(scaleKeep[i]);
+  const allFinite = shadowMeshes.every((m) => [m.position.x, m.position.y, m.position.z].every(Number.isFinite));
+  const shadowCheck = {
+    allFinite, // 贴片坐标全部有限（上一轮 LIGHT_XZ.y 笔误 → z=NaN 贴片全出无穷远、影子整批消失即此防线）
+    pixelDiff: withShadowsSum - withoutShadowsSum, // 影子压暗地面：显著为负=生效；=0=没画（NaN/剔除/太淡）
+    selfCheckDiff: bigSum - withoutShadowsSum, // 自校验差（必非零）
+    meshes: shadowMeshes.length,
+    withSum: withShadowsSum,
+    withoutSum: withoutShadowsSum,
+  };
+
   // ---------- 站桩计分端到端：彩蛋格站满 5 秒才发一次彩蛋分（真页面循环逐帧取证） ----------
   // 固定种子下连跳直到落上彩蛋格（普通跳不死，几跳内必遇），然后原地站 5.3 秒
   let standKind = '';
@@ -229,5 +294,5 @@ function probe() {
     }
   }
 
-  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError(), stand, firstCombo, timings });
+  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError(), stand, firstCombo, timings, shadowCheck });
 }

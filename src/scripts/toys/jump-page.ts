@@ -34,6 +34,7 @@
   const elSkinName = $('jp-skin-name');
   const elSkinTip = $('jp-skin-tip');
   const elSkinGrid = $('jp-skin-grid');
+  const elSettings = $('jp-settings');
 
   const ROAST: Record<string, string> = {
     short: '还没跳到块上就落地了——这次 commit 连编译都没过。',
@@ -115,7 +116,7 @@
   }
   elSound.addEventListener('click', () => {
     muted = !muted;
-    elSound.textContent = muted ? '🔇' : '🔊';
+    elSound.textContent = muted ? '🔇 音效：关' : '🔊 音效：开';
     if (muted) chargeSoundStop();
   });
 
@@ -554,7 +555,7 @@
   // ---------- 输入 ----------
   function onDown() {
     ensureAC();
-    if (s.phase === 'dead' || !elSkins.hidden) return; // 皮肤面板开着：键盘蓄力也不响应
+    if (s.phase === 'dead' || !elSkins.hidden || !elSettings.hidden) return; // 面板开着：键盘蓄力也不响应
     if (hintShown) { elHint.classList.add('off'); hintShown = false; }
     if (s.phase !== 'ready' || charging) return;
     charging = true;
@@ -588,6 +589,7 @@
 
   function exitGame() {
     stage.classList.add('hidden');
+    elSettings.hidden = true; // 收工顺手收设置层（结算层/皮肤层下一次进游戏重新开始）
     rest.hidden = false;
   }
   function enterGame() {
@@ -689,10 +691,22 @@
   $('jp-skins-btn').addEventListener('click', openSkins);
   $('jp-skins-close').addEventListener('click', closeSkins);
 
+  // ---------- 设置弹层：音效开关与收工收进来（皮肤按钮保持在外面，用户拍板） ----------
+  function openSettings() {
+    if (s.phase !== 'ready' && s.phase !== 'dead') return; // 蓄力/飞行中不弹面板防打断（同皮肤层口径）
+    elSettings.hidden = false;
+  }
+  function closeSettings() {
+    elSettings.hidden = true;
+  }
+  $('jp-settings-btn').addEventListener('click', openSettings);
+  $('jp-settings-close').addEventListener('click', closeSettings);
+
   addEventListener('keydown', (e) => {
-    // 老板屏开着时 ESC 先归老板屏（全站约定）；皮肤面板开着先收面板
+    // 老板屏开着时 ESC 先归老板屏（全站约定）；浮层开着先收浮层（设置层在皮肤层之上后开）
     if (e.key !== 'Escape' || document.documentElement.dataset.boss) return;
-    if (!elSkins.hidden) closeSkins();
+    if (!elSettings.hidden) closeSettings();
+    else if (!elSkins.hidden) closeSkins();
     else exitGame();
   });
 
@@ -750,9 +764,9 @@
     }
     const pPending = profiling ? profSplit() : 0;
 
-    // 皮肤面板开着：主场景整体冻结（背后保留最后一帧静帧）——省掉整个场景的每帧重绘，
+    // 皮肤/设置面板开着：主场景整体冻结（背后保留最后一帧静帧）——省掉整个场景的每帧重绘，
     // 面板的磨砂背景也不再对着变化的画面逐帧重滤波；面板只允许 ready/dead 打开，冻结安全
-    if (!elSkins.hidden) {
+    if (!elSkins.hidden || !elSettings.hidden) {
       if (pvRenderer) {
         pvGroup.rotation.y += dt * 0.9;
         pvRenderer.render(pvScene, pvCamera);
@@ -853,9 +867,10 @@
       const pop = born < 1 ? 1 - (1 - born) ** 2 : 1; // ease-out 比例
       vis.mesh.scale.set(t.r * 2 * pop, Math.max(0.05, t.h * vis.squash) * pop, t.r * 2 * pop);
       // 块柔影跟随：压扁/回弹/出场动画都改变有效高度——影子同步收缩变浓或展开变淡，
-      // 方向沿光照偏移 ∝ 高度（全场景柔影体系，jump-shadow.ts）
+      // 方向沿光照偏移 ∝ 高度（全场景柔影体系，jump-shadow.ts）。半径 2.2×判定半径：
+      // 超出块缘一圈才像「块压在地上的软影」（1.3× 太小真机不可辨，渲染回归像素实证）
       const hEff = Math.max(0.2, t.h * vis.squash) * pop;
-      placeShadow(vis.shadow, t.cx, t.cz, 0, hEff, t.r * 1.3, shadowOpacity(hEff) * pop);
+      placeShadow(vis.shadow, t.cx, t.cz, 0, hEff, t.r * 2.2, shadowOpacity(hEff) * pop);
     }
 
     // 角色：蓄力下蹲（收集能量，压缩量随 p 渐强、满格脉冲颤动）→ 起跳伸展 → 空中前空翻
