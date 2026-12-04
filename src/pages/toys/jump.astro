@@ -53,16 +53,18 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
       </div>
     </div>
 
-    <!-- 死亡结算层 -->
+    <!-- 死亡结算层：信息卡贴顶不遮场景，「再来一局」大按钮放屏幕正中直接点 -->
     <div id="jp-over" class="jp-over" hidden>
-      <div class="jp-over-card">
-        <p id="jp-over-cause" class="jp-over-cause"></p>
-        <p class="jp-over-score"><b id="jp-over-score">0</b> 分</p>
-        <p id="jp-over-best" class="jp-over-best"></p>
-        <div class="jp-over-btns">
-          <button class="jp-btn" id="jp-retry" type="button">↺ 再来一局</button>
+      <div class="jp-over-top">
+        <div class="jp-over-card">
+          <p id="jp-over-cause" class="jp-over-cause"></p>
+          <p class="jp-over-score"><b id="jp-over-score">0</b> 分</p>
+          <p id="jp-over-best" class="jp-over-best"></p>
           <button class="jp-btn ghost" id="jp-over-exit" type="button">收工 ESC</button>
         </div>
+      </div>
+      <div class="jp-retry-center">
+        <button class="jp-retry" id="jp-retry" type="button">↺ 再来一局</button>
       </div>
     </div>
   </div>
@@ -220,12 +222,15 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   }
   #jp-skin-name { margin: 8px 0 0; text-align: center; font-size: 15px; font-weight: 700; color: #334155; }
   .jp-skin-tip { margin: 2px 0 0; min-height: 16px; text-align: center; font-size: 12px; color: #e85a71; }
-  #jp-skin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
-  .jp-skin-card {
+  #jp-skin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; align-content: start; }
+  /* 卡片网格样式必须 :global()：jp-skin-grid 的卡片是 JS innerHTML 动态插入的，没有
+     data-astro-cid-* 属性，scoped 选择器不匹配（站内已知坑）——此前名字框大小不一、
+     高低不齐正是这组样式全部失效、卡片裸奔浏览器默认样式所致 */
+  :global(.jp-skin-card) {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 3px;
     padding: 8px 4px;
     border: 2px solid transparent;
     border-radius: 12px;
@@ -233,14 +238,26 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     cursor: pointer;
     font: inherit;
     touch-action: manipulation;
+    min-width: 0; /* grid 子项防 min-content 撑破列宽 */
   }
-  .jp-skin-card i { font-style: normal; font-size: 22px; }
-  .jp-skin-card span { font-size: 11px; color: #334155; white-space: nowrap; }
-  /* 选中态 = 卡片背景变色 + 名字同步变色（纯名字变色不够明显，用户实测）；锁定卡整体压暗 */
-  .jp-skin-card.sel { border-color: #0369a1; background: rgba(3, 105, 161, 0.16); }
-  .jp-skin-card.sel span { color: #0369a1; font-weight: 700; }
-  .jp-skin-card.lock { opacity: 0.55; }
-  .jp-skin-card:hover { filter: brightness(1.05); }
+  :global(.jp-skin-card i) { font-style: normal; font-size: 22px; line-height: 1; height: 22px; display: flex; align-items: center; }
+  /* 名字框统一尺寸：固定宽度高度、居中一行省略——「糯米团」与「小魔法师」占位完全一致 */
+  :global(.jp-skin-card span) {
+    font-size: 11px;
+    color: #334155;
+    width: 100%;
+    height: 15px;
+    line-height: 15px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 选中态 = 卡片背景变色 + 名字同步变色；锁定卡整体压暗（全解锁后 lock 不再出现，样式保留兜底） */
+  :global(.jp-skin-card.sel) { border-color: #0369a1; background: rgba(3, 105, 161, 0.16); }
+  :global(.jp-skin-card.sel span) { color: #0369a1; font-weight: 700; }
+  :global(.jp-skin-card.lock) { opacity: 0.55; }
+  :global(.jp-skin-card:hover) { filter: brightness(1.05); }
 
   .jp-view { position: relative; flex: 1; min-height: 0; z-index: 1; }
   /* 画布 alpha:false 不透明：底色兜住首帧渲染前的瞬间（WebGL 内容会完全盖住它） */
@@ -344,22 +361,24 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     will-change: transform; /* 同大分数：WAAPI 播放期的图层升降级免掉 */
   }
 
-  /* 结算横幅：贴顶半透明，不遮场景——用户能一直看到小黑人摔在哪 */
+  /* 结算层：改全屏薄层——信息卡贴顶（不遮场景，能看到小黑人摔在哪），
+     「再来一局」大按钮独立放屏幕正中，一眼可点 */
   .jp-over {
     position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    display: flex;
-    justify-content: center;
-    padding: 14px 16px;
-    background: linear-gradient(to bottom, rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.55) 70%, transparent);
+    inset: 0;
     z-index: 3;
+    pointer-events: none; /* 层本身不挡画面；按钮各自接管点击 */
     animation: jp-over-in 0.35s ease-out;
   }
   @keyframes jp-over-in { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   /* 作者 display:flex 会盖掉 [hidden] 的 UA display:none，这里必须显式声明 */
   .jp-over[hidden] { display: none; }
+  .jp-over-top {
+    display: flex;
+    justify-content: center;
+    padding: 14px 16px;
+    background: linear-gradient(to bottom, rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.55) 70%, transparent);
+  }
   .jp-over-card {
     display: flex;
     align-items: center;
@@ -372,12 +391,42 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     border: 1px solid rgba(255, 255, 255, 0.18);
     backdrop-filter: blur(6px);
     color: #f1f5f9;
+    pointer-events: auto;
   }
   .jp-over-cause { margin: 0; font-size: 14px; color: #fca5a5; }
   .jp-over-score { margin: 0; font-size: 14px; }
   .jp-over-score b { font-size: 30px; color: #fff; margin-right: 2px; }
   .jp-over-best { margin: 0; font-size: 13px; opacity: 0.75; }
-  .jp-over-btns { display: flex; gap: 10px; }
+
+  /* 屏幕正中的「再来一局」：果冻粉质感与左上角大分数同色系——145deg 粉渐变 + 内高光 + 软阴影 */
+  .jp-retry-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .jp-retry {
+    pointer-events: auto;
+    padding: 16px 40px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #ffd3e8 0%, #ff9ec7 55%, #f472b6 100%);
+    box-shadow:
+      inset 0 4px 7px rgba(255, 255, 255, 0.75),
+      inset 0 -5px 9px rgba(244, 114, 182, 0.35),
+      0 8px 22px rgba(244, 114, 182, 0.45);
+    color: #fff;
+    font: inherit;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 0.02em;
+    text-shadow: 0 2px 4px rgba(214, 51, 132, 0.35);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .jp-retry:hover { filter: brightness(1.08); }
+  .jp-retry:active { transform: scale(0.95); }
 
   #jp-rest { max-width: 640px; margin: 40px auto; padding: 0 20px; text-align: left; }
 
@@ -391,6 +440,7 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     .jp-stat b { font-size: 15px; }
     .jp-btn { padding: 6px 14px; font-size: 13px; }
     .jp-power { width: 140px; margin-left: -70px; }
+    .jp-retry { padding: 14px 34px; font-size: 16px; }
   }
 </style>
 

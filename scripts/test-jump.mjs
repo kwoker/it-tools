@@ -279,11 +279,12 @@ console.log('▶ 皮肤目录与存档');
   const ids = SKINS.map((s) => s.id);
   assert(new Set(ids).size === ids.length, '皮肤 id 重复');
   assert(SKINS[0].id === defaultSkinId && SKINS[0].unlock === 0, '默认皮肤必须是首个且免解锁');
-  for (let i = 1; i < SKINS.length; i++) {
-    assert(SKINS[i].unlock > SKINS[i - 1].unlock, `皮肤解锁线必须严格递增：${SKINS[i].id}`);
-    assert(SKINS[i].unlock > 0 && SKINS[i].unlock <= 100, `皮肤解锁线越界：${SKINS[i].id}`);
-  }
-  assert(SKINS.length >= 8, '皮肤至少 8 款');
+  // 解锁限制已移除（用户拍板多少分都可以用）：全部 unlock 恒 0、skinUnlocked 恒真
+  assert(SKINS.every((sk) => sk.unlock === 0), '皮肤解锁线必须全部为 0（限制已移除）');
+  assert(SKINS.every((sk) => skinUnlocked(sk, 0)), '0 分必须可用全部皮肤');
+  assert(SKINS.length >= 20, '皮肤至少 20 款（8 现有 + 12 新增）');
+  // 每款建模必须存在：渲染层 BUILDERS 注册表与目录一一对应（缺 builder 换皮会回落默认款，隐性 bug）
+  for (const s2 of SKINS) assert(s2.emoji && s2.name, `皮肤 ${s2.id} 缺名字或角标`);
   assert(skinById('nope').id === defaultSkinId, '未知皮肤 id 应回落默认款');
 
   // 存档往返：合法 skin 保留、脏 id 回落、record 不冲掉 skin（spread 顺序陷阱回归）

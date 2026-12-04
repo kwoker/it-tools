@@ -3,7 +3,7 @@
   import { chargePower, createState, release, startCharge, tick } from '../../games/jump/engine';
   import { loadProgress, record, saveSkin } from '../../games/jump/progress';
   import { webStore } from '../../games/jump/storage';
-  import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
+  import { SKINS, skinById } from '../../games/jump/skins';
   import type { CenterEvent, GameState, Tile } from '../../games/jump/types';
   import { makeBlockMesh, makeDecor, createPrewarmGroup, type DecorVis } from '../../scripts/toys/jump-visuals';
   import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
@@ -169,17 +169,17 @@
   sun.position.set(40, 70, 26);
   scene.add(sun, sun.target);
 
-  // 地面：大平面。颜色刻意压暗（柱顶本色才跳得出来），
-  // 色相随游戏进程在五个柔和大地色之间循环插值——缓解久玩视觉疲劳；
+  // 地面：大平面。色相随游戏进程在五个柔和大地色之间循环插值——缓解久玩视觉疲劳；
   // 五档色相均匀分布（档距 0.2 跨全色相）：循环首尾衔接处与段间过渡完全同构，走完一轮
-  // 从头再来无接缝感；饱和度 0.22~0.26 仍远低于柱体 S0.46（ACES 去饱和后更低），
-  // 明度档间错开 0.70~0.77——人眼对明度差最敏感，二十轮「纯色相差看不出变化」的教训
+  // 从头再来无接缝感；饱和度 0.30~0.36 仍明显低于柱体 S0.46（ACES 去饱和后更低），
+  // 明度档间错开 0.78~0.84——人眼对明度差最敏感，档间差异靠明度而非纯色相（二十轮教训）；
+  // 二十六轮整体提亮提鲜（原 S0.22~0.26/L0.70~0.77 偏灰闷，用户实测）
   const GROUND_STOPS = [
-    { h: 0.08, s: 0.24, l: 0.77 }, // 暖米黄
-    { h: 0.28, s: 0.26, l: 0.72 }, // 淡草绿
-    { h: 0.48, s: 0.22, l: 0.75 }, // 淡青碧
-    { h: 0.68, s: 0.22, l: 0.70 }, // 淡雾蓝
-    { h: 0.88, s: 0.24, l: 0.73 }, // 淡紫粉
+    { h: 0.08, s: 0.34, l: 0.84 }, // 暖米黄
+    { h: 0.28, s: 0.36, l: 0.79 }, // 淡草绿
+    { h: 0.48, s: 0.32, l: 0.82 }, // 淡青碧
+    { h: 0.68, s: 0.32, l: 0.78 }, // 淡雾蓝
+    { h: 0.88, s: 0.34, l: 0.81 }, // 淡紫粉
   ];
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
@@ -656,18 +656,13 @@
   function renderSkinGrid() {
     elSkinGrid.innerHTML = '';
     for (const skin of SKINS) {
-      const unlocked = skinUnlocked(skin, progress.best);
+      // 解锁限制已移除（用户拍板）：全部直接可用，卡片不再有锁定态
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `jp-skin-card${progress.skin === skin.id ? ' sel' : ''}${unlocked ? '' : ' lock'}`;
+      card.className = `jp-skin-card${progress.skin === skin.id ? ' sel' : ''}`;
       card.innerHTML = `<i>${skin.emoji}</i><span>${skin.name}</span>`;
       card.addEventListener('click', () => {
         showPreview(skin.id);
-        if (!unlocked) {
-          elSkinTip.textContent = `最高分到 ${skin.unlock} 就能解锁，再跳 ${skin.unlock - progress.best} 分`;
-          vibrate([10, 30, 10]);
-          return;
-        }
         elSkinTip.textContent = '';
         progress = saveSkin(webStore, progress, skin.id);
         setSkin(skin.id);
@@ -930,16 +925,19 @@
     const bgA = (bgDrift / 40) * Math.PI * 2;
     bgTexture.offset.set(Math.sin(bgA) * 0.08, Math.cos(bgA) * 0.05);
     // 地面色随游戏进程循环渐变（用户定义的「背景渐变」= 地图颜色慢慢变）：双驱动——
-    // 分数每 20 分推进一档，时间上每 50 秒自动缓推一档（与背景 UV 漂移共时钟）：
-    // 停在原地思考时颜色也继续走，「渐变一直循环、永不冻结」；两个连续量相加，颜色始终平滑
+    // 分数每 40 分推进一档，时间上每 90 秒自动缓推一档（与背景 UV 漂移共时钟）：
+    // 停在原地思考时颜色也继续走，「渐变一直循环、永不冻结」；两个连续量相加，颜色始终平滑。
+    // 二十六轮节奏放缓（原 20 分/50s 换色太频繁显突兀）：每档停留更久、换色更从容
     {
       smoothScore += (s.score - smoothScore) * (1 - Math.exp(-dt * 2));
-      const seg = (Math.max(0, smoothScore) / 20 + bgDrift / 50) % GROUND_STOPS.length;
+      const seg = (Math.max(0, smoothScore) / 40 + bgDrift / 90) % GROUND_STOPS.length;
       const i = Math.floor(seg);
       const t = seg - i;
       const a = GROUND_STOPS[i]!;
       const b = GROUND_STOPS[(i + 1) % GROUND_STOPS.length]!;
-      const k = t * t * (3 - 2 * t); // smoothstep：段界处停顿，色变更从容
+      // 三阶缓动（六次型 ease-in-out）：段内大半程几乎停在档位色上，仅末 1/3 缓缓滑向下一档，
+      // 比 smoothstep 的「全程在变」更接近「定色停留 → 柔和换色」的体感
+      const k = t * t * t * (t * (t * 6 - 15) + 10);
       groundMat.color.setHSL(a.h + (b.h - a.h) * k, a.s + (b.s - a.s) * k, a.l + (b.l - a.l) * k);
     }
 

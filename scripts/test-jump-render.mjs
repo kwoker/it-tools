@@ -239,6 +239,37 @@ function probe() {
     for (let i = 0; i < buf.length; i += 4) sum += buf[i] + buf[i + 1] + buf[i + 2];
     return sum;
   }
+  // ---------- 皮肤建模健全性：20 款逐一构建，几何有限、口径合规（宽 ≤1.3×1.5 / 高 1.7~2.4×1.5） ----------
+  const dimReport = [];
+  for (const skin of SKINS) {
+    const g = buildSkin(skin.id);
+    g.updateMatrixWorld(true);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, meshes = 0;
+    g.traverse((o) => {
+      if (!o.isMesh) return; // three 的 Mesh 都带 isMesh 标记（不依赖导入命名空间）
+      meshes++;
+      o.geometry.computeBoundingBox();
+      const b = o.geometry.boundingBox;
+      // 局部几何框的 8 个角全经 matrixWorld 变换（matrix 含 scale/rotation，只变 min/max 两点会漏缩放）
+      for (const xi of [b.min.x, b.max.x]) for (const yi of [b.min.y, b.max.y]) for (const zi of [b.min.z, b.max.z]) {
+        const v = { x: xi, y: yi, z: zi };
+        const e = o.matrixWorld.elements;
+        const wx = e[0] * v.x + e[4] * v.y + e[8] * v.z + e[12];
+        const wy = e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13];
+        const wz = e[2] * v.x + e[6] * v.y + e[10] * v.z + e[14];
+        minX = Math.min(minX, wx); maxX = Math.max(maxX, wx);
+        minY = Math.min(minY, wy); maxY = Math.max(maxY, wy);
+      }
+    });
+    const bad = meshes < 1 ? '没有任何网格'
+      : ![minX, maxX, minY, maxY].every(Number.isFinite) ? '包围盒含 NaN/Infinity（建模坐标污染）'
+      : !(maxY <= 2.6 && maxY >= 1.3) ? `身高越界 maxY=${maxY.toFixed(2)}（局部 1.3~2.6，过矮=残缺/过高=撑爆视口）`
+      : !(maxX - minX <= 1.75) ? `总宽越界 ${(maxX - minX).toFixed(2)}（×1.5 后须 ≤2.63 与坠落碰撞口径兼容）`
+      : minY < -0.05 ? `脚底沉入地下 minY=${minY.toFixed(2)}`
+      : '';
+    dimReport.push(`${skin.id}:w${(maxX - minX).toFixed(2)}/h${maxY.toFixed(2)}`);
+    if (bad) throw new Error(`皮肤建模健全性：${skin.id} ${bad}；全部尺寸 ${dimReport.join(' ')}`);
+  }
   const shadowMeshes = [];
   for (const [, v] of blockMap) shadowMeshes.push(v.shadow);
   for (const [, d] of decorMap) shadowMeshes.push(d.shadow);

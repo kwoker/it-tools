@@ -3,7 +3,7 @@
 // 性能约定（跳中中心卡屏的教训）：**全部纹理在初始化时预生成**——
 // 飘分文本集合有限，运行时零画布操作零纹理上传，
 // spawn 只做「换指针 + 设位置」，落地帧绝不碰 Canvas / texImage2D / 强制 reflow
-// 颜色约定：白字 + 深蓝描边 + 微投影，任何柱色与背景下都清晰（不跟柱子/皮肤走）
+// 颜色约定：白字 + 玫瑰粉描边 + 微投影，与左上角果冻粉大分数同色系（不跟柱子/皮肤走）
 
 import * as THREE from 'three';
 import { CONFIG as C } from '../../games/jump/config';
@@ -46,12 +46,12 @@ function makeTexture(text: string): THREE.CanvasTexture {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  // 微投影托底（不是底框），让白字在任何背景上都有边界
-  ctx.shadowColor = 'rgba(30, 41, 59, 0.35)';
+  // 微投影托底（不是底框），让白字在任何背景上都有边界——暖玫色淡影，不抢画面
+  ctx.shadowColor = 'rgba(190, 24, 93, 0.22)';
   ctx.shadowBlur = 5 * scale;
   ctx.shadowOffsetY = 3 * scale;
   ctx.lineWidth = 10 * scale;
-  ctx.strokeStyle = '#1d4ed8'; // 深蓝描边：和白字对比强，与游戏蓝主色呼应
+  ctx.strokeStyle = '#e2689e'; // 玫瑰粉描边：白字对比够、与果冻粉大分数同一色系，马卡龙画面里不扎眼
   ctx.strokeText(text, cv.width / 2, cv.height / 2);
   ctx.shadowColor = 'transparent'; // 填充不再投影，描边带影即可
   ctx.fillStyle = '#ffffff';

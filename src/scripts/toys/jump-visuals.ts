@@ -455,33 +455,36 @@ interface DecorKind {
   opacity: number; // 柔影浓度（越高越大越淡的口径已在各类初值里体现）
 }
 /** 三带权重表：at = 进入该带的离原点距离；roll ∈ [0,1) 落进各段（段宽 = 权重） */
+/** 柔影标定口径（二十六轮）：shadowR = 各 builder 真实占地半径（含外扩 0.1），
+ *  不是统一的「大概一圈」——小草几根细锥占地 ±0.55、影子却拖 1.1 半径的大圆，用户实测否定；
+ *  稀疏小件（草/野花/枯树/路标，主体是几根细杆）在占地匹配之上再降一档浓度 */
 const DECOR_BANDS: { at: number; table: DecorKind[] }[] = [
   { at: 45, table: [ // 庭园：灌木花丛多
-    { to: 0.10, build: addMound, far: true, h: 1.2, shadowR: 2.6, opacity: 0.34 },
-    { to: 0.42, build: addTree, h: 2.4, shadowR: 2.0, opacity: 0.44 },
-    { to: 0.66, build: addBush, h: 0.8, shadowR: 1.8, opacity: 0.5 },
-    { to: 0.78, build: addRock, h: 0.5, shadowR: 1.7, opacity: 0.52 },
-    { to: 0.90, build: addWildflower, h: 0.7, shadowR: 1.5, opacity: 0.48 },
-    { to: 1.0, build: addGrass, h: 0.5, shadowR: 1.4, opacity: 0.52 },
+    { to: 0.10, build: addMound, far: true, h: 1.2, shadowR: 2.2, opacity: 0.27 },
+    { to: 0.42, build: addTree, h: 2.4, shadowR: 1.4, opacity: 0.35 }, // 冠幅锥 0.5×1.3×s → 占地 ≤1.4
+    { to: 0.66, build: addBush, h: 0.8, shadowR: 1.4, opacity: 0.4 }, // 球丛外扩 ±0.7+r0.8
+    { to: 0.78, build: addRock, h: 0.5, shadowR: 1.0, opacity: 0.4 }, // 石块半宽 ≤1.0
+    { to: 0.90, build: addWildflower, h: 0.7, shadowR: 0.7, opacity: 0.3 }, // 花头散布 ±0.6，稀疏减淡
+    { to: 1.0, build: addGrass, h: 0.5, shadowR: 0.6, opacity: 0.32 }, // 草叶散布 ±0.55，稀疏减淡
   ] },
   { at: 130, table: [ // 林间：蘑菇树桩篱笆
-    { to: 0.08, build: addMound, far: true, h: 1.2, shadowR: 2.6, opacity: 0.34 },
-    { to: 0.34, build: addTree, h: 2.4, shadowR: 2.0, opacity: 0.44 },
-    { to: 0.50, build: addPine, h: 3.2, shadowR: 2.2, opacity: 0.42 },
-    { to: 0.62, build: addBush, h: 0.8, shadowR: 1.8, opacity: 0.5 },
-    { to: 0.72, build: addMushrooms, h: 0.7, shadowR: 1.5, opacity: 0.5 },
-    { to: 0.80, build: addStump, h: 0.6, shadowR: 1.3, opacity: 0.52 },
-    { to: 0.88, build: addFence, h: 0.8, shadowR: 1.8, opacity: 0.5 },
-    { to: 1.0, build: addGrass, h: 0.5, shadowR: 1.4, opacity: 0.52 },
+    { to: 0.08, build: addMound, far: true, h: 1.2, shadowR: 2.2, opacity: 0.27 },
+    { to: 0.34, build: addTree, h: 2.4, shadowR: 1.4, opacity: 0.35 },
+    { to: 0.50, build: addPine, h: 3.2, shadowR: 1.4, opacity: 0.34 }, // 底层锥 0.5×1.1×s
+    { to: 0.62, build: addBush, h: 0.8, shadowR: 1.4, opacity: 0.4 },
+    { to: 0.72, build: addMushrooms, h: 0.7, shadowR: 0.9, opacity: 0.4 }, // 菌丛散布 ±0.65
+    { to: 0.80, build: addStump, h: 0.6, shadowR: 0.5, opacity: 0.42 }, // 桩半径 0.5×s ≤0.43
+    { to: 0.88, build: addFence, h: 0.8, shadowR: 1.0, opacity: 0.4 }, // 横杆半长 ≤1.0
+    { to: 1.0, build: addGrass, h: 0.5, shadowR: 0.6, opacity: 0.32 },
   ] },
   { at: Infinity, table: [ // 荒野：石阵枯树路标
-    { to: 0.38, build: addDeadTree, h: 2.4, shadowR: 1.5, opacity: 0.44 },
-    { to: 0.52, build: addRocks, far: true, h: 0.8, shadowR: 2.2, opacity: 0.44 },
-    { to: 0.62, build: addPine, h: 3.2, shadowR: 2.2, opacity: 0.42 },
-    { to: 0.72, build: addRock, h: 0.5, shadowR: 1.7, opacity: 0.52 },
-    { to: 0.84, build: addGrass, h: 0.5, shadowR: 1.4, opacity: 0.52 },
-    { to: 0.92, build: addWildflower, h: 0.7, shadowR: 1.5, opacity: 0.48 },
-    { to: 1.0, build: addSignpost, h: 1.8, shadowR: 1.2, opacity: 0.44 },
+    { to: 0.38, build: addDeadTree, h: 2.4, shadowR: 0.4, opacity: 0.3 }, // 细杆占地 ~0.3，稀疏减淡
+    { to: 0.52, build: addRocks, far: true, h: 0.8, shadowR: 1.9, opacity: 0.35 }, // 石群外扩 ±1.1+r0.85
+    { to: 0.62, build: addPine, h: 3.2, shadowR: 1.4, opacity: 0.34 },
+    { to: 0.72, build: addRock, h: 0.5, shadowR: 1.0, opacity: 0.4 },
+    { to: 0.84, build: addGrass, h: 0.5, shadowR: 0.6, opacity: 0.32 },
+    { to: 0.92, build: addWildflower, h: 0.7, shadowR: 0.7, opacity: 0.3 },
+    { to: 1.0, build: addSignpost, h: 1.8, shadowR: 0.4, opacity: 0.3 }, // 细杆+小旗占地 ~0.35，稀疏减淡
   ] },
 ];
 
@@ -505,9 +508,10 @@ export function makeDecor(t: Tile, dirX: number, dirZ: number): DecorVis | null 
   g.position.set(t.cx - dirZ * side * off, 0, t.cz + dirX * side * off);
   const rotY = rand() * Math.PI * 2;
   g.rotation.y = rotY;
-  // 地面浅色圆斑垫底，长东西的地方多一层土地层次
+  // 地面浅色圆斑垫底，长东西的地方多一层土地层次——半径跟装饰真实占地走
+  // （此前固定 2.4~4.4 大圆，小草几根也拖一大圈，用户实测否定）；远景地形维持大片
   const patch = new THREE.Mesh(circleGeo, patchMat);
-  patch.scale.setScalar(2.4 + rand() * 2);
+  patch.scale.setScalar(kind.far ? 2.4 + rand() * 2 : Math.max(0.75, kind.shadowR * (0.85 + rand() * 0.4)));
   patch.position.y = 0.01;
   g.add(patch);
   kind.build(g, rand);

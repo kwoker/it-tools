@@ -112,7 +112,16 @@ export function createShadowBlob(scene: THREE.Scene): ShadowBlob {
       const dz = pz - t.cz;
       if (dx * dx + dz * dz <= t.r * t.r && t.h > sy) sy = t.h;
     }
-    groundY += (sy - groundY) * (1 - Math.exp(-dt * 14));
+    // 贴合策略：小人贴着支撑面（站立/落地 ±0.25 内）直接吸附——指数爬升期间影子平面
+    // 嵌在块体内部，会被块顶深度遮挡一瞬（用户实测「落地影子闪没」， tall 块更久）；
+    // 空中过渡保留指数平滑且升快降慢：升快让影子尽早爬上高块顶不被遮挡，
+    // 降慢保留坠落时影子拉伸变淡的过渡感
+    if (Math.abs(py - sy) < 0.25) {
+      groundY = sy;
+    } else {
+      const rate = sy > groundY ? 45 : 14;
+      groundY += (sy - groundY) * (1 - Math.exp(-dt * rate));
+    }
     const h = Math.max(0, py - groundY); // 离支撑面高度
     placeShadow(mesh, px, pz, groundY, h, baseSize, Math.max(0.3, 0.6 - h * 0.045));
   }
