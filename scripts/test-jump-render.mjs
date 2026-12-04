@@ -1,0 +1,145 @@
+// 用跳格子页面的实际渲染循环做 WebGL 回归。设置 CHROME_BIN 可指定 Chromium。
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const dir = mkdtempSync(join(tmpdir(), 'jump-render-'));
+try {
+  const page = resolve('src/scripts/toys/jump-page.ts');
+  const astro = readFileSync('src/pages/toys/jump.astro', 'utf8');
+  const markup = astro.slice(astro.indexOf('  <div id="jp-stage"'), astro.indexOf('</Base>'));
+  const css = astro.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const { outputFiles: [bundle] } = await build({
+    stdin: {
+      // 固定关卡种子，避免对象构建和粒子随机数影响路线。
+      contents: `${readFileSync(page, 'utf8').replaceAll('(Math.random() * 0xffffffff) >>> 0', '0x5eed1707')}\n${probe.toString()}\nprobe();`,
+      resolveDir: dirname(page),
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+  });
+  const file = join(dir, 'jump.html');
+  writeFileSync(file, `<!doctype html><meta charset="utf-8">
+    <style>${css} #jp-stage { width: 390px; height: 740px; }</style>${markup}<pre id="result"></pre><script>
+    ${setup.toString()}
+    setup();
+    ${bundle.text.replaceAll('</script', '<\\/script')}
+  </script>`);
+  const chrome = process.env.CHROME_BIN || (process.platform === 'darwin'
+    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'chromium');
+  const html = execFileSync(chrome, [
+    '--headless', '--disable-background-networking', '--no-first-run', '--enable-unsafe-swiftshader',
+    '--use-angle=swiftshader', '--user-data-dir=' + join(dir, 'profile'), '--dump-dom', pathToFileURL(file).href,
+  ], { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });
+  const raw = html.match(/<pre id="result">([^<]+)<\/pre>/)?.[1];
+  assert.ok(raw, '页面没有返回 WebGL 统计');
+  const { jumps, resources, errors, glErrors } = JSON.parse(raw);
+  assert.deepEqual(errors, [], '渲染时报错');
+  assert.equal(glErrors, 0, 'WebGL 调用出错');
+  assert.deepEqual(resources, { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0 },
+    '开局实绘之后不应再编译着色器或分配 GPU 资源');
+  assert.equal(jumps.length, 24, '应连续完成 24 跳');
+  assert.ok(jumps.some(j => j.combo === 0), '应覆盖普通落地');
+  assert.ok(jumps.some(j => j.combo > 0 && j.kind === 'normal'), '应覆盖 PERFECT');
+  assert.ok(jumps.some(j => j.combo > 0 && j.kind !== 'normal'), '应覆盖彩蛋柱中心落地');
+  for (const [i, jump] of jumps.entries()) {
+    const label = `第 ${i + 1} 跳`;
+    assert.equal(jump.land.dustDraws, 1, `${label}扬尘只提交一次实例绘制`);
+    assert.equal(jump.land.toastPlays + jump.land.vibrations, 0, `${label}落地帧不能播放提示和震动`);
+    assert.equal(jump.feedback.toastPlays, Number(jump.combo > 0), `${label}下一帧应按落点类型播放提示`);
+    assert.equal(jump.feedback.vibrations, 1, `${label}下一帧应保留震动反馈`);
+    assert.equal(jump.land.toastQueries + jump.feedback.toastQueries, 0, `${label}不能扫描提示动画`);
+    assert.ok(jump.hudMatches && jump.messageMatches, `${label}应更新分数和提示文案`);
+    assert.deepEqual(jump.tileReady, [true, false, false, true], `${label}最远格子延后两帧加入，紧邻目标始终在场`);
+  }
+  console.log(`✓ ${jumps.length} 次落地通过，落地帧最多增加 ${Math.max(...jumps.map(j => j.land.draws - j.beforeLandDraws))} 次绘制`);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+function setup() {
+  const resources = { compileShader: 0, linkProgram: 0, bufferData: 0, texStorage2D: 0 };
+  const effects = { draws: 0, dustDraws: 0, toastQueries: 0, toastPlays: 0, vibrations: 0 };
+  const proto = WebGL2RenderingContext.prototype;
+  for (const name of Object.keys(resources)) {
+    const method = proto[name];
+    proto[name] = function (...args) {
+      resources[name]++;
+      return method.apply(this, args);
+    };
+  }
+  for (const name of ['drawArrays', 'drawElements', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const method = proto[name];
+    proto[name] = function (...args) {
+      effects.draws++;
+      if (name.endsWith('Instanced')) effects.dustDraws++;
+      return method.apply(this, args);
+    };
+  }
+  const getAnimations = Element.prototype.getAnimations;
+  Element.prototype.getAnimations = function (...args) {
+    if (this.id === 'jp-toast') effects.toastQueries++;
+    return getAnimations.apply(this, args);
+  };
+  const play = Animation.prototype.play;
+  Animation.prototype.play = function (...args) {
+    if (this.effect?.target?.id === 'jp-toast') effects.toastPlays++;
+    return play.apply(this, args);
+  };
+  Object.defineProperty(navigator, 'vibrate', { value: () => ++effects.vibrations });
+  const errors = [];
+  console.error = (...args) => errors.push(args.map(String).join(' '));
+  Object.assign(window, { resources, effects, errors, requestAnimationFrame: () => 1 });
+}
+
+function probe() {
+  let now = last;
+  let beforeLandDraws = 0;
+  function frame() {
+    for (const key of Object.keys(effects)) effects[key] = 0;
+    loop(now += 1000 / 60);
+    return { ...effects };
+  }
+
+  // 软件 WebGL 用小画布，断言提交量与执行顺序，不拿它的耗时代表真机。
+  renderer.setPixelRatio(0.25);
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  muted = true;
+  for (const key of Object.keys(resources)) resources[key] = 0;
+  frame();
+  const jumps = [];
+  for (let i = 0; i < 24; i++) {
+    onDown();
+    const target = s.tiles[s.idx + 1];
+    const aimOffset = i % 3 === 0 ? -0.65 : 0.2;
+    const dist = Math.hypot(target.cx - s.px, target.cz - s.pz) + aimOffset;
+    s.chargeTime = C.maxCharge * (dist - C.minJump) / (C.maxJump - C.minJump);
+    frame();
+    onUp();
+    let land;
+    for (let step = 0; step < 60 && s.phase === 'flying'; step++) {
+      const work = frame();
+      if (s.phase === 'ready') land = work;
+      else beforeLandDraws = work.draws;
+    }
+    if (!land) break;
+    const hudMatches = elScore.textContent === String(s.score);
+    const nextTile = s.tiles[s.idx + 1];
+    const farTile = s.tiles[s.idx + 2];
+    const tileReady = [blockMap.has(nextTile), blockMap.has(farTile)];
+    const feedback = frame();
+    tileReady.push(blockMap.has(farTile));
+    frame();
+    tileReady.push(blockMap.has(farTile));
+    const message = target.kind === 'normal'
+      ? `PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}` : `彩蛋柱 +${C.bonusScore[target.kind]}`;
+    const messageMatches = !s.combo || elToast.textContent === message;
+    jumps.push({ combo: s.combo, kind: target.kind, beforeLandDraws, land, feedback, tileReady, hudMatches, messageMatches });
+  }
+  document.getElementById('result').textContent = JSON.stringify({ jumps, resources, errors, glErrors: renderer.getContext().getError() });
+}

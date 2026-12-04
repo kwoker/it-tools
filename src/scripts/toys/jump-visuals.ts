@@ -1,23 +1,16 @@
 // 跳格子 · 视觉资产模块：块体造型（含彩蛋柱）、路旁装饰（含土丘远景）
-// 只被 src/pages/toys/jump.astro 渲染层引用；几何与材质全部模块级共享（永不 dispose），
-// 运行时零新建材质——落地帧只剩 Mesh/Group 节点分配，无材质簿记、无着色器编译（十一轮根因修复）
+// 几何与材质全部模块级共享。开局实绘每种资产，运行时继续复用 GPU 缓冲。
 // 遮挡口径：一律不用悬浮元素（云/飞鸟等在正交相机下必然横穿柱体），
 // 氛围全靠贴地物——贴地物要盖到柱底需 f < −高度×1.19（f=沿视线到构图中心的距离），
 // 装饰偏移 ≥ 块半径+3 几何上到不了这个距离，只会形成自然前景视差
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { CONFIG } from '../../games/jump/config';
 import type { Tile } from '../../games/jump/types';
 
-// ---------- 材质注册表：所有共享材质集中登记，供 createPrewarmGroup 全量预编译着色器 ----------
-const registeredMats: THREE.Material[] = [];
-function reg<T extends THREE.Material>(m: T): T {
-  registeredMats.push(m);
-  return m;
-}
-
 function stdMat(h: number, s: number, l: number, roughness = 0.85): THREE.MeshStandardMaterial {
-  return reg(new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(h, s, l), roughness }));
+  return new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(h, s, l), roughness });
 }
 
 // ---------- 共享几何 ----------
@@ -266,7 +259,7 @@ const rockMat = stdMat(0.1, 0.08, 0.68);
 const petalPink = stdMat(0.93, 0.6, 0.72);
 const petalYellow = stdMat(0.12, 0.75, 0.64);
 const moundMats = [stdMat(0.36, 0.35, 0.68), stdMat(0.44, 0.32, 0.72)];
-const patchMat = reg(new THREE.MeshLambertMaterial({ color: 0xcdc5b4 }));
+const patchMat = new THREE.MeshLambertMaterial({ color: 0xcdc5b4 });
 
 /** mulberry32：以块坐标为种子，同一块每次生成的装饰完全一致 */
 function tileRng(cx: number, cz: number): () => number {
@@ -291,6 +284,10 @@ export function makeDecor(t: Tile, dirX: number, dirZ: number): THREE.Group | nu
   g.position.set(t.cx - dirZ * side * off, 0, t.cz + dirX * side * off);
   g.rotation.y = rand() * Math.PI * 2;
 
+  return buildDecor(g, roll, rand);
+}
+
+function buildDecor(g: THREE.Group, roll: number, rand: () => number): THREE.Group {
   // 地面浅色圆斑垫底，长东西的地方多一层土地层次
   const patch = new THREE.Mesh(circleGeo, patchMat);
   patch.scale.setScalar(2.4 + rand() * 2);
@@ -357,22 +354,17 @@ export function makeDecor(t: Tile, dirX: number, dirZ: number): THREE.Group | nu
   return g;
 }
 
-// ---------- 着色器预编译载体 ----------
-// three 只在材质「首次渲染」时才编译 GL 程序，visible=false 的对象不提前也不豁免。
-// 彩蛋/装饰材质开局不在场景里，第一次出现才编译 = 落地帧卡一瞬（手机单次 20~100ms，
-// 桌面 ~1ms 测不出）。载体组把每份注册材质挂成隐形网格，页面初始化时 add 进场景跑
-// renderer.compile 一次性编完，常驻场景（visible=false 零渲染开销）防材质被 GC 后簿记漂移
-
+/** 用真实几何和材质覆盖块体、装饰和它们的阴影绘制路径。 */
 export function createPrewarmGroup(): THREE.Group {
-  const g = new THREE.Group();
-  g.visible = false;
-  for (const m of registeredMats) {
-    // receiveShadow 参与 GL 程序 key：块体/彩蛋运行时接影、装饰树干不接影——
-    // 每份材质挂接影/不接影两个网格，两种运行时用法都命中已编译程序
-    const receiving = new THREE.Mesh(boxGeo, m);
-    receiving.receiveShadow = true;
-    const plain = new THREE.Mesh(boxGeo, m);
-    g.add(receiving, plain);
+  const group = new THREE.Group();
+  const sample: Tile = { cx: 0, cz: 0, r: 1, h: 1, hue: 0, shape: 'cyl', kind: 'normal' };
+  group.add(makeBlockMesh(sample), makeBlockMesh({ ...sample, shape: 'box' }));
+  for (const kind of Object.keys(CONFIG.bonusOdds) as Tile['kind'][]) {
+    group.add(makeBlockMesh({ ...sample, kind }));
   }
-  return g;
+  for (const roll of [0.1, 0.25, 0.6, 0.8, 0.95]) {
+    group.add(buildDecor(new THREE.Group(), roll, () => 0.5));
+  }
+  group.traverse((obj) => { obj.frustumCulled = false; });
+  return group;
 }

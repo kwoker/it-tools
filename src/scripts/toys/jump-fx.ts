@@ -14,27 +14,45 @@ export interface GameFx {
   chargeEnergy(blockX: number, blockY: number, blockZ: number, px: number, py: number, pz: number, p: number): void;
   /** 收工/起跳后清空能量粒子（不再飞向已离地的目标点） */
   clearEnergy(): void;
+  /** 提供开局实绘的代表网格，每种特效取一个。 */
+  warmupMeshes: readonly THREE.Mesh[];
   /** 每帧推进（秒） */
   update(dt: number): void;
 }
 
 export function createFx(scene: THREE.Scene): GameFx {
-  // ---------- 尘土：白色小球，抛物线飘散 ----------
+  // 落地扬尘最多 26 颗，以一次实例绘制提交，每颗仍有独立的位置、缩放和透明度。
+  const dustCount = 26;
   const dustGeo = new THREE.SphereGeometry(0.2, 8, 6);
-  const dusts: { m: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
-  for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(dustGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true }));
-    m.visible = false;
-    scene.add(m);
-    dusts.push({ m, vx: 0, vy: 0, vz: 0, life: 1 });
-  }
+  const dustOpacity = new THREE.InstancedBufferAttribute(new Float32Array(dustCount), 1);
+  dustOpacity.setUsage(THREE.DynamicDrawUsage);
+  dustGeo.setAttribute('dustOpacity', dustOpacity);
+  const dustMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
+  dustMat.onBeforeCompile = (shader) => {
+    // Lambert 保留原本的光照，只补上每颗粒子的透明度。
+    shader.vertexShader = `attribute float dustOpacity; varying float vDustOpacity;\n${shader.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDustOpacity = dustOpacity;');
+    shader.fragmentShader = `varying float vDustOpacity;\n${shader.fragmentShader}`
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse, opacity * vDustOpacity );');
+  };
+  const dustMesh = new THREE.InstancedMesh(dustGeo, dustMat, dustCount);
+  dustMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  dustMesh.count = 1; // 初次实绘提交一个实例，随后由 update 写可见数量。
+  dustMesh.visible = false;
+  dustMesh.frustumCulled = false; // 活动粒子的位置不断变，避免使用过期的实例包围球。
+  scene.add(dustMesh);
+  const dustMatrix = new THREE.Matrix4();
+  const dusts = Array.from({ length: dustCount }, () => ({
+    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, scale: 1, life: 1,
+  }));
   function burstDust(x: number, y: number, z: number, n: number) {
     let used = 0;
     for (const d of dusts) {
       if (d.life < 1) continue;
-      d.m.visible = true;
-      d.m.position.set(x, y + 0.2, z);
-      d.m.scale.setScalar(0.6 + Math.random() * 0.6);
+      d.x = x;
+      d.y = y + 0.2;
+      d.z = z;
+      d.scale = 0.6 + Math.random() * 0.6;
       const a = Math.random() * Math.PI * 2;
       const sp = 2.5 + Math.random() * 3.5;
       d.vx = Math.cos(a) * sp;
@@ -170,18 +188,28 @@ export function createFx(scene: THREE.Scene): GameFx {
     splat,
     chargeEnergy,
     clearEnergy,
+    warmupMeshes: [dustMesh, energies[0]!.m, bursts[0]!.m, flash, splats[0]!.m],
     update(dt: number) {
-      // 尘土：飘散 + 淡出
+      // 尘土：只写入还在播放的实例，空闲时不更新 GPU 缓冲。
+      let count = 0;
       for (const d of dusts) {
         if (d.life >= 1) continue;
         d.life = Math.min(1, d.life + dt * 2.2);
-        d.m.position.x += d.vx * dt;
-        d.m.position.y += d.vy * dt;
-        d.m.position.z += d.vz * dt;
+        if (d.life >= 1) continue;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.z += d.vz * dt;
         d.vy -= 14 * dt;
-        (d.m.material as THREE.MeshLambertMaterial).opacity = 0.85 * (1 - d.life);
-        d.m.scale.multiplyScalar(1 + dt * 1.4);
-        if (d.life >= 1) d.m.visible = false;
+        d.scale *= 1 + dt * 1.4;
+        dustMatrix.makeScale(d.scale, d.scale, d.scale).setPosition(d.x, d.y, d.z);
+        dustMesh.setMatrixAt(count, dustMatrix);
+        dustOpacity.setX(count++, 0.85 * (1 - d.life));
+      }
+      dustMesh.count = count;
+      dustMesh.visible = count > 0;
+      if (count > 0) {
+        dustMesh.instanceMatrix.needsUpdate = true;
+        dustOpacity.needsUpdate = true;
       }
       // 橡胶碎屑：强重力抛洒 + 淡出缩小（大块 decay 慢、留场久）
       for (const p of bursts) {

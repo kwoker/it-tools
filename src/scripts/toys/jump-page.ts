@@ -4,7 +4,7 @@
   import { loadProgress, record, saveSkin } from '../../games/jump/progress';
   import { webStore } from '../../games/jump/storage';
   import { SKINS, skinById, skinUnlocked } from '../../games/jump/skins';
-  import type { GameState, Tile } from '../../games/jump/types';
+  import type { CenterEvent, GameState, Tile } from '../../games/jump/types';
   import { makeBlockMesh, makeDecor, createPrewarmGroup } from '../../scripts/toys/jump-visuals';
   import { buildSkin, skinColor } from '../../scripts/toys/jump-skins';
   import { createFx } from '../../scripts/toys/jump-fx';
@@ -50,7 +50,8 @@
   let jumpsThisRun = 0;
   let charging = false;
   let hintShown = true;
-  let toastTimer = 0;
+  let pendingLanding: CenterEvent | 'land' | null = null;
+  let pendingBlockSync = false;
   let flightT = 0; // 本次飞行已历时（驱动空翻动画）
   let fallSpin = 0; // 坠落翻滚累计角度（驱动摔倒姿态）
   let popT = 0; // 摔落憋气鼓起计时（气球炸开两段式）
@@ -277,7 +278,6 @@
 
   // ---------- 主角头顶飘分（center/bonus 加分在人物头顶升起，见 jump-floaters.ts） ----------
   const floaters = createFloaters(scene);
-  floaters.prewarm(renderer); // 飘字纹理立即上传 GPU，首次 PERFECT 不卡帧
 
   // ---------- PERFECT 光环（一个复用网格） ----------
   const ring = new THREE.Mesh(
@@ -289,13 +289,26 @@
   scene.add(ring);
   let ringT = 1;
 
-  // ---------- 着色器全量预编译（十一轮根因修复） ----------
-  // three 只在材质「首次渲染」时才编译 GL 程序，visible=false 的池对象不豁免也不提前。
-  // 手机上单次编译 20~100ms（桌面 ~1ms 测不出）：不预编译则第一次落地卡(尘土 Lambert)、
-  // 第一次 PERFECT 卡(光环 Basic + 飘字 Sprite)、第一块带装饰/彩蛋的柱子落地卡(装饰材质)，
-  // 正是「落地一瞬间卡屏」的真根因。载体组让 compile 覆盖全部共享材质，特效池/地面/皮肤随场景一并编译
-  scene.add(createPrewarmGroup());
-  renderer.compile(scene, camera);
+  function prewarmScene() {
+    // 实绘会建立顶点缓冲、绑定状态和阴影程序。使用同一个默认帧缓冲区，
+    // 避免离屏 RenderTarget 改变输出色空间或色调映射，从而预热到另一套程序。
+    const assets = createPrewarmGroup();
+    const fxSamples = [...fx.warmupMeshes, floaters.prewarm(renderer), ring];
+    scene.add(assets);
+    const culling = fxSamples.map((obj) => obj.frustumCulled);
+    for (const obj of fxSamples) {
+      obj.visible = true;
+      obj.frustumCulled = false;
+    }
+    renderer.setSize(32, 32, false);
+    renderer.render(scene, camera);
+    resize(); // 清空预热画面并恢复游戏画布尺寸，整个预热过程在首帧之前完成。
+    scene.remove(assets);
+    fxSamples.forEach((obj, i) => {
+      obj.visible = false;
+      obj.frustumCulled = culling[i]!;
+    });
+  }
 
   // ---------- 镜头：一格一格走（跳一跳原版口径） ----------
   // 蓄力/飞行中镜头纹丝不动；落地后构图目标更新为「当前块与下一块之间」，
@@ -372,34 +385,55 @@
     elCombo.textContent = s.combo > 0 ? `×${2 ** Math.min(s.combo, C.centerCap)}` : '0';
   }
 
-  /** 加分瞬间的 Q 弹动画。与 syncHud 分离：死亡/重开只刷数字不弹，避免「加 0 分」的错觉。
-   * Web Animations API：无 reflow、合成器驱动，落地帧零额外布局开销 */
-  function scoreBump() {
-    elBigScore.animate(
-      [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.25)', offset: 0.35 },
-        { transform: 'scale(0.94)', offset: 0.65 },
-        { transform: 'scale(1)' },
-      ],
-      { duration: 400, easing: 'cubic-bezier(0.22, 1.6, 0.36, 1)' },
-    );
-  }
+  const scoreAnimation = elBigScore.animate(
+    [
+      { transform: 'scale(1)' },
+      { transform: 'scale(1.25)', offset: 0.35 },
+      { transform: 'scale(0.94)', offset: 0.65 },
+      { transform: 'scale(1)' },
+    ],
+    { duration: 400, easing: 'cubic-bezier(0.22, 1.6, 0.36, 1)' },
+  );
+  scoreAnimation.cancel();
+  // 提前创建整段提示动画（弹出、停留、淡出），重播时直接操作同一个实例。
+  const toastAnimation = elToast.animate(
+    [
+      { transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 },
+      { transform: 'translate(-50%, 0) scale(1.18)', opacity: 1, offset: 0.17 },
+      { transform: 'translate(-50%, 0) scale(0.94)', opacity: 1, offset: 0.3 },
+      { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.43 },
+      { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: 0.86 },
+      { transform: 'translate(-50%, 0) scale(1)', opacity: 0 },
+    ],
+    { duration: 1050 },
+  );
+  toastAnimation.cancel();
 
   function toast(text: string) {
-    elToast.textContent = text;
-    elToast.getAnimations().forEach((a) => a.cancel()); // 取消旧动画（Q 弹/淡出），防堆叠
-    // Web Animations API：无 reflow，连续 toast 每次都重播 Q 弹
-    elToast.animate(
-      [
-        { transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 },
-        { transform: 'translate(-50%, 0) scale(1.18)', opacity: 1, offset: 0.4 },
-        { transform: 'translate(-50%, 0) scale(0.94)', opacity: 1, offset: 0.7 },
-        { transform: 'translate(-50%, 0) scale(1)', opacity: 1 },
-      ],
-      { duration: 450, easing: 'cubic-bezier(0.22, 1.6, 0.36, 1)', fill: 'both' },
-    );
-    toastTimer = 0.9;
+    if (elToast.textContent !== text) elToast.textContent = text;
+    toastAnimation.currentTime = 0;
+    toastAnimation.play();
+  }
+
+  function playLandingFeedback(landing: CenterEvent | 'land') {
+    scoreAnimation.currentTime = 0;
+    scoreAnimation.play();
+    if (landing === 'land') {
+      beep('triangle', 150, 90, 0.1, 0.14);
+      vibrate(16);
+    } else {
+      vibrate(s.combo >= 3 ? 34 : 22);
+      if (landing.kind !== 'normal') {
+        toast(`彩蛋柱 +${C.bonusScore[landing.kind]}`);
+        beep('square', 660, 660, 0.1, 0.1);
+        beep('square', 880, 880, 0.12, 0.1, 0.07);
+        beep('square', 1174, 1174, 0.16, 0.1, 0.14);
+      } else {
+        toast(`PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`);
+        beep('sine', 880, 880, 0.14, 0.12);
+        beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
+      }
+    }
   }
 
   function showOver() {
@@ -419,6 +453,10 @@
     decorMap.clear();
     s = createState((Math.random() * 0xffffffff) >>> 0);
     jumpsThisRun = 0;
+    pendingLanding = null;
+    pendingBlockSync = false;
+    toastAnimation.cancel();
+    scoreAnimation.cancel();
     flightT = 0;
     fallSpin = 0;
     popT = 0;
@@ -574,6 +612,17 @@
     const dt = Math.min((now - last) / 1000, 0.05); // 帧间隔钳制，防切后台回来瞬移
     last = now;
 
+    // 紧随撞击帧播放提示与声振，再下一帧补最远格子。当前格和下一跳的目标已在场。
+    if (pendingBlockSync) {
+      syncBlocks();
+      pendingBlockSync = false;
+    }
+    if (pendingLanding) {
+      playLandingFeedback(pendingLanding);
+      pendingLanding = null;
+      pendingBlockSync = true;
+    }
+
     // 逻辑推进
     if (s.phase !== 'dead') {
       for (const ev of tick(s, dt)) {
@@ -585,27 +634,9 @@
           blockMap.get(s.tiles[s.idx]!)!.vel = -5.5; // 落地冲击波：块被压下去再弹起
           playerVel = -7;
           computeFraming(); // 镜头一格一格走：落地才更新构图目标
-          if (ev.type === 'center') {
-            // 连击震动：单次短震（多段长 pattern 在 Android 上会掉帧，用户实测「跳中中心卡闪」的帮凶）
-            vibrate(s.combo >= 3 ? 34 : 22);
-            // 彩蛋柱：连击之外追加加分，换一套更欢的三连音（加分只加分，不带表情）
-            if (ev.kind !== 'normal') {
-              toast(`彩蛋柱 +${ev.bonusGain}`);
-              beep('square', 660, 660, 0.1, 0.1);
-              beep('square', 880, 880, 0.12, 0.1, 0.07);
-              beep('square', 1174, 1174, 0.16, 0.1, 0.14);
-            } else {
-              toast(`PERFECT ×${2 ** Math.min(s.combo, C.centerCap)}`);
-              beep('sine', 880, 880, 0.14, 0.12);
-              beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
-            }
-            ringT = 0; // 光环从落点扩散
-          } else {
-            beep('triangle', 150, 90, 0.1, 0.14);
-            vibrate(16); // 普通落地：一次扎实的墩感
-          }
+          if (ev.type === 'center') ringT = 0;
           syncHud();
-          scoreBump(); // 真正落地计分才 Q 弹大分数
+          pendingLanding = ev;
         }
         // center / bonus 事件都在主角头顶飘出加分（连击分与彩蛋分分开飘，纹理已预生成零开销）
         if (ev.type === 'center' || ev.type === 'bonus') {
@@ -652,8 +683,6 @@
       vibrate(8); // 满格提示：蓄力到顶轻点一下
       beep('sine', 1568, 1568, 0.06, 0.05);
     }
-
-    syncBlocks();
 
     // 块：新生成时弹跳出场（0.28s），蓄力时当前块下沉（收集能量的承压感），落地冲击回弹
     const nowMs = now;
@@ -758,14 +787,6 @@
       ring.visible = false;
     }
 
-    // 飘字消退：WAAPI 淡出（toast() 已改为动画驱动，不再走 class）
-    if (toastTimer > 0) {
-      toastTimer -= dt;
-      if (toastTimer <= 0) {
-        elToast.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'both' });
-      }
-    }
-
     updateCamera(dt);
     renderer.render(scene, camera);
 
@@ -782,4 +803,7 @@
   syncBlocks();
   computeFraming();
   cur = { ...goal }; // 开局镜头直接就位，不播放入场 swoop
+  updateCamera(0);
+  prewarmScene();
+  last = performance.now();
   requestAnimationFrame(loop);
