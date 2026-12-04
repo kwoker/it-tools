@@ -180,11 +180,14 @@
   scene.add(sun, sun.target);
 
   // 地面：大平面接住阴影。颜色刻意压暗（柱顶本色才跳得出来），
-  // 色相随分数（smoothScore）在三个柔和大地色之间极缓插值——「地图慢慢渐变」落在地面而不是只在天上
+  // 色相随分数（smoothScore）在五个柔和大地色之间极缓插值——玩得越远地图越变，缓解久玩视觉疲劳；
+  // 明度统一压在 0.76~0.77、饱和度 ≤0.18，柱体（S0.46/L0.6）始终靠高饱和跳出来，落点判断不受影响
   const GROUND_STOPS = [
-    { h: 0.11, s: 0.14, l: 0.77 }, // 暖米（基调 0xd8d2c7 同色）
-    { h: 0.24, s: 0.13, l: 0.77 }, // 淡草绿
-    { h: 0.06, s: 0.12, l: 0.77 }, // 淡杏粉
+    { h: 0.10, s: 0.17, l: 0.76 }, // 暖米黄
+    { h: 0.26, s: 0.18, l: 0.76 }, // 淡草绿
+    { h: 0.46, s: 0.16, l: 0.76 }, // 淡青碧
+    { h: 0.56, s: 0.15, l: 0.76 }, // 淡雾蓝
+    { h: 0.80, s: 0.14, l: 0.77 }, // 淡紫粉
   ];
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
@@ -360,8 +363,14 @@
     // 每张纹理各画一帧（32×32 开销忽略）；期间阴影暂停重绘，复用上面那张阴影贴图
     renderer.shadowMap.autoUpdate = false;
     floaters.prewarmSample(renderer, scene, camera);
+    // 全尺寸连击帧合成（对照实验落地为修复）：32×32 只覆盖程序/纹理级开销，
+    // 环/扬尘/飘字在真实分辨率画布上的「首次绘制」仍落在第一次连击那两帧。
+    // 恢复真实尺寸后按真实落地流程把首连击同帧在场的每类对象各实绘两帧，成本整体前移到开局
+    resize();
+    fx.burstDust(0, 1, 0, 12); // 扬尘首次以 count>1 实绘（同程序，仅实例数不同）
+    renderer.render(scene, camera);
+    renderer.render(scene, camera); // 第二帧覆盖重绘路径
     renderer.shadowMap.autoUpdate = true;
-    resize(); // 清空预热画面并恢复游戏画布尺寸，整个预热过程在首帧之前完成。
     scene.remove(assets);
     fxSamples.forEach((obj, i) => {
       obj.visible = false;
@@ -879,11 +888,11 @@
     bgDrift += dt;
     const bgA = (bgDrift / 40) * Math.PI * 2;
     bgTexture.offset.set(Math.sin(bgA) * 0.08, Math.cos(bgA) * 0.05);
-    // 地面色随分数渐变（用户定义的「背景渐变」= 地面颜色随跳的远近慢慢变）：每 30 分一档循环插值
-    // smoothScore 指数逼近真实分，颜色连续变化无跳变；同明度微色相偏移，不抢柱子对比度
+    // 地面色随分数渐变（用户定义的「背景渐变」= 地面颜色随跳的远近慢慢变）：每 20 分一档循环插值
+    // smoothScore 指数逼近真实分，颜色连续变化无跳变；低饱和低明度差，不抢柱子对比度
     {
       smoothScore += (s.score - smoothScore) * (1 - Math.exp(-dt * 2));
-      const seg = Math.max(0, smoothScore) / 30 % GROUND_STOPS.length;
+      const seg = Math.max(0, smoothScore) / 20 % GROUND_STOPS.length;
       const i = Math.floor(seg);
       const t = seg - i;
       const a = GROUND_STOPS[i]!;
