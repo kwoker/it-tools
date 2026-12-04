@@ -51,8 +51,8 @@ try {
     const label = `第 ${i + 1} 跳`;
     assert.equal(jump.land.dustDraws, 1, `${label}扬尘只提交一次实例绘制`);
     assert.equal(jump.land.toastPlays + jump.land.vibrations, 0, `${label}落地帧不能播放提示和震动`);
-    assert.equal(jump.feedback.toastPlays, Number(jump.combo > 0 && jump.kind !== 'normal'),
-      `${label}下一帧只有彩蛋柱中心落地才弹提示（PERFECT 弹窗已删）`);
+    assert.equal(jump.feedback.toastPlays, Number(jump.kind !== 'normal'),
+      `${label}下一帧彩蛋格落地弹站桩提示（PERFECT 弹窗已删，彩蛋分站满 5 秒另发）`);
     assert.equal(jump.feedback.vibrations, 1, `${label}下一帧应保留震动反馈`);
     assert.equal(jump.land.toastQueries + jump.feedback.toastQueries, 0, `${label}不能扫描提示动画`);
     assert.ok(jump.hudMatches && jump.messageMatches, `${label}应更新分数和提示文案`);
@@ -137,8 +137,8 @@ function probe() {
     tileReady.push(blockMap.has(farTile));
     frame();
     tileReady.push(blockMap.has(farTile));
-    const message = s.combo > 0 && target.kind !== 'normal'
-      ? `彩蛋柱 +${C.bonusScore[target.kind]}` : null; // PERFECT 弹窗已删，只有彩蛋柱有提示文案
+    const message = target.kind !== 'normal'
+      ? `站 5 秒拿彩蛋分 +${C.bonusScore[target.kind]}` : null; // PERFECT 弹窗已删，彩蛋格落地提示站桩规则
     const messageMatches = message === null || elToast.textContent === message;
     jumps.push({ combo: s.combo, kind: target.kind, beforeLandDraws, land, feedback, tileReady, hudMatches, messageMatches });
   }

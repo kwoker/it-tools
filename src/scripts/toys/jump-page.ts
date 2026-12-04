@@ -52,10 +52,9 @@
   let hintShown = true;
   let pendingLanding: CenterEvent | 'land' | null = null;
   let pendingBlockSync = false;
+  let pendingFloat = 0; // 待飘的总分（延后一帧随反馈出现：落地帧只留物理冲击）
   let flightT = 0; // 本次飞行已历时（驱动空翻动画）
   let fallSpin = 0; // 坠落翻滚累计角度（驱动摔倒姿态）
-  let popT = 0; // 摔落憋气鼓起计时（气球炸开两段式）
-  let popped = false; // 是否已爆开（爆开后小人隐藏，只剩碎片与残渍）
   const fallAxis = new THREE.Vector3(0, 0, 1); // 坠落翻滚轴（每次 fall 事件按运动方向刷新）
   const spinAxis = new THREE.Vector3(); // 空翻轴复用向量（免每帧 new 产生 GC 抖动）
   const Y_UP = new THREE.Vector3(0, 1, 0); // 本地系变换的旋转基准轴
@@ -484,18 +483,14 @@
       beep('triangle', 150, 90, 0.1, 0.14);
       vibrate(16);
     } else {
+      // PERFECT 只留音效与震动：弹窗提示作用不大（用户拍板删除），连击分已有头顶飘字承担
       vibrate(s.combo >= 3 ? 34 : 22);
-      if (landing.kind !== 'normal') {
-        toast(`彩蛋柱 +${C.bonusScore[landing.kind]}`);
-        beep('square', 660, 660, 0.1, 0.1);
-        beep('square', 880, 880, 0.12, 0.1, 0.07);
-        beep('square', 1174, 1174, 0.16, 0.1, 0.14);
-      } else {
-        // PERFECT 只留音效与震动：弹窗提示作用不大（用户拍板删除），连击分已有头顶飘字承担
-        beep('sine', 880, 880, 0.14, 0.12);
-        beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
-      }
+      beep('sine', 880, 880, 0.14, 0.12);
+      beep('sine', 1318, 1318, 0.2, 0.12, 0.07);
     }
+    // 彩蛋格落地提示站桩规则：站满 5 秒才发彩蛋分（加分在计时到点时另弹，与连击分永不同帧）
+    const kind = s.tiles[s.idx]!.kind;
+    if (kind !== 'normal') toast(`站 5 秒拿彩蛋分 +${C.bonusScore[kind]}`);
   }
 
   function showOver() {
@@ -521,8 +516,7 @@
     scoreAnimation.cancel();
     flightT = 0;
     fallSpin = 0;
-    popT = 0;
-    popped = false;
+    pendingFloat = 0;
     playerYaw = Math.PI / 2; // 新局方向重置（开局 dir=(1,0)）
     smoothScore = 0; // 地面渐变档位回零
     player.visible = true;
@@ -696,6 +690,11 @@
       pendingLanding = null;
       pendingBlockSync = true;
     }
+    // 待飘总分在反馈帧 spawn：彩蛋站桩分没有落地事件，靠独立待飘值兜住两条路径
+    if (pendingFloat > 0) {
+      floaters.spawn(s.px, s.py, s.pz, pendingFloat);
+      pendingFloat = 0;
+    }
 
     // 皮肤面板开着：主场景整体冻结（背后保留最后一帧静帧）——省掉整个场景的每帧重绘，
     // 面板的磨砂背景也不再对着变化的画面逐帧重滤波；面板只允许 ready/dead 打开，冻结安全
@@ -724,14 +723,18 @@
           syncHud();
           pendingLanding = ev;
         }
-        // 连击分与彩蛋分融合成一条总分飘字（用户拍板：都是加分，彩蛋柱主要图好看）；
-        // 同帧 center+bonus 双事件累加，循环结束统一 spawn 一次；彩蛋彩尘照旧
-        if (ev.type === 'center' || ev.type === 'bonus') {
-          if (ev.type === 'center') frameGain += ev.comboGain;
-          else {
-            fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
-            frameGain += ev.bonusGain;
-          }
+        // 加分事件只累加待飘总分，spawn 延后一帧随反馈出现（落地帧只留物理冲击）
+        if (ev.type === 'center') {
+          frameGain += ev.comboGain;
+        } else if (ev.type === 'bonus') {
+          // 彩蛋站桩分到账：彩尘 + 提示弹窗 + 三连音 + 震动（与落地连击分错开，永不同帧）
+          fx.burstDust(s.px, s.py, s.pz, 18);
+          frameGain += ev.bonusGain;
+          toast(`彩蛋柱 +${ev.bonusGain}`);
+          beep('square', 660, 660, 0.1, 0.1);
+          beep('square', 880, 880, 0.12, 0.1, 0.07);
+          beep('square', 1174, 1174, 0.16, 0.1, 0.14);
+          vibrate(30);
         }
         if (ev === 'fall') {
           charging = false;
@@ -741,14 +744,16 @@
         if (ev === 'death') {
           syncHud();
           vibrate(70); // 摔落：长震一记
-          // 两段式炸场：先像气球憋气鼓起一瞬（计时在主循环），然后整只炸碎消失
-          popT = 0;
-          popped = false;
-          // 摔到地面定格 → 鼓起 → 爆开，1 秒后才弹顶部结算横幅
+          // 摔到地上直接「吧唧」碎掉（用户拍板去掉憋气鼓起）：整只当场炸开消失，1 秒后弹结算横幅
+          player.visible = false;
+          fx.balloonBurst(s.px, s.py + 0.3, s.pz, skinColor(progress.skin));
+          fx.splat(s.px, s.py, s.pz, skinColor(progress.skin));
+          popSound();
           setTimeout(showOver, 1000);
         }
       }
-      if (frameGain > 0) floaters.spawn(s.px, s.py, s.pz, frameGain);
+      // 飘分延后一帧：与音效/震动同帧出现，落地帧只剩物理冲击（十二轮口径的最后一项补完）
+      if (frameGain > 0) pendingFloat += frameGain;
     }
 
     // 蓄力反馈：下压「收集能量」——块与角色一起被压缩、能量光点从四周螺旋吸入身体，
@@ -788,29 +793,15 @@
     }
 
     // 角色：蓄力下蹲（收集能量，压缩量随 p 渐强、满格脉冲颤动）→ 起跳伸展 → 空中前空翻
-    // 死亡摔扁定格：压到 0.14 瘫在地上不回弹，活着才回弹到 1
     const pTarget = s.phase === 'charging'
       ? 1 - Math.pow(chargeP, C.energy.curve) * C.energy.playerSquash
-      : s.phase === 'dead' ? 0.14 : 1;
+      : 1;
     playerVel += ((pTarget - playerSquash) * SPRING_K - playerVel * SPRING_C) * dt;
     playerSquash = Math.max(0.05, playerSquash + playerVel * dt);
     const squashXz = 1 + (1 - playerSquash) * C.energy.spread; // 压扁时横向外扩（收敛约 1.21 倍）
     const pulseK = 1 + fullPulse; // 满格能量在身上颤
     const xz = 1.5 * squashXz * pulseK;
     player.scale.set(xz, 1.5 * playerSquash * (1 - fullPulse * 0.6), xz);
-    if (s.phase === 'dead' && !popped) {
-      // 「彻底炸开」两段式：像气球憋气鼓起 0.11 秒，然后啪地整只炸碎消失
-      popT += dt;
-      const k = Math.min(2.2, 1.5 * (1 + popT * 3.2));
-      player.scale.setScalar(k);
-      if (popT >= 0.11) {
-        popped = true;
-        player.visible = false;
-        fx.balloonBurst(s.px, s.py + 0.3, s.pz, skinColor(progress.skin));
-        fx.splat(s.px, s.py, s.pz, skinColor(progress.skin));
-        popSound();
-      }
-    }
     player.position.set(s.px, s.py, s.pz);
     // 朝向 = 当前块指向下一块（真正的跳跃目标）的方向，与相机构图同源：
     // 不能读引擎的 dirX/dirZ——转向判定在落地瞬间就改 dir，但下一块还是旧方向预生成的，
@@ -839,7 +830,7 @@
       fallAxis.set(s.vz / speed, 0, -s.vx / speed).normalize().applyAxisAngle(Y_UP, -playerYaw);
       spinner.quaternion.setFromAxisAngle(fallAxis, fallSpin);
     } else {
-      // 空翻一整圈落地即归位，无跳变；死亡转正配重度压扁 = 摔扁瘫在地上
+      // 空翻一整圈落地即归位，无跳变（死亡帧小人已炸开隐藏，仅复位姿态供重开）
       spinner.quaternion.identity();
       fallSpin = 0;
     }

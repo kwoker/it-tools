@@ -20,7 +20,7 @@ export const jumpLength = (p: number): number => C.minJump + p * (C.maxJump - C.
 export const chargeForDistance = (d: number): number =>
   clamp((d - C.minJump) / (C.maxJump - C.minJump), 0, 1) * C.maxCharge;
 
-/** 彩蛋柱中心落地的固定加分（普通柱为 0） */
+/** 彩蛋格站桩加分（普通柱为 0） */
 export const tileBonus = (kind: Tile['kind']): number => C.bonusScore[kind];
 
 // ---------- 无尽块生成 ----------
@@ -111,6 +111,8 @@ export function createState(seed: number): GameState {
     score: 0,
     combo: 0,
     maxCombo: 0,
+    bonusWait: 0,
+    bonusTaken: false,
     deathCause: null,
     pendingCause: null,
   };
@@ -204,8 +206,21 @@ function dieOn(s: GameState): GameEvent[] {
  * 飞行中脱靶不立即判死：先转 falling 播坠落演出（物理继续），摔到地面定格才终态。
  */
 export function tick(s: GameState, dt: number): GameEvent[] {
-  if (s.phase === 'charging') {
-    s.chargeTime += dt;
+  // 待蓄力/蓄力中：人还站在当前块上——推进蓄力与彩蛋格站桩计时
+  if (s.phase === 'ready' || s.phase === 'charging') {
+    if (s.phase === 'charging') s.chargeTime += dt;
+    if (!s.bonusTaken) {
+      const bonus = tileBonus(s.tiles[s.idx]!.kind);
+      if (bonus > 0) {
+        s.bonusWait += dt;
+        if (s.bonusWait >= C.bonusStand) {
+          s.bonusTaken = true;
+          s.score += bonus;
+          // 站满发放：此时人已在彩蛋格上站了 bonusStand 秒，与落地连击分错开、永不同帧
+          return [{ type: 'bonus', comboGain: 0, bonusGain: bonus, kind: s.tiles[s.idx]!.kind }];
+        }
+      }
+    }
     return [];
   }
   if (s.phase === 'falling') {
@@ -315,18 +330,16 @@ function landOn(s: GameState, x: number, z: number, off: number): GameEvent[] {
     s.maxCombo = Math.max(s.maxCombo, s.combo);
     const comboGain = 2 ** Math.min(s.combo, C.centerCap);
     s.score += comboGain;
-    // 中心落地先发 center（带连击分），彩蛋柱再追加 bonus（带彩蛋分）：渲染层据此分别飘字
+    // 中心落地只发连击分；彩蛋分改为站桩计时发放（tick 内），两条加分永不同帧
     events.push({ type: 'center', comboGain, bonusGain: 0, kind: tgt.kind });
-    const bonus = tileBonus(tgt.kind);
-    if (bonus > 0) {
-      s.score += bonus;
-      events.push({ type: 'bonus', comboGain, bonusGain: bonus, kind: tgt.kind });
-    }
   } else {
     s.combo = 0;
     s.score += 1;
     events.push('land');
   }
+  // 彩蛋格站桩计时随落地重置：每块从 0 计，站满才发（每块一次）
+  s.bonusWait = 0;
+  s.bonusTaken = false;
 
   // 路径偶发 90° 转向（左右随机），事件通知渲染层转相机
   if (randOf(s) < C.turnChance) {

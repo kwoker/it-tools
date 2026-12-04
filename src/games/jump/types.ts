@@ -2,7 +2,7 @@
 // 3D 版：块中心在 XZ 平面（cx, cz），Y 轴向上，块从地面 y=0 垫到 y=h，顶面即落点平面
 // 判定口径与微信跳一跳一致：落点到块中心的水平距离 ≤ 块半径才算落地
 
-/** 柱子种类：normal 普通；gift 礼盒 / cake 蛋糕 / honey 蜂蜜罐 / mushroom 蘑菇 / vinyl 唱片机 / coffee 咖啡为彩蛋柱（中心落地有额外加分） */
+/** 柱子种类：normal 普通；gift 礼盒 / cake 蛋糕 / honey 蜂蜜罐 / mushroom 蘑菇 / vinyl 唱片机 / coffee 咖啡为彩蛋柱（站 5 秒有额外加分） */
 export type TileKind = 'normal' | 'gift' | 'cake' | 'honey' | 'mushroom' | 'vinyl' | 'coffee';
 
 /** 一块格子：中心 (cx, cz)，顶面半径 r（圆判定），块高 h（顶面高度），hue 供渲染层取色 */
@@ -40,7 +40,7 @@ export type SimpleEvent =
 export interface LandInfo {
   /** 中心落地得到的连击分 */
   comboGain: number;
-  /** 彩蛋柱追加的固定加分（普通柱为 0） */
+  /** 彩蛋格站满 bonusStand 秒发放的固定加分（普通柱为 0） */
   bonusGain: number;
   /** 彩蛋柱种类 */
   kind: Tile['kind'];
@@ -51,7 +51,7 @@ export interface CenterEvent extends LandInfo {
   type: 'center';
 }
 
-/** 彩蛋柱中心落地（center 之外追加的固定加分），携带彩蛋分 */
+/** 彩蛋格站桩计时到点发放的固定加分（与落地连击分错开，永不同帧） */
 export interface BonusEvent extends LandInfo {
   type: 'bonus';
 }
@@ -88,6 +88,10 @@ export interface GameState {
   combo: number;
   /** 单局最高连击 */
   maxCombo: number;
+  /** 彩蛋格站桩计时（秒）：站在彩蛋柱上持续累计，站满 config.bonusStand 发彩蛋分 */
+  bonusWait: number;
+  /** 当前这块的彩蛋分是否已发放（落地重置，保证每块只发一次） */
+  bonusTaken: boolean;
   /** 死亡原因（phase 为 dead 时有效） */
   deathCause: DeathCause | null;
   /** 坠落期间暂存的死因（falling → dead 时转正为 deathCause） */

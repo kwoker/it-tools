@@ -14,18 +14,13 @@ const RISE = 3.2; // 总上升高度（世界单位）
 /** 出生高度（柱顶上方）：小人世界身高最高约 3.6（建模 2.4×缩放 1.5），加 sprite 半高 0.8 取 4.4 才不擦头 */
 const SPAWN_UP = 4.4;
 
-/** 预生成纹理覆盖的全部分值：连击分（2^0..2^centerCap）与彩蛋固定分**之和**的全枚举——
- *  渲染层把连击分与彩蛋分融合成一条总分飘字（用户拍板：都是加分，彩蛋柱主要图好看），
+/** 预生成纹理覆盖的全部分值：连击分（2^0..2^centerCap）与彩蛋站桩分的**并集**——
+ *  彩蛋分自站桩规则起与连击分永不同帧（站满 5 秒单独发），不再需要求和枚举；
  *  表从 config 程序化生成，改分值配置不会漂移 */
 function gainTable(): number[] {
   const comboGains = Array.from({ length: C.centerCap + 1 }, (_, i) => 2 ** i);
   const bonusGains = Object.values(C.bonusScore).filter((v) => v > 0);
-  const set = new Set<number>();
-  for (const cg of comboGains) {
-    set.add(cg);
-    for (const bg of bonusGains) set.add(cg + bg);
-  }
-  return [...set].sort((a, b) => a - b);
+  return [...new Set([...comboGains, ...bonusGains])].sort((a, b) => a - b);
 }
 const GAINS = gainTable();
 

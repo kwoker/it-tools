@@ -113,17 +113,16 @@ for (let seed = 1; seed <= 50; seed++) {
   }
 }
 
-// ---------- 3. 计分规则：普通 +1 清连击；中心连击 2/4/8/16/32 封顶；彩蛋柱中心追加固定加分 ----------
+// ---------- 3. 计分规则：普通 +1 清连击；中心连击 2/4/8/16/32 封顶；彩蛋分不再随落地发 ----------
 console.log('▶ 计分与连击');
 {
   const s = logic.createState(42);
   let expected = 0;
   for (let step = 0; step < 40; step++) {
     const comboBefore = s.combo;
-    const tgt = s.tiles[s.idx + 1];
     if (step % 2 === 0) {
       playOneJump(s, aimCenter(s));
-      expected += 2 ** Math.min(comboBefore + 1, 5) + logic.tileBonus(tgt.kind);
+      expected += 2 ** Math.min(comboBefore + 1, 5); // 彩蛋分改站桩发放，落地只加连击分
     } else {
       // 瞄"块边缘内侧 0.4 单位"：落得上但不进中心容差
       const tgt = s.tiles[s.idx + 1];
@@ -205,26 +204,52 @@ for (let seed = 1; seed <= 50; seed++) {
   assert(checked >= 50, `坠落碰撞取样不足（${checked}）`);
 }
 
-// ---------- 4.5 彩蛋柱：中心落地在连击分之外追加固定加分 ----------
-console.log('▶ 彩蛋柱计分');
+// ---------- 4.5 彩蛋格：加分改为站桩 5 秒发放（与落地连击分永不同帧，每块一次） ----------
+console.log('▶ 彩蛋格站桩计分');
 {
+  /** 站桩推进：ready 状态原地 tick 秒，返回期间事件 */
+  const stand = (s, sec) => {
+    const events = [];
+    let t = 0;
+    while (t < sec) { events.push(...logic.tick(s, Math.min(DT, sec - t))); t += DT; }
+    return events;
+  };
   let checked = 0;
-  for (let seed = 1; seed <= 200 && checked < 12; seed++) {
+  for (let seed = 1; seed <= 400 && checked < 12; seed++) {
     const s = logic.createState(seed);
     const tgt = s.tiles[s.idx + 1];
     if (tgt.kind === 'normal') continue;
     checked++;
-    assert(logic.tileBonus(tgt.kind) > 0, `seed ${seed} 彩蛋柱 ${tgt.kind} 加分为 0`);
+    const bonusVal = logic.tileBonus(tgt.kind);
+    assert(bonusVal > 0, `seed ${seed} 彩蛋柱 ${tgt.kind} 加分为 0`);
     const before = s.score;
+    // 中心落地只有连击分（首跳 combo 1 → 2 分），不再立即发彩蛋分
     const ev = playOneJump(s, aimCenter(s));
-    // 首跳中心落地连击 1 → 2 分 + 彩蛋固定加分
-    assert(s.score - before === 2 + logic.tileBonus(tgt.kind), `seed ${seed} 彩蛋柱得分 ${s.score - before} ≠ ${2 + logic.tileBonus(tgt.kind)}`);
-    // 彩蛋柱中心落地发 center（带连击分）+ bonus（带彩蛋分）两条事件
-    const bonusEv = evOf(ev, 'bonus')[0];
-    assert(bonusEv && bonusEv.bonusGain === logic.tileBonus(bonusEv.kind), `seed ${seed} 彩蛋柱 bonus 事件未带彩蛋分`);
-    assert(evOf(ev, 'center')[0]?.comboGain === 2, `seed ${seed} 彩蛋柱 center 事件未带连击分`);
+    assert(s.score - before === 2, `seed ${seed} 彩蛋格中心落地得分 ${s.score - before} ≠ 2（彩蛋分不应随落地发）`);
+    assert(evOf(ev, 'center')[0]?.comboGain === 2, `seed ${seed} center 事件未带连击分`);
+    assert(evOf(ev, 'bonus').length === 0, `seed ${seed} 落地帧不应再发 bonus 事件`);
+    // 站桩不满 5 秒不加分
+    assert(stand(s, 4.9).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 站 4.9 秒不应加分`);
+    // 补足站满 5 秒：发一次彩蛋分，事件带彩蛋分与种类
+    const award = stand(s, 0.3).find((e) => e.type === 'bonus');
+    assert(award && award.bonusGain === bonusVal && award.kind === tgt.kind, `seed ${seed} 站满 5 秒未发彩蛋分`);
+    assert(s.score - before === 2 + bonusVal, `seed ${seed} 站桩后总分 ${s.score - before} ≠ ${2 + bonusVal}`);
+    // 继续站不再重复发（每块一次）
+    assert(stand(s, 6).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 彩蛋分重复发放`);
   }
   assert(checked >= 5, `彩蛋柱取样不足（${checked}）`);
+  // 计时随落地重置：彩蛋格站 3 秒 → 跳走落地 → 新格子站 4.9 秒不得加分（无论新格子是否彩蛋）
+  let resetChecked = 0;
+  for (let seed = 1; seed <= 400 && resetChecked < 6; seed++) {
+    const s = logic.createState(seed);
+    if (s.tiles[s.idx + 1].kind === 'normal') continue;
+    resetChecked++;
+    playOneJump(s, aimCenter(s)); // 落上彩蛋格
+    stand(s, 3); // 站 3 秒，未到发放线
+    playOneJump(s, aimCenter(s)); // 跳到下一块（计时必须重置）
+    assert(stand(s, 4.9).filter((e) => e.type === 'bonus').length === 0, `seed ${seed} 落地未重置站桩计时`);
+  }
+  assert(resetChecked >= 3, `计时重置取样不足（${resetChecked}）`);
 }
 
 // ---------- 5. 随机猴测：乱按蓄力时长，引擎不崩、不变量成立 ----------
