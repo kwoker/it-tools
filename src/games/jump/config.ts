@@ -58,8 +58,11 @@ export const CONFIG = {
   /** 彩蛋格站满 bonusStand 秒发放的固定加分（与落地连击分错开，永不同帧） */
   bonusScore: { gift: 5, cake: 6, honey: 7, mushroom: 6, vinyl: 8, coffee: 9, normal: 0 },
 
+  /** 彩蛋格名字（加分提示按种类显示「名字 +N」）：礼物盒/蛋糕/蜂蜜罐/蘑菇/音乐盒/咖啡杯 */
+  bonusName: { gift: '礼物盒', cake: '蛋糕', honey: '蜂蜜罐', mushroom: '蘑菇', vinyl: '音乐盒', coffee: '咖啡杯', normal: '' },
+
   /** 彩蛋格站桩计分所需秒数：站满即发彩蛋分（每块一次，落地重置计时） */
-  bonusStand: 3,
+  bonusStand: 1.5,
 
   /** 下压「收集能量」手感：能量随 p 收集，到顶后脉冲抖动（渲染层读，纯视觉零逻辑） */
   energy: {

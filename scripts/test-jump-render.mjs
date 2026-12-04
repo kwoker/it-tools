@@ -264,7 +264,7 @@ function probe() {
     withoutSum: withoutShadowsSum,
   };
 
-  // ---------- 站桩计分端到端：彩蛋格站满 5 秒才发一次彩蛋分（真页面循环逐帧取证） ----------
+  // ---------- 站桩计分端到端：彩蛋格站满 1.5 秒才发一次彩蛋分（真页面循环逐帧取证） ----------
   // 固定种子下连跳直到落上彩蛋格（普通跳不死，几跳内必遇），然后原地站 5.3 秒
   let standKind = '';
   for (let i = 0; i < 14 && !standKind; i++) {
@@ -281,15 +281,15 @@ function probe() {
   if (standKind) {
     const scoreBefore = s.score;
     stand.expectedScore = String(scoreBefore + C.bonusScore[standKind]);
-    for (let i = 0; i < 200; i++) { // 每帧 ≈16.7ms，200 帧 ≈ 3.3s；站满 3 秒在第 ~180 帧发放
+    for (let i = 0; i < 110; i++) { // 每帧 ≈16.7ms，110 帧 ≈ 1.8s；站满 1.5 秒在第 ~90 帧发放
       const work = frame(); // 站桩窗口首帧是上一跳的落地反馈帧（含震动），故只统计发放帧自身的震动
       if (work.toastPlays > 0) {
-        if (elToast.textContent === `彩蛋柱 +${C.bonusScore[standKind]}`) {
+        if (elToast.textContent === `${C.bonusName[standKind]} +${C.bonusScore[standKind]}`) {
           stand.awardFrames++;
           stand.scoreAtAward = elScore.textContent;
           stand.awardVibrations += work.vibrations;
         }
-        if (i < 176 && elToast.textContent.startsWith('彩蛋柱')) stand.earlyAward = true; // 2.9s 前不得发
+        if (i < 84 && elToast.textContent.endsWith(`+${C.bonusScore[standKind]}`)) stand.earlyAward = true; // 1.4s 前不得发
       }
     }
   }

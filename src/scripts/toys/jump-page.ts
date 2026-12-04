@@ -800,7 +800,7 @@
           fx.burstDust(s.px, s.py, s.pz, 18);
           frameGain += ev.bonusGain;
           syncHud(); // 站桩发放没有落地事件，分数必须在这里同步（否则大分数滞后到下次落地）
-          toast(`彩蛋柱 +${ev.bonusGain}`);
+          toast(`${C.bonusName[ev.kind] ?? '彩蛋格'} +${ev.bonusGain}`); // 按彩蛋格种类显示名字（音乐盒 +8 等）
           beep('square', 660, 660, 0.1, 0.1);
           beep('square', 880, 880, 0.12, 0.1, 0.07);
           beep('square', 1174, 1174, 0.16, 0.1, 0.14);
