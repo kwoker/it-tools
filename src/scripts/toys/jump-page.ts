@@ -64,6 +64,7 @@
   let fullPulsed = false; // 蓄力满格提示只发一次
   let playerYaw = Math.PI / 2; // 小人朝向平滑插值（开局 dir=(1,0) → yaw=π/2）
   let smoothScore = 0; // 地面渐变用的平滑分数（指数逼近 s.score，颜色连续无跳变）
+  let bgDrift = 0; // 背景 UV 漂移累计秒（复刻原 CSS 40s 椭圆轨道）
 
   // ---------- 音效（WebAudio 本地合成，零音频文件） ----------
   let AC: AudioContext | null = null;
@@ -146,7 +147,10 @@
   // ---------- three.js 场景 ----------
   // 移动端丝滑关键：软阴影 PCFSoft 在手机 GPU 上开销是基础 PCF 的数倍，降到 PCF +
   // 阴影贴图 1024（视觉差异手机上几乎看不出，但每帧阴影重算成本降 4 倍）
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  // alpha:false（不透明画布）：残余闪屏的结构性根治——alpha 画布每帧与 CSS 背景层做
+  // 透明混合，移动端合成器对半透明 WebGL 画布有偶发闪帧问题；背景改为在场景内绘制后
+  // 画布变成普通不透明层，彻底脱离 CSS 合成混合
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // 电影级色调映射：高光柔和、颜色过渡不生硬
@@ -192,6 +196,47 @@
   ground.position.y = -0.02;
   ground.receiveShadow = true;
   scene.add(ground);
+
+  // ---------- 背景柔渐变（原 CSS #jp-bg 三色块搬进场景） ----------
+  // 烘焙复刻原三块 radial-gradient 叠 0.72 不透明度的合成结果；平面挂在相机上，
+  // 尺寸随 resize 对齐可视区（纹理构图按视口比例画，任何窗口形状下构图一致）；
+  // 纹理 UV 极慢椭圆漂移保留原 40s 轨道动效（RepeatWrapping 边缘全是底色，平移无缝）
+  function bakeBackground(): THREE.CanvasTexture {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 512;
+    const ctx = cv.getContext('2d')!;
+    ctx.fillStyle = '#dde8f0'; // 兜底底色（原 #jp-stage 纯色）
+    ctx.fillRect(0, 0, 512, 512);
+    // 位置/半径按原 CSS vmax 构图比例换算：a 左上青蓝 / b 右下暖黄 / c 中下草绿
+    const blobs = [
+      { x: 0.22, y: 0.2, r: 0.5, color: 'hsl(200 62% 74%)' },
+      { x: 0.8, y: 0.76, r: 0.46, color: 'hsl(38 55% 76%)' },
+      { x: 0.56, y: 0.6, r: 0.36, color: 'hsl(150 45% 78%)' },
+    ];
+    ctx.globalAlpha = 0.72;
+    for (const b of blobs) {
+      const g = ctx.createRadialGradient(b.x * 512, b.y * 512, 0, b.x * 512, b.y * 512, b.r * 512);
+      g.addColorStop(0, b.color);
+      g.addColorStop(0.7, 'rgba(221, 232, 240, 0)'); // 与原 CSS「transparent 70%」一致；透明段带底色相防灰边
+      g.addColorStop(1, 'rgba(221, 232, 240, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; // UV 漂移平移用，边缘底色无缝
+    return tex;
+  }
+  const bgTexture = bakeBackground();
+  const bgPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: bgTexture, depthTest: false, depthWrite: false, toneMapped: false }),
+  );
+  bgPlane.renderOrder = -1; // 最先画，永远垫底
+  bgPlane.frustumCulled = false;
+  bgPlane.position.z = -500; // 相机本地坐标：贴着远裁剪面之前
+  camera.add(bgPlane);
+  scene.add(camera); // 相机子物体要参与渲染，相机必须挂进场景
 
   // ---------- 块网格：以 Tile 对象为键，引擎裁剪数组不影响映射 ----------
   interface BlockVis { mesh: THREE.Object3D; squash: number; vel: number; born: number; }
@@ -376,7 +421,11 @@
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    // 缓冲守卫：目标缓冲尺寸已就位就跳过（含预热 32×32 后的恢复路径）——
+    // canvas.width 赋值即使同值也会重置绘图缓冲，ResizeObserver 抖动回调会造成闪帧
+    if (canvas.width === Math.floor(w * dpr) && canvas.height === Math.floor(h * dpr)) return;
+    renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     const aspect = w / h;
     // 竖屏半宽至少 26 世界单位（装下最远两块），横屏半高至少 30（装下跳跃弧线）
@@ -387,6 +436,8 @@
     camera.top = halfH;
     camera.bottom = -halfH;
     camera.updateProjectionMatrix();
+    // 背景平面盖住可视区（留 15% 余量），纹理构图始终铺满视野
+    bgPlane.scale.set(halfH * aspect * 2 * 1.15, halfH * 2 * 1.15, 1);
   }
   new ResizeObserver(resize).observe(canvas);
 
@@ -659,6 +710,7 @@
 
     // 逻辑推进
     if (s.phase !== 'dead') {
+      let frameGain = 0; // 本帧融合加分（连击分 + 彩蛋分合成一条总分飘字）
       for (const ev of tick(s, dt)) {
         if (ev === 'jump') flightT = 0;
         if (ev === 'land' || ev.type === 'center') {
@@ -672,11 +724,14 @@
           syncHud();
           pendingLanding = ev;
         }
-        // center / bonus 事件都在主角头顶飘出加分（连击分与彩蛋分分开飘，纹理已预生成零开销）
+        // 连击分与彩蛋分融合成一条总分飘字（用户拍板：都是加分，彩蛋柱主要图好看）；
+        // 同帧 center+bonus 双事件累加，循环结束统一 spawn 一次；彩蛋彩尘照旧
         if (ev.type === 'center' || ev.type === 'bonus') {
-          const gain = ev.type === 'bonus' ? ev.bonusGain : ev.comboGain;
-          if (gain > 0) floaters.spawn(s.px, s.py, s.pz, gain);
-          if (ev.type === 'bonus') fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
+          if (ev.type === 'center') frameGain += ev.comboGain;
+          else {
+            fx.burstDust(s.px, s.py, s.pz, 18); // 彩蛋再撒一把彩尘
+            frameGain += ev.bonusGain;
+          }
         }
         if (ev === 'fall') {
           charging = false;
@@ -693,13 +748,14 @@
           setTimeout(showOver, 1000);
         }
       }
+      if (frameGain > 0) floaters.spawn(s.px, s.py, s.pz, frameGain);
     }
 
     // 蓄力反馈：下压「收集能量」——块与角色一起被压缩、能量光点从四周螺旋吸入身体，
     // 满格后角色轻微脉冲抖动（憋不住的感觉）；蓄力条与音高同步
     chargeP = s.phase === 'charging' ? chargePower(s.chargeTime) : 0;
     elPower.classList.toggle('on', s.phase === 'charging');
-    elPowerI.style.width = `${chargeP * 100}%`;
+    if (s.phase === 'charging') elPowerI.style.width = `${chargeP * 100}%`; // 非蓄力期不写样式（条已隐藏，免无效样式写入）
     if (chargeOsc) chargeOsc.frequency.value = 180 + chargeP * 400;
     if (s.phase === 'charging') {
       // 能量光点从当前柱子四周升起、螺旋飞向身体；能量越满，光点越大越炽热
@@ -794,8 +850,11 @@
     // 头顶飘分推进（center/bonus 加分升起淡出）
     floaters.update(dt);
 
-    // 背景柔渐变漂移已交给纯 CSS @keyframes（合成器驱动）：blur 色块不再被 JS 每帧改
-    // transform——那是手机闪屏卡顿的根因（每帧重光栅化巨大模糊层）。
+    // 背景柔渐变在场景内绘制（不透明画布脱离 CSS 合成混合，闪屏结构性根治）：
+    // 纹理 UV 极慢椭圆漂移（40s 一圈，复刻原 CSS 轨道）——只改 offset，GPU 重采样零开销
+    bgDrift += dt;
+    const bgA = (bgDrift / 40) * Math.PI * 2;
+    bgTexture.offset.set(Math.sin(bgA) * 0.08, Math.cos(bgA) * 0.05);
     // 地面色随分数渐变（用户定义的「背景渐变」= 地面颜色随跳的远近慢慢变）：每 30 分一档循环插值
     // smoothScore 指数逼近真实分，颜色连续变化无跳变；同明度微色相偏移，不抢柱子对比度
     {

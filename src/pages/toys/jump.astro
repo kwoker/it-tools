@@ -7,10 +7,8 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
 ---
 
 <Base title={title} description={description} nav="toys">
-  <!-- 全屏舞台：盖住整站，ESC 收工（老板屏开着时 ESC 先归老板屏） -->
+  <!-- 全屏舞台：盖住整站，ESC 收工（老板屏开着时 ESC 先归老板屏）。柔渐变背景在 WebGL 场景内绘制 -->
   <div id="jp-stage">
-    <!-- 淡淡的柔渐变背景：两个柔色块大模糊，JS 驱动色相极慢旋转，过渡柔和（WebGL 透明底透出来） -->
-    <div id="jp-bg" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i></div>
     <header class="jp-hud">
       <div class="jp-hud-l">
         <h1>🦘 跳格子</h1>
@@ -83,60 +81,6 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
     overflow: hidden;
   }
   #jp-stage.hidden { display: none; }
-
-  /* 淡淡的柔渐变背景：三个大色块错开铺开，纯 CSS 动画沿椭圆轨道极慢漂移（约 40s 一圈）。
-     关键性能点 1：transform 必须走合成器动画（@keyframes），JS 每帧改 style.transform 会强制
-     重光栅化 → 手机持续闪屏卡顿（用户实测根因）。
-     关键性能点 2：不得叠加 filter:blur——radial-gradient 到 transparent 的羽化本身已是柔渐变，
-     而超过视口的 blur 大层会被合成器切瓦片、平移时按需重光栅化，内存压力下还会整层逐出重建，
-     正是「偶尔闪一下 + 卡一下」同时出现的元凶（十轮已修 JS transform，十二轮补修 blur 本体） */
-  #jp-bg {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    pointer-events: none;
-  }
-  #jp-bg i {
-    position: absolute;
-    border-radius: 50%;
-    opacity: 0.72;
-    will-change: transform;
-  }
-  #jp-bg i.a {
-    width: 72vmax;
-    height: 72vmax;
-    left: -16vmax;
-    top: -12vmax;
-    background: radial-gradient(circle, hsl(200 62% 74%) 0%, transparent 70%);
-    animation: jp-drift 40s linear infinite;
-  }
-  #jp-bg i.b {
-    width: 66vmax;
-    height: 66vmax;
-    right: -12vmax;
-    bottom: -16vmax;
-    background: radial-gradient(circle, hsl(38 55% 76%) 0%, transparent 70%);
-    animation: jp-drift 40s linear infinite;
-    animation-delay: -13s; /* 三块相位错开，层次不齐飞 */
-  }
-  #jp-bg i.c {
-    width: 52vmax;
-    height: 52vmax;
-    left: 30vmax;
-    top: 30vmax;
-    background: radial-gradient(circle, hsl(150 45% 78%) 0%, transparent 70%);
-    animation: jp-drift 40s linear infinite;
-    animation-delay: -26s; /* 走正交轨道，层次错开 */
-  }
-  /* 椭圆轨道漂移：合成器只做 transform 平移（blur 层光栅化一次后仅搬纹理，零重算） */
-  @keyframes jp-drift {
-    0% { transform: translate(0, 0); }
-    25% { transform: translate(10vmax, 7vmax); }
-    50% { transform: translate(0, 14vmax); }
-    75% { transform: translate(-10vmax, 7vmax); }
-    100% { transform: translate(0, 0); }
-  }
 
   .jp-hud {
     position: relative;
@@ -236,13 +180,15 @@ const description = '等轴测 3D 蓄力跳：按住蓄力、松手起跳，落�
   }
   .jp-skin-card i { font-style: normal; font-size: 22px; }
   .jp-skin-card span { font-size: 11px; color: #334155; white-space: nowrap; }
-  /* 选中态只用名字变色表达（状态文字已删），锁定卡整体压暗 */
+  /* 选中态 = 卡片背景变色 + 名字同步变色（纯名字变色不够明显，用户实测）；锁定卡整体压暗 */
+  .jp-skin-card.sel { border-color: #0369a1; background: rgba(3, 105, 161, 0.16); }
   .jp-skin-card.sel span { color: #0369a1; font-weight: 700; }
   .jp-skin-card.lock { opacity: 0.55; }
   .jp-skin-card:hover { filter: brightness(1.05); }
 
   .jp-view { position: relative; flex: 1; min-height: 0; z-index: 1; }
-  #jp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+  /* 画布 alpha:false 不透明：底色兜住首帧渲染前的瞬间（WebGL 内容会完全盖住它） */
+  #jp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; background: #dde8f0; }
 
   /* 左上角大分数：果冻质感清新粉渐变圆形——半透粉底 + 内高光 + 软阴影，bump 动画在加分瞬间 Q 弹一下 */
   #jp-big-score {

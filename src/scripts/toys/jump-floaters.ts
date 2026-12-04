@@ -1,19 +1,33 @@
-// 跳格子 · 主角头顶飘分模块：中心落地 / 彩蛋柱加分在人物头顶升起淡出
+// 跳格子 · 主角头顶飘分模块：落地加分在人物头顶升起淡出
 // 用 Canvas 画文字 → Sprite（始终面向相机）；对象池复用
 // 性能约定（跳中中心卡屏的教训）：**全部纹理在初始化时预生成**——
-// 飘分文本集合有限（连击 +1/+2/+4/+8/+16/+32 与彩蛋固定分），运行时零画布操作零纹理上传，
+// 飘分文本集合有限，运行时零画布操作零纹理上传，
 // spawn 只做「换指针 + 设位置」，落地帧绝不碰 Canvas / texImage2D / 强制 reflow
 // 颜色约定：白字 + 深蓝描边 + 微投影，任何柱色与背景下都清晰（不跟柱子/皮肤走）
 
 import * as THREE from 'three';
+import { CONFIG as C } from '../../games/jump/config';
 
 const POOL = 12;
 const DURATION = 1.1; // 单个飘字从升起到消失的秒数
 const RISE = 3.2; // 总上升高度（世界单位）
 /** 出生高度（柱顶上方）：小人世界身高最高约 3.6（建模 2.4×缩放 1.5），加 sprite 半高 0.8 取 4.4 才不擦头 */
 const SPAWN_UP = 4.4;
-/** 预生成纹理覆盖的全部分值：连击封顶 2^5 与彩蛋柱固定加分（config.bonusScore 逐项核对） */
-const GAINS = [1, 2, 4, 5, 6, 7, 8, 9, 16, 32];
+
+/** 预生成纹理覆盖的全部分值：连击分（2^0..2^centerCap）与彩蛋固定分**之和**的全枚举——
+ *  渲染层把连击分与彩蛋分融合成一条总分飘字（用户拍板：都是加分，彩蛋柱主要图好看），
+ *  表从 config 程序化生成，改分值配置不会漂移 */
+function gainTable(): number[] {
+  const comboGains = Array.from({ length: C.centerCap + 1 }, (_, i) => 2 ** i);
+  const bonusGains = Object.values(C.bonusScore).filter((v) => v > 0);
+  const set = new Set<number>();
+  for (const cg of comboGains) {
+    set.add(cg);
+    for (const bg of bonusGains) set.add(cg + bg);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+const GAINS = gainTable();
 
 interface Floater {
   sprite: THREE.Sprite;
@@ -84,7 +98,11 @@ export function createFloaters(scene: THREE.Scene): Floaters {
     const f = floaters[idx++ % floaters.length]!;
     f.mat.map = tex;
     f.mat.opacity = 1;
-    f.sprite.position.set(x, y + SPAWN_UP, z);
+    // 旧字还没升完时新字出生向上错层——快速连跳时避免新字盖住旧字
+    let active = 0;
+    for (const o of floaters) if (o.life < 1) active++;
+    const lift = Math.min(active, 3) * 1.1;
+    f.sprite.position.set(x, y + SPAWN_UP + lift, z);
     f.sprite.scale.set(3.2, 1.6, 1);
     f.life = 0;
     f.rise = RISE;

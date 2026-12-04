@@ -212,6 +212,37 @@
 4. **装饰穿模格子（八轮修后仍偶发）** → 真根因：decorHitsAnyTile 只在**装饰创建时**检查当时在场块，但转向后新方向的块是「后来者」——旧装饰创建时它还没生成，之后才生成出来撞上装饰。修法：syncBlocks 建新块后**反向检查**已有装饰，新块撞上旧装饰（距离 < 新块 r+1.8）直接摘掉旧装饰（新块在视野前方弹出的瞬间摘旁侧装饰无感知）
 5. **整体排查** → 顺带删掉 config.keepTiles（无引用死配置，实际裁剪策略是 pruneBehind 的 idx-1）；边界核对过：死亡 1s 内 ESC 收工结算层仍会补弹（回来点再来一局合理）、切后台强制松手、多指 second pointerdown 被忽略、蓄力/飞行中禁开面板、飘分值表覆盖全部分值、restart 复位项齐全
 
+### 十五轮（261204）：飘分盖字错层 + 皮肤选中背景 + 闪屏结构性根治（不透明画布）
+
+用户 3 条实测反馈与落实：
+
+1. **头顶飘分盖分** → 真根因：彩蛋柱中心落地引擎发 center（连击分）+ bonus（彩蛋分）双事件，渲染层同帧同位置各飘一条完全重叠。修法两层：bonus 飘字延迟 0.14s 出生（错开时间轴，延迟帧是普通帧零上传）+ floaters.spawn 按「活跃飘字数」向上错层（最多 3 层 × 1.1），快速连跳的叠字也错开。restart 清 pendingBonus
+2. **皮肤卡选中不明显** → 十四轮删重了：恢复 `.sel` 卡片背景色 + 边框（名字变色保留）
+3. **残余瞬间闪屏** → blur 已删、动画已合成器化之后，最大嫌疑是 **WebGL 画布 alpha:true 半透明层每帧与 CSS 背景透明混合，移动端合成器对半透明画布偶发闪帧**。结构性根治：**背景柔渐变烘焙成 CanvasTexture 搬进 WebGL 场景**（bakeBackground 离屏 canvas 复刻三块 radial-gradient 叠 0.72 的合成结果）+ 平面挂相机下（renderOrder -1 / depthTest+Write false / scale 随 resize 对齐可视区 ×1.15）+ `alpha:false` 不透明画布——彻底脱离 CSS 合成混合；UV 极慢椭圆漂移保留原 40s 轨道（RepeatWrapping 边缘全底色，offset 平移无缝）。**预热的 resources 断言（compileShader/bufferData/texStorage2D 全零）确认背景纹理上传发生在预热期**。附带：resize 加缓冲守卫（canvas.width 同值赋值也会重置缓冲，ResizeObserver 抖动回调会闪帧；守卫比较目标缓冲尺寸，含预热 32×32 恢复路径）；蓄力条 width 只在蓄力期写（非蓄力期条已隐藏免无效样式写）；canvas CSS 底色 #dde8f0 兜首帧
+
+### 十六轮（261204）：连击分与彩蛋分融合成一条总分飘字
+
+用户拍板：无论连击还是彩蛋都是加分，本质上一样，彩蛋格子主要图好看——头顶只飘一条「+总分」。
+
+- **融合**：渲染层事件循环收集本帧 frameGain（center.comboGain + bonus.bonusGain），循环结束统一 spawn 一次；彩蛋彩尘照旧。十五轮的「bonus 延迟 0.14s 错层」机制删除（pendingBonus/pendingBonusT）
+- **预生成表程序化**：GAINS 改为 `gainTable()` 从 config 生成——连击分（2^0..2^centerCap）与彩蛋固定分（bonusScore>0）**之和**的全枚举去重（当前 26 个值：1~17、21~25、32、37~41），改分值配置不会漂移；纹理在预热期全部 initTexture 上传（渲染回归 resources 全零断言验证）
+- floaters 的「活跃飘字向上错层」保留（防快速连跳叠字）
+- 彩蛋柱 toast「彩蛋柱 +N」保留（标识彩蛋事件，与总分飘字并存不冲突）
+
+### TODO（十六轮）
+
+- [x] frameGain 融合单条总分飘字，删延迟机制
+- [x] GAINS 程序化生成（连击 × 彩蛋之和全枚举）
+- [x] 逻辑自测 + 渲染回归 + 构建全过
+
+### TODO（十五轮）
+
+- [x] bonus 飘字延迟错层 + floaters 活跃错层（盖字修复）
+- [x] 皮肤卡选中背景恢复
+- [x] 背景烘焙进 WebGL + alpha:false 不透明画布（闪屏结构性根治）
+- [x] resize 缓冲守卫 + 蓄力条样式写收窄
+- [x] 逻辑自测 + 渲染回归 + 构建全过
+
 ### TODO（十四轮）
 
 - [x] 皮肤预览 aspect 修复（syncPreviewSize）
