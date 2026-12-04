@@ -170,6 +170,28 @@
 
 **教训**：移动端丝滑不能靠桌面帧率推断——桌面零尖峰不代表手机不卡。**带 filter（blur/backdrop-filter）的元素绝不能用 JS 每帧改 transform**，必须走 CSS 合成器动画。发版时 survivor 有并行 WIP，用干净 worktree（HEAD + 仅 jump 改动）构建部署，未卷入他人半成品。
 
+### 十一轮（261204）：落地瞬间卡屏终修——着色器惰性编译
+
+用户实测：落地格子上的一瞬间仍卡屏。排查发现 fx/floaters 早已全对象池、WAAPI/vibrate 单震/纹理预上传都在位，桌面帧率依旧零尖峰——落地帧剩余的特有开销只剩一类：**材质首次渲染的惰性着色器编译**。three.js 只在材质真正被渲染时才编译 GL 程序，`visible=false` 的池对象不豁免也不提前：
+
+- 尘土（Lambert 透明）→ **第一次落地**才编译
+- 光环（Basic 透明）+ 飘字（Sprite）→ **第一次 PERFECT** 才编译
+- 装饰树干/地斑（Lambert）与彩蛋柱材质 → **第一块带装饰/彩蛋的柱子落地**才编译
+
+桌面编译这些着色器 ~1ms，十轮的帧时间监测完全测不出；手机单次 20~100ms = 落地瞬间卡屏。叠加放大因素：每块柱子现场 `new` 2~10 个材质、拆块时 `dispose()`——dispose 会递减 GL 程序的引用计数，归零即把编译好的程序逐出缓存，下块柱子重新编译。
+
+修法（dda6138）：
+1. **材质全模块单例**：jump-visuals 普通柱（12 色相 × 圆/方侧/底三件套）、彩蛋柱、路旁装饰的材质全部模块级共享，运行时零新建材质；拆块与 restart 只摘不 dispose。咖啡把手 TorusGeometry 也共享，顺手修掉逐柱新建的 GPU 缓冲泄漏
+2. **初始化全量预编译**：`createPrewarmGroup()` 材质注册表给每份材质挂**接影/不接影两个隐形网格**（`receiveShadow` 参与 GL 程序 key，块体接影、树干不接影），页面初始化 `scene.add` 后 `renderer.compile(scene, camera)` 一次性编完（r187 的 compile 用 traverse，不看 visible）；特效池/地面/皮肤随场景一并覆盖。载体组常驻场景 visible=false 零渲染开销
+3. `disposeMesh` 只剩皮肤/预览（换皮新建材质）使用
+
+### TODO（十一轮）
+
+- [x] 着色器全量预编译（renderer.compile + 材质注册载体组，接影双网格覆盖程序 key）
+- [x] 块体/彩蛋/装饰材质全模块单例，拆块/restart 只摘不 dispose
+- [x] 咖啡把手 TorusGeometry 共享（修逐柱 GPU 缓冲泄漏）
+- [x] 自测与构建全过，已发版（dda6138）
+
 ### TODO（九轮）
 
 - [x] 朝向改读目标方向（提前转身根因修复）
