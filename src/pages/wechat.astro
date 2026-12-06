@@ -1,0 +1,163 @@
+---
+// 公众号落地页：菜单/自动回复跳转用，主打「万域矩阵」入口
+// 设计原则：手机端优先（公众号内是移动浏览器），纯静态零依赖，不引桌面 Header/Footer
+import { SITE } from '../data/site';
+
+const title = '万域矩阵 · 工具一站通 | 万域笔记';
+const description = '万域矩阵：一个入口打通笔记、算钱、法律、AI 工具四站。选工具、算大账、理权益、开周记账，清清楚楚。';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex, nofollow" /><!-- 落地页不参与搜索收录 -->
+    <link rel="icon" href="/favicon.jpg" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL('/og-image.png', Astro.site)} />
+    <meta property="og:url" content={new URL('/wechat/', Astro.site)} />
+    <meta name="theme-color" content="#1f6f54" />
+  </head>
+  <body>
+    <main class="wx-wrap">
+      <!-- Hero：品牌 + 一句话价值主张 -->
+      <header class="wx-hero">
+        <img class="wx-logo" src="/kwoker-badge.png" alt="万域矩阵徽章" />
+        <h1>万域<em>矩阵</em></h1>
+        <p class="wx-slogan">一个入口，打通四个站。<br />选工具、算大账、理权益、开周记账，<strong>清清楚楚</strong>。</p>
+      </header>
+
+      <!-- 矩阵卡片：四个站入口 -->
+      <section class="wx-matrix" aria-label="万域矩阵站点入口">
+        <h2 class="wx-section-title">🌐 工具矩阵</h2>
+        <ul class="wx-cards">
+          {SITE.matrix.map((m) => (
+            <li>
+              <a class="wx-card" href={m.url} target="_blank" rel="noopener">
+                <span class="wx-card-name">{m.name}</span>
+                <span class="wx-card-desc">{m.desc}</span>
+                <span class="wx-card-go">前往 →</span>
+              </a>
+            </li>
+          ))}
+          <li>
+            <a class="wx-card wx-card--brand" href="https://it.kwoker.com/" target="_blank" rel="noopener">
+              <span class="wx-card-name">码得清</span>
+              <span class="wx-card-desc">AI / 开发 / 在线工具导航与实测</span>
+              <span class="wx-card-go">前往 →</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 分隔 -->
+      <div class="wx-divider" aria-hidden="true"></div>
+
+      <!-- 关注引导 -->
+      <section class="wx-follow" aria-label="关注公众号">
+        <h2 class="wx-section-title">📮 关注万域笔记</h2>
+        <p>扫码或长按识别二维码，每周一篇工具选型长文，帮你选对不踩坑。</p>
+        <img class="wx-qr" src="/wechat-qrcode.png" alt="万域笔记公众号二维码" loading="lazy" />
+        <p class="wx-tip">长按上方二维码 → 识别二维码</p>
+      </section>
+
+      <!-- 页脚 -->
+      <footer class="wx-foot">
+        <p>© {new Date().getFullYear()} 万域矩阵 · kwoker</p>
+        <nav>
+          <a href="https://it.kwoker.com/" target="_blank" rel="noopener">码得清</a>
+          <span>·</span>
+          <a href="https://kwoker.com/" target="_blank" rel="noopener">万域笔记</a>
+          <span>·</span>
+          <a href="https://github.com/kwoker" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+      </footer>
+    </main>
+
+    <style>
+      /* 移动端优先的落地页样式，品牌色沿用全站 token */
+      :root {
+        --wx-bg: #f7f8fa;
+        --wx-ink: #1a1d21;
+        --wx-ink-2: #4a4f57;
+        --wx-ink-3: #8a9099;
+        --wx-line: #e8eaed;
+        --wx-brand: #1f6f54;
+        --wx-brand-deep: #175742;
+        --wx-brand-soft: #eaf4ef;
+        --wx-accent: #f5a623;
+        --wx-card-bg: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --wx-bg: #0f1318;
+          --wx-ink: #e8eaed;
+          --wx-ink-2: #b4b9c0;
+          --wx-ink-3: #7a8188;
+          --wx-line: #242a30;
+          --wx-brand: #4cc08d;
+          --wx-brand-deep: #3aa87f;
+          --wx-brand-soft: #1c2f28;
+          --wx-card-bg: #161b21;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: var(--wx-bg); color: var(--wx-ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; line-height: 1.6; }
+      body { padding: 24px 16px 40px; max-width: 480px; margin: 0 auto; }
+
+      /* Hero */
+      .wx-hero { text-align: center; padding: 20px 0 28px; }
+      .wx-logo { width: 88px; height: 88px; border-radius: 18px; box-shadow: 0 4px 20px rgba(31, 111, 84, 0.2); }
+      .wx-hero h1 { font-size: 32px; margin: 16px 0 8px; letter-spacing: -0.5px; }
+      .wx-hero h1 em { font-style: normal; color: var(--wx-brand); }
+      .wx-slogan { font-size: 15px; color: var(--wx-ink-2); margin: 0; }
+      .wx-slogan strong { color: var(--wx-brand); font-weight: 600; }
+
+      /* 矩阵卡片 */
+      .wx-matrix { margin-top: 8px; }
+      .wx-section-title { font-size: 16px; color: var(--wx-ink-3); font-weight: 600; letter-spacing: 0.5px; margin: 0 0 12px; padding-left: 4px; }
+      .wx-cards { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+      .wx-card {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        column-gap: 12px;
+        align-items: center;
+        padding: 16px 18px;
+        background: var(--wx-card-bg);
+        border: 1px solid var(--wx-line);
+        border-radius: 14px;
+        text-decoration: none;
+        color: var(--wx-ink);
+        transition: transform 0.2s ease, border-color 0.2s ease;
+      }
+      .wx-card:active { transform: scale(0.98); }
+      .wx-card-name { grid-column: 1; font-size: 17px; font-weight: 600; color: var(--wx-brand); }
+      .wx-card-desc { grid-column: 1; grid-row: 2; font-size: 13px; color: var(--wx-ink-2); margin-top: 4px; }
+      .wx-card-go { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; color: var(--wx-ink-3); }
+      .wx-card--brand { background: var(--wx-brand-soft); border-color: var(--wx-brand); }
+      .wx-card--brand .wx-card-name { color: var(--wx-brand-deep); }
+
+      /* 分隔 */
+      .wx-divider { height: 1px; background: var(--wx-line); margin: 28px 0; }
+
+      /* 关注引导 */
+      .wx-follow { text-align: center; }
+      .wx-follow p { font-size: 14px; color: var(--wx-ink-2); margin: 0 0 16px; }
+      .wx-qr { width: 180px; height: 180px; border-radius: 12px; border: 1px solid var(--wx-line); background: #fff; }
+      .wx-tip { font-size: 12px !important; color: var(--wx-ink-3) !important; margin-top: 12px !important; }
+
+      /* 页脚 */
+      .wx-foot { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--wx-line); text-align: center; font-size: 12px; color: var(--wx-ink-3); }
+      .wx-foot p { margin: 0 0 8px; }
+      .wx-foot nav { display: flex; gap: 8px; justify-content: center; }
+      .wx-foot a { color: var(--wx-ink-2); text-decoration: none; }
+      .wx-foot a:hover { color: var(--wx-brand); }
+      .wx-foot span { color: var(--wx-ink-3); }
+    </style>
+  </body>
+</html>
