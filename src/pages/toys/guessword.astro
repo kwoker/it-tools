@@ -1,0 +1,163 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../data/site';
+
+const title = `我要做高手 · 语义猜词 | ${SITE.name}玩具箱`;
+const description = '输入任意中文词，看它和隐藏目标词的关联度百分比。越猜越近，30 步内猜中。每日一词全站同题，还有成语挑战。纯浏览器本地运行。';
+---
+
+<Base title={title} description={description} nav="toys">
+  <div id="gw-stage">
+    <header class="gw-hud">
+      <div class="gw-hud-l">
+        <h1>我要做高手</h1>
+        <p id="gw-mode-label">普通模式</p>
+      </div>
+      <div class="gw-hud-r">
+        <span class="gw-stat">步数 <b id="gw-steps">30</b></span>
+        <span class="gw-stat">提示 <b id="gw-hints">3</b></span>
+        <span class="gw-stat gw-streak" id="gw-streak-wrap">连胜 <b id="gw-streak">0</b></span>
+      </div>
+    </header>
+
+    <main class="gw-main">
+      <div class="gw-side">
+        <div class="gw-card">
+          <h2>模式</h2>
+          <div class="gw-modes">
+            <button class="gw-mode active" id="gw-mode-normal" type="button">普通</button>
+            <button class="gw-mode" id="gw-mode-idiom" type="button">成语</button>
+            <button class="gw-mode" id="gw-mode-daily" type="button">每日一词</button>
+          </div>
+          <p class="gw-tip" id="gw-tip">输入一个中文词，看它和隐藏目标词有多相关。数值越大越接近。</p>
+        </div>
+
+        <div class="gw-card">
+          <h2>功能</h2>
+          <button class="gw-btn" id="gw-hint" type="button">看提示 <span id="gw-hint-left">3</span></button>
+          <button class="gw-btn" id="gw-add" type="button">加步数 +10</button>
+          <button class="gw-btn" id="gw-new" type="button">换新词</button>
+          <button class="gw-btn danger" id="gw-reveal" type="button">看答案</button>
+        </div>
+
+        <div class="gw-card" id="gw-progress-card">
+          <h2>战绩</h2>
+          <p class="gw-tip">累计猜中 <b id="gw-total-wins">0</b> / <b id="gw-total-games">0</b></p>
+          <p class="gw-tip">今日每日词：<b id="gw-daily-status">未猜</b></p>
+        </div>
+      </div>
+
+      <div class="gw-board-wrap">
+        <form class="gw-input-row" id="gw-form" autocomplete="off">
+          <input id="gw-input" class="gw-input" type="text" placeholder="输入一个中文词" maxlength="20" />
+          <button class="gw-btn primary" id="gw-guess" type="submit">猜测</button>
+        </form>
+        <div id="gw-result" class="gw-result" aria-live="polite"></div>
+        <div id="gw-list" class="gw-list" aria-label="猜测记录"></div>
+      </div>
+    </main>
+
+    <footer class="gw-foot">
+      <span>关联度由离线词向量本地计算 · 30 步内猜中目标词</span>
+      <span>数据本地保存，不上传</span>
+    </footer>
+  </div>
+
+  <!-- 弹层：提示 / 复盘 / 结算 / 战绩图 -->
+  <div id="gw-modal" class="gw-modal" hidden>
+    <div class="gw-modal-box">
+      <h2 id="gw-modal-title">提示</h2>
+      <div id="gw-modal-body" class="gw-modal-body"></div>
+      <button class="gw-btn" id="gw-modal-close" type="button">关闭</button>
+    </div>
+  </div>
+
+  <!-- 收工后露出的说明页 -->
+  <section class="detail-hero">
+    <nav class="crumb"><a href="/">首页</a> / <a href="/toys/">玩具箱</a> / 我要做高手</nav>
+    <h1>我要做高手</h1>
+    <p class="sub">输入任意中文词，看它和隐藏目标词的关联度百分比。越猜越近，30 步内猜中，每天还有全站同题的每日一词。</p>
+  </section>
+  <section class="prose">
+    <h2>玩法</h2>
+    <ul>
+      <li><b>猜词</b>：输入任意中文词，得到一个关联度百分比（0~100%）。目标词自身 100%，越接近越高。</li>
+      <li><b>30 步</b>：每猜一次消耗 1 步，步数不够可点「加步数」（本期直接加，未来接看广告）。</li>
+      <li><b>看提示</b>：每局限 3 次，给你一个接近目标的方向。</li>
+      <li><b>看答案</b>：直接揭晓目标词，结束本局。</li>
+      <li><b>换新词</b>：随机换一个目标词重新开始。</li>
+      <li><b>每日一词</b>：按日期固定目标词，全站同一天同词，猜中后可复制战绩图分享。</li>
+      <li><b>成语模式</b>：目标词限定为成语，难度更高。</li>
+      <li><b>赛后复盘</b>：猜中或看答案后，展示距离目标最近的 10 个词。</li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  /* 猜词游戏样式：变量取项目设计系统（global.css）；动态插入的 DOM 走 :global() */
+  #gw-stage { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+  .gw-hud { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; flex-wrap: wrap; gap: 8px; }
+  .gw-hud h1 { font-size: 1.6rem; margin: 0; }
+  .gw-hud p { margin: 4px 0 0; color: var(--ink-3); font-size: 0.9rem; }
+  .gw-hud-r { display: flex; gap: 16px; flex-wrap: wrap; }
+  .gw-stat { font-size: 0.9rem; color: var(--ink-2); }
+  .gw-stat b { font-size: 1.1rem; color: var(--ink); display: inline-block; min-width: 2ch; }
+
+  .gw-main { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 760px) { .gw-main { grid-template-columns: 1fr; } }
+
+  .gw-side { display: flex; flex-direction: column; gap: 12px; }
+  .gw-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: var(--surface); box-shadow: var(--shadow); }
+  .gw-card h2 { margin: 0 0 10px; font-size: 1rem; }
+  .gw-tip { font-size: 0.85rem; color: var(--ink-3); margin: 6px 0; line-height: 1.5; }
+  .gw-tip b { color: var(--ink); }
+
+  .gw-modes { display: flex; gap: 6px; flex-wrap: wrap; }
+  .gw-mode { flex: 1; padding: 8px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; color: var(--ink-2); cursor: pointer; font-size: 0.85rem; }
+  .gw-mode.active { background: var(--brand); color: #fff; border-color: transparent; }
+
+  .gw-btn { display: block; width: 100%; margin: 6px 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; color: var(--ink); cursor: pointer; font-size: 0.9rem; text-align: center; }
+  .gw-btn:hover { background: var(--brand-soft); border-color: var(--line-hover); }
+  .gw-btn.primary { background: var(--brand); color: #fff; border-color: transparent; }
+  .gw-btn.primary:hover { background: var(--brand-deep); }
+  .gw-btn.danger { color: #c0392b; border-color: #c0392b; }
+  .gw-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .gw-board-wrap { display: flex; flex-direction: column; gap: 12px; }
+  .gw-input-row { display: flex; gap: 8px; }
+  .gw-input { flex: 1; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 1rem; background: var(--surface); color: var(--ink); }
+  .gw-input:focus { outline: 2px solid var(--brand); outline-offset: -1px; }
+
+  .gw-result { min-height: 1.5rem; font-size: 0.95rem; color: var(--ink-2); }
+  .gw-result .good { color: var(--brand); }
+  .gw-result .warn { color: var(--accent-ink); }
+
+  .gw-list { display: flex; flex-direction: column; gap: 6px; }
+  .gw-foot { padding: 20px 0; color: var(--ink-3); font-size: 0.8rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+  /* 弹层 */
+  .gw-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .gw-modal[hidden] { display: none; }
+  .gw-modal-box { background: var(--surface); color: var(--ink); border-radius: var(--radius); padding: 24px; max-width: 420px; width: 100%; max-height: 80vh; overflow-y: auto; }
+  .gw-modal-box h2 { margin: 0 0 12px; }
+  .gw-modal-body { margin-bottom: 16px; line-height: 1.6; font-size: 0.95rem; color: var(--ink-2); }
+</style>
+
+<style>
+  /* 动态 DOM 样式必须 :global()（JS innerHTML 插入的元素没有 data-astro-cid-*） */
+  :global(.gw-row) { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+  :global(.gw-row .gw-word) { flex: 1; font-size: 1rem; font-weight: 500; color: var(--ink); }
+  :global(.gw-row .gw-pct) { font-variant-numeric: tabular-nums; font-size: 0.95rem; color: var(--ink-2); min-width: 7ch; text-align: right; }
+  :global(.gw-row .gw-bar) { position: relative; flex: 0 0 80px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  :global(.gw-row .gw-bar-fill) { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; will-change: width; }
+  :global(.gw-row.hit) { border-color: var(--brand); background: var(--brand-soft); }
+  :global(.gw-row.hit .gw-word)::after { content: ' · 目标词'; font-size: 0.8rem; color: var(--ink-3); }
+
+  :global(.gw-review-list) { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+  :global(.gw-review-item) { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 6px; background: var(--code-bg); font-size: 0.9rem; }
+  :global(.gw-hint-text) { padding: 12px; border-radius: var(--radius-sm); background: var(--brand-soft); border-left: 3px solid var(--brand); color: var(--ink); }
+  :global(.gw-share-pre) { user-select: all; white-space: pre-wrap; font-family: inherit; background: var(--code-bg); padding: 12px; border-radius: var(--radius-sm); margin: 8px 0; }
+  :global(.gw-copy-btn) { margin-top: 8px; }
+</style>
+
+<script src="../../scripts/toys/guessword-page.ts"></script>
