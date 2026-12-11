@@ -738,7 +738,11 @@
   }
 
   function loop(now: number) {
-    const dt = Math.min((now - last) / 1000, 0.05); // 帧间隔钳制，防切后台回来瞬移
+    // 帧间隔钳制 [0, 0.05]：上限防切后台回来瞬移；下限防「首帧 rAF 时间戳早于脚本执行」——
+    // rAF 时间戳是当前渲染帧的开始时刻，大 bundle 慢加载时脚本在同一帧中途才跑完，
+    // 回调时间戳会早于初始化时的 performance.now()，dt 为负 → bgDrift 变负 →
+    // 地面渐变取色索引 floor 出 -1 → GROUND_STOPS[-1] undefined 崩帧（真机实证，慢网络必现）
+    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05);
     last = now;
     if (profiling) profMark = performance.now();
 
