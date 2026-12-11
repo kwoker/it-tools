@@ -51,22 +51,28 @@ let aimY: number | null = null;
 let launchPending = false;
 const keys = new Set<string>();
 
+let dragging = false; // 是否按住拖拽中（栏杆只在拖拽滑动时移动，点一下不瞬移）
 canvas.addEventListener('pointermove', (e) => {
   const w = toWorld(e.clientX, e.clientY);
-  paddleTarget = w.x;
+  // 只有按住拖拽滑动才移动栏杆——单指点一下不瞬移（避免手指按下即把栏杆拽过去）
+  if (dragging) paddleTarget = w.x;
   aimX = w.x; aimY = w.y;
 });
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   const w = toWorld(e.clientX, e.clientY);
-  paddleTarget = w.x;
+  // 按下只记瞄准坐标 + 开始拖拽，不动栏杆（栏杆只能靠滑动移动）
   aimX = w.x; aimY = w.y;
+  dragging = true;
   canvas.setPointerCapture(e.pointerId);
 });
-canvas.addEventListener('pointerup', () => {
+function endDrag(): void {
+  dragging = false;
   // 松手 = 按当前瞄准角度发射（aim 阶段）；play 阶段松手无操作
   if (game.phase === 'aim') launchPending = true;
-});
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', () => { dragging = false; });
 
 addEventListener('keydown', (e) => {
   if (document.documentElement.dataset.boss) return;
