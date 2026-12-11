@@ -301,12 +301,12 @@ console.log('▶ 裂变翻倍');
   for (const b of g.balls) assert(b.vy < 0, '裂变/分散出的球都应有向上分量');
 }
 
-// ── 掉率口径：目标"普通玩家平均每关 2~3 次裂变"结果指标 ──
-console.log('▶ 掉率配置（每关裂变次数结果指标）');
+// ── 掉率口径：满屏小球（用户拍板）——高掉率让道具不断、球数滚雪球，只设下限不设上限 ──
+console.log('▶ 掉率配置（满屏小球：裂变足量）');
 assert(C.POWERUP.dropRate > 0 && C.POWERUP.dropRate < 1, '总掉率应在 (0,1)');
 assert(C.POWERUP.fissionShare > 0 && C.POWERUP.fissionShare < 1, '裂变占比应在 (0,1)');
 {
-  // 结果指标：bot 打满若干关，平均每关裂变次数应落在 2~3 次目标区间
+  // 结果指标：bot 打满若干关，平均每关裂变次数应有足够下限（体现高掉率、不稀）
   let fi = 0, catches = 0, lvReached = 0;
   for (const seed of [20261211, 909, 424242, 31337]) {
     const { g, stats } = botRun(1, 60 * 300, seed);
@@ -315,9 +315,9 @@ assert(C.POWERUP.fissionShare > 0 && C.POWERUP.fissionShare < 1, '裂变占比�
     lvReached += g.levelId - 1; // 已通关的关数
   }
   const fissionsPerLevel = fi / lvReached;
-  console.log(`  ${lvReached} 关平均裂变 ${fissionsPerLevel.toFixed(2)} 次/关（目标 2~3）`);
+  console.log(`  ${lvReached} 关平均裂变 ${fissionsPerLevel.toFixed(2)} 次/关（满屏小球口径：≥3 即可，不设上限）`);
   assert(catches > 10, `bot 应接到足量道具（实际 ${catches}，裂变 ${fi}）`);
-  assert(fissionsPerLevel >= 2 && fissionsPerLevel <= 3.5, `每关裂变次数 ${fissionsPerLevel.toFixed(2)} 应落在 2~3 次目标区间`);
+  assert(fissionsPerLevel >= 3, `每关裂变次数 ${fissionsPerLevel.toFixed(2)} 应 ≥3（满屏小球不能掉太稀）`);
 }
 
 // ── 出界判定与一失即败 ──

@@ -45,13 +45,13 @@ export const PHYS = {
 };
 
 /** 道具：dropRate 总掉率（击碎后），fissionShare 中裂变占比，其余为分散
- *  口径：目标每关 2~3 次裂变 → 期望裂变数 = 可碎格数 × dropRate × fissionShare ≈ 2.5
- *  满屏可碎格约 450+，dropRate ≈ 2.5 / 450 / 0.42 ≈ 0.013；自测按结果指标校准 */
+ *  口径（用户拍板）：玩的就是满屏小球——保持高掉率，格子碎起来道具不断，球数滚雪球
+ *  不按「每关固定几次裂变」的目标值去压掉率（那样会掉得太稀，丢了霸屏爽感） */
 export const POWERUP = {
   r: 2.3,
   fallSpeed: 17,
-  dropRate: 0.013,
-  fissionShare: 0.6,
+  dropRate: 0.15,
+  fissionShare: 0.42,
 } satisfies Record<string, number> & { kinds?: readonly PowerKind[] };
 
 /** 关卡种子变体：同模板不同关产生不同观感（无限关循环不重样）
