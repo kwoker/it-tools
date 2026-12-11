@@ -11,13 +11,10 @@ const description = '打砖块裂变变体：拖栏杆瞄准发射，接住道�
   <div id="bk-stage">
     <canvas id="bk-canvas" aria-label="打格子游戏画面"></canvas>
 
-    <!-- 顶部 HUD：关卡 / 得分 / 球数 / 最高分，数字列等宽防布局位移 -->
+    <!-- 顶部 HUD：关卡 / 球数（无计分，用户拍板：只是把格子打碎），数字列等宽防布局位移 -->
     <header class="bk-hud">
       <span class="bk-stat">第 <b id="bk-level">1</b> 关</span>
-      <span class="bk-stat bk-score">得分 <b id="bk-score">0</b></span>
       <span class="bk-stat">球 <b id="bk-balls">1</b></span>
-      <span class="bk-stat">连击 <b id="bk-combo">×1.0</b></span>
-      <span class="bk-stat">最高 <b id="bk-best">0</b></span>
       <div class="bk-cheat">
         <button class="bk-btn cheat" id="bk-cheat-split" type="button" title="立即生成一个分散道具">+分散</button>
         <button class="bk-btn cheat" id="bk-cheat-fission" type="button" title="立即生成一个裂变道具">+裂变</button>
@@ -48,12 +45,10 @@ const description = '打砖块裂变变体：拖栏杆瞄准发射，接住道�
         <h2 id="bk-over-title">本局结束</h2>
         <p class="bk-over-line">最后一颗球落出了屏幕</p>
         <div class="bk-over-stats">
-          <span>得分 <b id="bk-over-score">0</b></span>
           <span>到达 <b id="bk-over-level">1</b> 关</span>
           <span>本关用时 <b id="bk-over-time">0s</b></span>
           <span>球数峰值 <b id="bk-over-peak">1</b></span>
         </div>
-        <p class="bk-over-best" id="bk-over-best" hidden>🏆 新纪录！</p>
         <button class="bk-panel-item primary" id="bk-retry" type="button">↺ 从本关重来</button>
       </div>
     </div>
@@ -85,7 +80,6 @@ const description = '打砖块裂变变体：拖栏杆瞄准发射，接住道�
     font-size: 15px; color: #fff; font-variant-numeric: tabular-nums;
     display: inline-block; min-width: 3ch;
   }
-  .bk-score b { color: #ffd166; }
   .bk-btn {
     pointer-events: auto; font-family: inherit; font-size: 16px; line-height: 1;
     padding: 5px 10px; border-radius: 9px; cursor: pointer; margin-left: auto;
@@ -157,8 +151,6 @@ const description = '打砖块裂变变体：拖栏杆瞄准发射，接住道�
     background: rgba(0,0,0,.28); font-size: 13px; color: #b9c6dd;
   }
   .bk-over-stats b { color: #ffd166; font-variant-numeric: tabular-nums; }
-  .bk-over-best { margin: 0 0 14px; font-size: 14px; color: #ffd166; font-weight: 700; }
-  .bk-over-best[hidden] { display: none; }
 
   /* 手机窄屏：HUD 收紧 */
   @media (max-width: 480px) {

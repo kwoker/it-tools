@@ -5,8 +5,9 @@
 // - 栏杆反弹角由命中位置决定：中心垂直向上，最边约 65° 斜射，接球位置是核心操作技巧
 // - 最后一颗球落出屏幕即失败（一失即败）；场上还有其他球时个别掉落不惩罚
 // - 裂变道具让每颗球额外随机弹 1 颗（球数翻倍，无上限滚雪球）；随机方向取向上锥形，避免朝下发球秒丢
+// - 无计分/连击/最高分（用户拍板「只是把格子都打碎就好了」）——进度只看清图，结算只用用时/球数/关卡
 
-import { BALL, CLEAR, GRID, PADDLE, PHYS, POWERUP, SCORE, AIM, TRAIL_POINTS } from './config';
+import { BALL, CLEAR, GRID, PADDLE, PHYS, POWERUP, AIM, TRAIL_POINTS } from './config';
 import { WORLD_OFFSET_X, buildLevel } from './layouts';
 import { gameplaySeed } from './rng';
 import type { Ball, Brick, GameState, Input, PowerUp, PowerKind } from './types';
@@ -58,7 +59,7 @@ function addBrickToGrid(s: GameState, idx: number): void {
   }
 }
 
-/** 新关状态装配：build 布局 + 重置球（aim 阶段单球停栏杆）；score/combo 跨关保留 */
+/** 新关状态装配：build 布局 + 重置球（aim 阶段单球停栏杆） */
 function setupLevel(s: GameState, levelId: number): void {
   const data = buildLevel(levelId);
   s.levelId = levelId;
@@ -66,7 +67,6 @@ function setupLevel(s: GameState, levelId: number): void {
   s.rows = data.rows;
   s.speed = speedOf(levelId);
   s.powerups = [];
-  s.combo = 0;
   s.levelTime = 0;
   s.clearT = 0;
   s.acc = 0;
@@ -116,8 +116,6 @@ export function createGame(levelId: number): GameState {
     cellW: GRID.cellW,
     cellH: GRID.cellH,
     gridTop: GRID.top,
-    score: 0,
-    combo: 0,
     peakBalls: 1,
     levelTime: 0,
     clearT: 0,
@@ -164,7 +162,6 @@ function bouncePaddle(s: GameState, ball: Ball): void {
   ball.vx = Math.sin(ang) * s.speed;
   ball.vy = -Math.cos(ang) * s.speed;
   ball.y = s.paddleY - s.paddleH / 2 - ball.r - 0.01;
-  s.combo = 0;
   s.events.push({ type: 'paddle', x: s.paddleX });
 }
 
@@ -206,13 +203,8 @@ function collideBrick(s: GameState, ball: Ball, b: Brick): boolean {
   }
   b.hp--;
   if (b.hp <= 0) {
-    // 击碎：计分（连击系数）+ 掉落判定
-    const base = b.type === 'hard' ? SCORE.hard : SCORE.normal;
-    s.combo++;
-    const mul = Math.min(SCORE.comboCap, 1 + s.combo * SCORE.comboStep);
-    const points = Math.round(base * mul);
-    s.score += points;
-    s.events.push({ type: 'break', x: b.x, y: b.y, brick: b.type === 'hard' ? 'hard' : 'normal', points, combo: s.combo });
+    // 击碎：发碎裂事件（无计分）+ 掉落判定
+    s.events.push({ type: 'break', x: b.x, y: b.y, brick: b.type === 'hard' ? 'hard' : 'normal' });
     maybeDrop(s, b.x, b.y);
   } else {
     // 硬格挨 1 次：裂纹态保持到碎掉（普通格 hp=1 不会走到这）
@@ -416,7 +408,7 @@ export function step(s: GameState, input: Input, dt: number): void {
     if (s.balls.length === 0) {
       // 一失即败：最后一颗球落出屏幕（清屏瞬间球掉光不算失败，clearing 已接管）
       s.phase = 'over';
-      s.events.push({ type: 'over', score: s.score, levelId: s.levelId, levelTime: s.levelTime, peakBalls: s.peakBalls });
+      s.events.push({ type: 'over', levelId: s.levelId, levelTime: s.levelTime, peakBalls: s.peakBalls });
       break;
     }
   }

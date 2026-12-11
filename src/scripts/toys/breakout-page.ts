@@ -131,7 +131,6 @@ function consumeEvents(events: GameEvent[]): void {
       vibrate(14);
       spawnBurst(ev.x, ev.y, BRICK_COLORS[ev.brick] ?? '#fff', ev.brick === 'hard' ? 14 : 9);
       shakeAmp = Math.max(shakeAmp, 1.6); shakeT = Math.max(shakeT, 0.14);
-      bumpScore();
     } else if (ev.type === 'catch') {
       audio.sfx(ev.kind === 'fission' ? 'fission' : 'catch');
       vibrate(40, 200);
@@ -156,25 +155,12 @@ function consumeEvents(events: GameEvent[]): void {
 }
 
 // ── HUD：只在变化时写 DOM（数字列 tabular-nums 防布局位移） ──
-const hudCache = { level: -1, score: -1, balls: -1, combo: '', best: -1 };
+// 无计分/连击/最高分（用户拍板：只是把格子打碎）——进度只看到达关卡
+const hudCache = { level: -1, balls: -1 };
 function updateHud() {
   if (game.levelId !== hudCache.level) { hudCache.level = game.levelId; $('bk-level').textContent = String(game.levelId); }
-  if (game.score !== hudCache.score) { hudCache.score = game.score; $('bk-score').textContent = String(game.score); }
   const balls = game.balls.length;
   if (balls !== hudCache.balls) { hudCache.balls = balls; $('bk-balls').textContent = String(balls); }
-  const mul = Math.min(3, 1 + game.combo * 0.1);
-  const comboText = `×${mul.toFixed(1)}`;
-  if (comboText !== hudCache.combo) { hudCache.combo = comboText; $('bk-combo').textContent = comboText; }
-  if (progress.bestScore !== hudCache.best) { hudCache.best = progress.bestScore; $('bk-best').textContent = String(progress.bestScore); }
-}
-
-/** 得分跳动反馈（WAAPI，不走 class+reflow） */
-function bumpScore(): void {
-  const el = $('bk-score');
-  el.animate(
-    [{ transform: 'scale(1.25)', color: '#fff3c4' }, { transform: 'scale(1)', color: '#ffd166' }],
-    { duration: 220, easing: 'ease-out' },
-  );
 }
 
 // ── 关卡横幅：进关仪式感 ──
@@ -190,17 +176,14 @@ function checkLevelBanner() {
   bannerTimer = window.setTimeout(() => { el.hidden = true; }, 1500);
 }
 
-// ── 结算弹层 ──
+// ── 结算弹层（无计分/最高分，只看到达关卡/用时/球数峰值） ──
 function showSettlement(ev: Extract<GameEvent, { type: 'over' }>): void {
-  const wasBest = ev.score > progress.bestScore;
-  progress = recordRun(progress, ev.score, ev.levelId);
+  progress = recordRun(progress, ev.levelId);
   saveProgress(webStore, progress);
   updateHud();
-  $('bk-over-score').textContent = String(ev.score);
   $('bk-over-level').textContent = String(ev.levelId);
   $('bk-over-time').textContent = `${Math.round(ev.levelTime)}s`;
   $('bk-over-peak').textContent = String(ev.peakBalls);
-  ($('bk-over-best') as HTMLElement).hidden = !wasBest;
   // 留 0.5s 让失败震屏/粒子先落地，再弹结算
   setTimeout(() => { ($('bk-over') as HTMLElement).hidden = false; }, 500);
 }

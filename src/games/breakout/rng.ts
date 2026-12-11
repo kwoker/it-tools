@@ -53,7 +53,8 @@ export function gameplaySeed(levelId: number): number {
   return mix32(levelSeed(levelId), RNG_GAMEPLAY);
 }
 
-/** rngPos 约定：1 模板选择 / 2 类型填充 / 3 玩法随机（道具掉落、裂变方向） */
+/** rngPos 约定：1 模板选择 / 2 类型填充 / 3 玩法随机（道具掉落、裂变方向）/ 4 关卡变体（镜像/删改/填充/口袋） */
 export const RNG_LAYOUT_SELECT = 1;
 export const RNG_LAYOUT_FILL = 2;
 export const RNG_GAMEPLAY = 3;
+export const RNG_LAYOUT_VARIANT = 4;

@@ -58,12 +58,12 @@ export type GameEvent =
   | { type: 'paddle'; x: number }
   | { type: 'hit'; x: number; y: number; kind: 'steel' | 'hard' }
   | { type: 'crack'; x: number; y: number }
-  | { type: 'break'; x: number; y: number; brick: 'normal' | 'hard'; points: number; combo: number }
+  | { type: 'break'; x: number; y: number; brick: 'normal' | 'hard' }
   | { type: 'catch'; kind: PowerKind; x: number; y: number }
   | { type: 'split'; count: number }
   | { type: 'fission'; count: number }
   | { type: 'clear'; levelId: number }
-  | { type: 'over'; score: number; levelId: number; levelTime: number; peakBalls: number };
+  | { type: 'over'; levelId: number; levelTime: number; peakBalls: number };
 
 /** 每帧输入：x 为指针世界 x（栏杆跟随），aimX/aimY 为指针世界坐标（瞄准），launch 请求发射 */
 export interface Input {
@@ -96,8 +96,6 @@ export interface GameState {
   cellW: number;
   cellH: number;
   gridTop: number;
-  score: number;
-  combo: number;
   peakBalls: number;
   /** 本关用时（秒，aim/play 阶段累计） */
   levelTime: number;
