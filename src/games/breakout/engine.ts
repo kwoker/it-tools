@@ -271,6 +271,14 @@ function applyPowerup(s: GameState, kind: PowerKind): void {
   if (s.balls.length > s.peakBalls) s.peakBalls = s.balls.length;
 }
 
+/** 调试/作弊接口：立即生成道具并生效（栏杆位置），无需掉落待接
+ *  仅在 play 阶段可触发（aim/clearing/over 阶段调用无效） */
+export function spawnPowerupNow(s: GameState, kind: PowerKind): void {
+  if (s.phase !== 'play') return;
+  s.events.push({ type: 'catch', kind, x: s.paddleX, y: s.paddleY });
+  applyPowerup(s, kind);
+}
+
 /** 单颗球的一个子步进：移动 + 碰墙/格/栏杆 + 出界判定（返回 true 表示落出屏幕） */
 function substepBall(s: GameState, ball: Ball, h: number): boolean {
   ball.x += ball.vx * h;

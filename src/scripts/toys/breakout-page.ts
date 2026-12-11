@@ -1,7 +1,7 @@
 // 打格子 · 页面渲染与交互层：Canvas 2D 渲染 + 事件消费（粒子/震屏/音效/震动）+ 指针拖拽
 // 逻辑全部在 src/games/breakout/（纯 TS 零 DOM），这里只做呈现；世界坐标 100×140 letterbox 适配
 
-import { createGame, step } from '../../games/breakout/engine';
+import { createGame, step, spawnPowerupNow } from '../../games/breakout/engine';
 import { WORLD, FIREWORK_BALLS, AIM } from '../../games/breakout/config';
 import { BreakoutAudio } from '../../games/breakout/audio';
 import { webStore } from '../../games/breakout/storage';
@@ -233,6 +233,15 @@ function toggleSettings(): void {
   panel.hidden = false;
 }
 $('bk-settings-btn').addEventListener('click', toggleSettings);
+// 作弊按钮：立即生成道具并生效（play 阶段点一次刷一波，狂点狂刷，无限制；aim/结算层时点无效）
+$('bk-cheat-split').addEventListener('click', () => {
+  audio.unlock();
+  spawnPowerupNow(game, 'split');
+});
+$('bk-cheat-fission').addEventListener('click', () => {
+  audio.unlock();
+  spawnPowerupNow(game, 'fission');
+});
 $('bk-resume').addEventListener('click', () => { ($('bk-settings') as HTMLElement).hidden = true; });
 $('bk-restart').addEventListener('click', retryLevel);
 $('bk-retry').addEventListener('click', retryLevel);
